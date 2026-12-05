@@ -101,6 +101,42 @@ func (q *Queries) LinkGoogleSubByEmail(ctx context.Context, arg LinkGoogleSubByE
 	return i, err
 }
 
+const listAgents = `-- name: ListAgents :many
+SELECT id, email, name, avatar_url FROM users WHERE role = 'agent' ORDER BY lower(name), id
+`
+
+type ListAgentsRow struct {
+	ID        string
+	Email     string
+	Name      string
+	AvatarUrl *string
+}
+
+func (q *Queries) ListAgents(ctx context.Context) ([]ListAgentsRow, error) {
+	rows, err := q.db.Query(ctx, listAgents)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListAgentsRow
+	for rows.Next() {
+		var i ListAgentsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Email,
+			&i.Name,
+			&i.AvatarUrl,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const updateUserByGoogleSub = `-- name: UpdateUserByGoogleSub :one
 UPDATE users SET email = $2, name = $3, avatar_url = $4, role = $5, updated_at = now()
 WHERE google_sub = $1

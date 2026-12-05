@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"slices"
 	"strings"
@@ -56,49 +57,75 @@ type Customer struct {
 	AvatarURL *string `json:"avatarUrl"`
 }
 
-// Conversation is the contract type Conversation.
-type Conversation struct {
-	ID            string     `json:"id"`
-	Customer      Customer   `json:"customer"`
-	Status        string     `json:"status"`
-	LastMessageAt *time.Time `json:"lastMessageAt"`
-	CreatedAt     time.Time  `json:"createdAt"`
+// AgentRef is the contract type AgentRef.
+type AgentRef struct {
+	ID        string  `json:"id"`
+	Name      string  `json:"name"`
+	AvatarURL *string `json:"avatarUrl"`
 }
 
-// Publisher receives committed messages for real-time delivery.
+// Conversation is the contract type Conversation (docs/api/agent-v1.md). UnreadCount is for
+// one viewer: services load both sides' counts and return ForAgent() or ForCustomer().
+type Conversation struct {
+	ID                        string     `json:"id"`
+	Customer                  Customer   `json:"customer"`
+	Status                    string     `json:"status"`
+	AssignedAgent             *AgentRef  `json:"assignedAgent"`
+	LastMessage               *Message   `json:"lastMessage"`
+	LastMessageAt             *time.Time `json:"lastMessageAt"`
+	CustomerLastReadMessageID *string    `json:"customerLastReadMessageId"`
+	AgentLastReadMessageID    *string    `json:"agentLastReadMessageId"`
+	UnreadCount               int        `json:"unreadCount"`
+	ClosedAt                  *time.Time `json:"closedAt"`
+	CreatedAt                 time.Time  `json:"createdAt"`
+
+	customerUnread int // agent messages after the customer's read marker
+	agentUnread    int // customer messages after the team's read marker
+}
+
+// ForAgent returns c with UnreadCount for the agent side (shared by the whole team).
+func (c Conversation) ForAgent() Conversation {
+	c.UnreadCount = c.agentUnread
+	return c
+}
+
+// ForCustomer returns c with UnreadCount for the customer.
+func (c Conversation) ForCustomer() Conversation {
+	c.UnreadCount = c.customerUnread
+	return c
+}
+
+// Ref identifies a conversation and its owner: enough to authorize and route.
+type Ref struct {
+	ID         string
+	CustomerID string
+}
+
+// Publisher receives committed changes for real-time delivery. It is called only after the
+// transaction that made the change has committed.
 type Publisher interface {
 	MessageCreated(customerID string, m Message)
+	// ConversationUpdated carries both sides' unread counts; the publisher sends ForAgent()
+	// to agents and ForCustomer() to the customer.
+	ConversationUpdated(c Conversation)
 }
 
 // Service holds chat logic.
 type Service struct {
 	pool    *pgxpool.Pool
 	pub     Publisher
+	log     *slog.Logger
 	limiter *auth.Limiter
 }
 
 // NewService creates a chat service. pub may be nil.
-func NewService(pool *pgxpool.Pool, pub Publisher) *Service {
-	return &Service{pool: pool, pub: pub, limiter: auth.NewLimiter(SendLimit, SendWindow)}
+func NewService(pool *pgxpool.Pool, pub Publisher, log *slog.Logger) *Service {
+	return &Service{pool: pool, pub: pub, log: log, limiter: auth.NewLimiter(SendLimit, SendWindow)}
 }
 
 // ErrRateLimited is returned when a user sends too many messages.
 var ErrRateLimited = &httpx.Error{Status: http.StatusTooManyRequests, Code: httpx.CodeRateLimited,
 	Message: "You are sending messages too quickly. Please wait a moment."}
-
-func convFromRow(r sqlc.GetConversationRow) Conversation {
-	c := Conversation{
-		ID:        r.ID,
-		Customer:  Customer{ID: r.CustomerID, Name: r.CustomerName, Email: r.CustomerEmail, AvatarURL: r.CustomerAvatarUrl},
-		Status:    r.Status,
-		CreatedAt: r.CreatedAt.UTC(),
-	}
-	if r.LastMessageAt != nil {
-		t := r.LastMessageAt.UTC()
-		c.LastMessageAt = &t
-	}
-	return c
-}
 
 func msgFromRow(r sqlc.GetMessageRow) Message {
 	return Message{
@@ -107,48 +134,49 @@ func msgFromRow(r sqlc.GetMessageRow) Message {
 	}
 }
 
-// CustomerConversation returns the customer's conversation, creating it on first use.
-func (s *Service) CustomerConversation(ctx context.Context, u users.User) (Conversation, error) {
+// CustomerRef returns the customer's conversation, creating it on first use.
+func (s *Service) CustomerRef(ctx context.Context, u users.User) (Ref, error) {
 	if u.IsAgent() {
-		return Conversation{}, httpx.ErrForbidden
+		return Ref{}, httpx.ErrForbidden
 	}
 	q := sqlc.New(s.pool)
 	if err := q.EnsureConversation(ctx, u.ID); err != nil {
-		return Conversation{}, err
+		return Ref{}, err
 	}
-	row, err := q.GetConversationByCustomer(ctx, u.ID)
+	id, err := q.ConversationIDByCustomer(ctx, u.ID)
+	if err != nil {
+		return Ref{}, err
+	}
+	return Ref{ID: id, CustomerID: u.ID}, nil
+}
+
+// CustomerConversation returns the customer's conversation (customer's view), creating it on
+// first use.
+func (s *Service) CustomerConversation(ctx context.Context, u users.User) (Conversation, error) {
+	ref, err := s.CustomerRef(ctx, u)
 	if err != nil {
 		return Conversation{}, err
 	}
-	return convFromRow(sqlc.GetConversationRow(row)), nil
+	c, err := s.load(ctx, ref.ID)
+	if err != nil {
+		return Conversation{}, err
+	}
+	return c.ForCustomer(), nil
 }
 
-// Conversation returns a conversation by ID (agents).
-func (s *Service) Conversation(ctx context.Context, id string) (Conversation, error) {
+// ConversationRef looks up a conversation by ID (agents). Unknown or malformed IDs → 404.
+func (s *Service) ConversationRef(ctx context.Context, id string) (Ref, error) {
 	if !httpx.IsUUID(id) {
-		return Conversation{}, httpx.ErrNotFound
+		return Ref{}, httpx.ErrNotFound
 	}
-	row, err := sqlc.New(s.pool).GetConversation(ctx, strings.ToLower(id))
+	row, err := sqlc.New(s.pool).GetConversationRef(ctx, strings.ToLower(id))
 	if errors.Is(err, pgx.ErrNoRows) {
-		return Conversation{}, httpx.ErrNotFound
+		return Ref{}, httpx.ErrNotFound
 	}
 	if err != nil {
-		return Conversation{}, err
+		return Ref{}, err
 	}
-	return convFromRow(row), nil
-}
-
-// ListConversations returns conversations, newest activity first.
-func (s *Service) ListConversations(ctx context.Context, limit int) ([]Conversation, error) {
-	rows, err := sqlc.New(s.pool).ListConversations(ctx, int32(limit))
-	if err != nil {
-		return nil, err
-	}
-	out := make([]Conversation, 0, len(rows))
-	for _, r := range rows {
-		out = append(out, convFromRow(sqlc.GetConversationRow(r)))
-	}
-	return out, nil
+	return Ref{ID: row.ID, CustomerID: row.CustomerID}, nil
 }
 
 // Page selects messages. Before and After are message IDs and are mutually exclusive.
@@ -255,7 +283,10 @@ func ValidateBody(body string) (string, error) {
 // Send stores a message from sender in conv. It is idempotent per (sender, clientID): a
 // retry returns the stored message with created=false and is not published again.
 // The message is committed before it is returned or published.
-func (s *Service) Send(ctx context.Context, sender users.User, conv Conversation, body, clientID string) (Message, bool, error) {
+//
+// In the same transaction the sender's side has read up to its own message; an agent reply
+// auto-assigns an unassigned conversation; a customer message reopens a closed one.
+func (s *Service) Send(ctx context.Context, sender users.User, conv Ref, body, clientID string) (Message, bool, error) {
 	body, err := ValidateBody(body)
 	if err != nil {
 		return Message{}, false, err
@@ -298,6 +329,20 @@ func (s *Service) Send(ctx context.Context, sender users.User, conv Conversation
 		if err := q.TouchConversation(ctx, sqlc.TouchConversationParams{At: row.CreatedAt, ID: conv.ID}); err != nil {
 			return err
 		}
+		if sender.IsAgent() {
+			if _, err := q.AutoAssignConversation(ctx, sqlc.AutoAssignConversationParams{AgentID: &sender.ID, ID: conv.ID}); err != nil {
+				return err
+			}
+			_, err = q.MoveAgentReadMarker(ctx, sqlc.MoveAgentReadMarkerParams{ID: conv.ID, MessageID: id})
+		} else {
+			if _, err := q.ReopenConversation(ctx, conv.ID); err != nil {
+				return err
+			}
+			_, err = q.MoveCustomerReadMarker(ctx, sqlc.MoveCustomerReadMarkerParams{ID: conv.ID, MessageID: id})
+		}
+		if err != nil {
+			return err
+		}
 		msg, created = msgFromRow(row), true
 		return nil
 	})
@@ -305,7 +350,8 @@ func (s *Service) Send(ctx context.Context, sender users.User, conv Conversation
 		return Message{}, false, err
 	}
 	if created && s.pub != nil {
-		s.pub.MessageCreated(conv.Customer.ID, msg)
+		s.pub.MessageCreated(conv.CustomerID, msg)
+		s.publishUpdated(ctx, conv.ID)
 	}
 	return msg, created, nil
 }

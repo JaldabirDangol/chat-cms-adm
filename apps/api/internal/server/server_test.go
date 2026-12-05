@@ -59,8 +59,92 @@ func TestAuthConfig(t *testing.T) {
 	e := newEnv(t)
 	var out map[string]bool
 	e.anon().call("GET", "/api/auth/config", nil, &out)
-	if out["google"] || !out["devLogin"] {
+	if out["google"] || !out["devLogin"] || out["passwordLogin"] {
 		t.Fatalf("config: %v", out)
+	}
+	var withPw map[string]bool
+	newEnv(t, withPasswordLogin).anon().call("GET", "/api/auth/config", nil, &withPw)
+	if !withPw["passwordLogin"] {
+		t.Fatalf("config with password login: %v", withPw)
+	}
+}
+
+const (
+	pwEmail    = "desk@lqz.test"
+	pwPassword = "correct horse"
+)
+
+func withPasswordLogin(c *config.Config) {
+	c.AgentLoginEmail, c.AgentLoginPassword = pwEmail, pwPassword
+	c.AgentEmails = append(c.AgentEmails, pwEmail) // config.parse does this
+}
+
+func TestPasswordLogin(t *testing.T) {
+	e := newEnv(t, withPasswordLogin)
+	const path = "/api/auth/password"
+
+	c := e.anon()
+	var out struct{ User users.User }
+	if st := c.call("POST", path, map[string]string{"email": " Desk@LQZ.test ", "password": pwPassword}, &out); st != 200 {
+		t.Fatalf("login: %d", st)
+	}
+	if out.User.Email != pwEmail || out.User.Role != users.RoleAgent || out.User.Name != "desk" {
+		t.Fatalf("user: %+v", out.User)
+	}
+	// The session works on agent endpoints.
+	var me struct{ User users.User }
+	if st := c.call("GET", "/api/me", nil, &me); st != 200 || me.User.ID != out.User.ID {
+		t.Fatalf("/me: %d %+v", st, me)
+	}
+	if st, _ := c.errCode("GET", "/api/agent/conversations", nil); st != 200 {
+		t.Fatalf("agent endpoint: %d", st)
+	}
+	// Same user on the next login.
+	again := e.anon()
+	var out2 struct{ User users.User }
+	again.call("POST", path, map[string]string{"email": pwEmail, "password": pwPassword}, &out2)
+	if out2.User.ID != out.User.ID {
+		t.Fatal("second login created another user")
+	}
+
+	// Wrong password, wrong email, password case: same 401 and no cookie.
+	for _, body := range []map[string]string{
+		{"email": pwEmail, "password": "wrong"},
+		{"email": "other@lqz.test", "password": pwPassword},
+		{"email": pwEmail, "password": "Correct horse"},
+		{"email": pwEmail, "password": pwPassword + " "},
+	} {
+		resp, raw := e.anon().request("POST", path, body, nil)
+		if resp.StatusCode != 401 || !strings.Contains(string(raw), "Email or password is incorrect.") || len(resp.Cookies()) != 0 {
+			t.Errorf("%v: %d %s cookies=%v", body, resp.StatusCode, raw, resp.Cookies())
+		}
+	}
+	for _, body := range []any{
+		map[string]string{"email": "", "password": "x"},
+		map[string]string{"email": pwEmail, "password": ""},
+	} {
+		if st, code := e.anon().errCode("POST", path, body); st != 422 || code != "validation" {
+			t.Errorf("%v: %d %s", body, st, code)
+		}
+	}
+	if st, code := e.anon().errCode("POST", path, map[string]string{"email": pwEmail, "password": pwPassword, "name": "x"}); st != 400 || code != "bad_request" {
+		t.Errorf("unknown field: %d %s", st, code)
+	}
+
+	disabled := newEnv(t)
+	if st, code := disabled.anon().errCode("POST", path, map[string]string{"email": pwEmail, "password": pwPassword}); st != 404 || code != "not_found" {
+		t.Fatalf("not configured: %d %s", st, code)
+	}
+}
+
+func TestPasswordLoginRateLimit(t *testing.T) {
+	e := newEnv(t, withPasswordLogin)
+	for i := 0; i < 10; i++ {
+		e.anon().request("POST", "/api/auth/password", map[string]string{"email": pwEmail, "password": "guess"}, nil)
+	}
+	// Even the right password is refused once the limit is hit.
+	if st, code := e.anon().errCode("POST", "/api/auth/password", map[string]string{"email": pwEmail, "password": pwPassword}); st != 429 || code != "rate_limited" {
+		t.Fatalf("11th attempt: %d %s", st, code)
 	}
 }
 
@@ -372,9 +456,12 @@ func TestConcurrentDuplicateSends(t *testing.T) {
 	if got := count(t, e, `SELECT count(*) FROM messages WHERE client_id = $1`, body["clientId"]); got != 1 {
 		t.Fatalf("rows = %d", got)
 	}
-	// Exactly one event is broadcast.
+	// Exactly one message event (and one conversation update) is broadcast.
 	if ev, err := readEvent(t, conn, 2*time.Second); err != nil || ev.Type != "message.created" {
 		t.Fatalf("event: %+v %v", ev, err)
+	}
+	if ev, err := readEvent(t, conn, 2*time.Second); err != nil || ev.Type != "conversation.updated" {
+		t.Fatalf("update event: %+v %v", ev, err)
 	}
 	if ev, err := readEvent(t, conn, 300*time.Millisecond); err == nil {
 		t.Fatalf("duplicate event: %+v", ev)
@@ -489,36 +576,37 @@ func TestWebSocket(t *testing.T) {
 	}
 	bob := e.login("bob@example.com", "Bob")
 	agent := e.login("agent@lqz.test", "Agent")
-	aliceWS, bobWS, agentWS := alice.mustDial(), bob.mustDial(), agent.mustDial()
+	aliceWS, bobWS, agentWS := alice.listen(), bob.listen(), agent.listen()
 
 	st, m := alice.send(customerMsgs, "hi support")
 	if st != 201 {
 		t.Fatalf("send: %d", st)
 	}
-	for name, conn := range map[string]*websocket.Conn{"alice": aliceWS, "agent": agentWS} {
-		ev, err := readEvent(t, conn, 3*time.Second)
-		if err != nil || ev.Type != "message.created" || ev.Message == nil || ev.Message.ID != m.ID ||
+	for name, conn := range map[string]*wsConn{"alice": aliceWS, "agent": agentWS} {
+		ev := readType(t, conn, "message.created")
+		if ev.Message == nil || ev.Message.ID != m.ID ||
 			ev.Message.ClientID == nil || *ev.Message.ClientID != *m.ClientID || ev.Message.Body != "hi support" {
-			t.Fatalf("%s event: %+v %v", name, ev, err)
+			t.Fatalf("%s event: %+v", name, ev)
 		}
 	}
-	// Bob must not receive Alice's message: his first event is his own.
+	// Bob must not receive Alice's message or conversation: his first events are his own.
 	_, bm := bob.send(customerMsgs, "bob here")
-	if ev, err := readEvent(t, bobWS, 3*time.Second); err != nil || ev.Message.ID != bm.ID {
-		t.Fatalf("bob event: %+v %v", ev, err)
+	if ev := readType(t, bobWS, "message.created"); ev.Message.ID != bm.ID {
+		t.Fatalf("bob event: %+v", ev)
+	}
+	if ev := readType(t, bobWS, "conversation.updated"); ev.Conversation.Customer.ID != bob.user.ID {
+		t.Fatalf("bob update: %+v", ev)
 	}
 	// Agent replies reach the customer.
 	_, reply := agent.send(agentMsgs(alice.conversation().ID), "hello alice")
-	if ev, err := readEvent(t, aliceWS, 3*time.Second); err != nil || ev.Message.ID != reply.ID || ev.Message.Sender.Role != "agent" {
-		t.Fatalf("alice reply event: %+v %v", ev, err)
+	if ev := readType(t, aliceWS, "message.created"); ev.Message.ID != reply.ID || ev.Message.Sender.Role != "agent" {
+		t.Fatalf("alice reply event: %+v", ev)
 	}
 	// Application-level ping.
 	if err := aliceWS.Write(context.Background(), websocket.MessageText, []byte(`{"type":"ping"}`)); err != nil {
 		t.Fatal(err)
 	}
-	if ev, err := readEvent(t, aliceWS, 3*time.Second); err != nil || ev.Type != "pong" {
-		t.Fatalf("pong: %+v %v", ev, err)
-	}
+	readType(t, aliceWS, "pong")
 }
 
 func TestWebSocketIdleTimeout(t *testing.T) {
@@ -672,7 +760,7 @@ func TestGoogleSignIn(t *testing.T) {
 	} {
 		bad := e.anon()
 		resp := signIn(bad, "/chat", "x@gmail.com", "sub-x", mutate)
-		if resp.StatusCode != 302 || resp.Header.Get("Location") != authErrorRedirect {
+		if resp.StatusCode != 302 || resp.Header.Get("Location") != auth.AuthErrorRedirect(auth.AppWeb) {
 			t.Errorf("%s: %d %s", name, resp.StatusCode, resp.Header.Get("Location"))
 		}
 		if st, _ := bad.errCode("GET", "/api/me", nil); st != 401 {
@@ -681,7 +769,7 @@ func TestGoogleSignIn(t *testing.T) {
 	}
 	// Callback without the flow cookie.
 	resp, _ = e.anon().request("GET", "/api/auth/google/callback?state=x&code=good-code", nil, nil)
-	if resp.Header.Get("Location") != authErrorRedirect {
+	if resp.Header.Get("Location") != auth.AuthErrorRedirect(auth.AppWeb) {
 		t.Errorf("no cookie: %s", resp.Header.Get("Location"))
 	}
 

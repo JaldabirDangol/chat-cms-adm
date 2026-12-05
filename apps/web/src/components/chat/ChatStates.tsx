@@ -1,5 +1,5 @@
+import { SupportAvatar } from "@lqz/chat-ui/Avatar";
 import { site } from "#/content/site";
-import { SupportAvatar } from "./Avatar";
 import { ShellBody } from "./ChatShell";
 
 /** Placeholder until the client knows whether the user is signed in. */

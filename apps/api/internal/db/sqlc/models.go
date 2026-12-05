@@ -9,11 +9,16 @@ import (
 )
 
 type Conversation struct {
-	ID            string
-	CustomerID    string
-	Status        string
-	LastMessageAt *time.Time
-	CreatedAt     time.Time
+	ID                        string
+	CustomerID                string
+	Status                    string
+	LastMessageAt             *time.Time
+	CreatedAt                 time.Time
+	AssignedAgentID           *string
+	ClosedAt                  *time.Time
+	ClosedBy                  *string
+	CustomerLastReadMessageID *string
+	AgentLastReadMessageID    *string
 }
 
 type Message struct {

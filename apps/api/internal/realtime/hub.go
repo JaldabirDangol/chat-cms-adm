@@ -6,14 +6,17 @@
 package realtime
 
 import (
+	"context"
 	"encoding/json"
 	"log/slog"
+	"strings"
 	"sync"
 	"time"
 
 	"github.com/coder/websocket"
 
 	"lqz/api/internal/chat"
+	"lqz/api/internal/httpx"
 )
 
 // Defaults for connection management (contract: "Reliability & real-time requirements").
@@ -22,20 +25,44 @@ const (
 	DefaultWriteTimeout = 10 * time.Second
 	DefaultPingInterval = 25 * time.Second
 	DefaultIdleTimeout  = 60 * time.Second
+
+	// DefaultPresenceDebounce delays telling customers that no agent is online, so an agent
+	// reloading the dashboard does not flicker the status (docs/api/agent-v1.md).
+	DefaultPresenceDebounce = 5 * time.Second
+	// TypingPerSecond caps client typing frames per connection; excess frames are dropped.
+	TypingPerSecond = 2
 )
 
-// Hub tracks connected clients and fans out committed events.
+// Directory resolves conversations for client → server frames (implemented by chat.Service).
+type Directory interface {
+	// ConversationOwner returns the customer of a conversation; an error if it does not exist.
+	ConversationOwner(ctx context.Context, conversationID string) (customerID string, err error)
+	// CustomerConversationID returns a customer's conversation; an error if there is none yet.
+	CustomerConversationID(ctx context.Context, customerID string) (string, error)
+}
+
+// Hub tracks connected clients, fans out committed events, relays typing indicators and
+// tracks agent presence. Typing and presence are ephemeral: never stored or replayed.
 type Hub struct {
-	QueueSize    int
-	WriteTimeout time.Duration
-	PingInterval time.Duration
-	IdleTimeout  time.Duration
+	QueueSize        int
+	WriteTimeout     time.Duration
+	PingInterval     time.Duration
+	IdleTimeout      time.Duration
+	PresenceDebounce time.Duration
+	Directory        Directory // typing frames are ignored while nil
 
 	log     *slog.Logger
 	mu      sync.Mutex
 	clients map[*client]struct{}
 	closed  bool
 	wg      sync.WaitGroup
+
+	// Presence (guarded by mu): live sockets per agent, the agentsOnline value customers were
+	// last told, and the pending debounced "offline" notification.
+	agentConns    map[string]int
+	customersSee  bool
+	offlineTimer  *time.Timer
+	offlineSeqNum uint64
 }
 
 // NewHub creates a hub with default settings.
@@ -43,7 +70,8 @@ func NewHub(log *slog.Logger) *Hub {
 	return &Hub{
 		QueueSize: DefaultQueueSize, WriteTimeout: DefaultWriteTimeout,
 		PingInterval: DefaultPingInterval, IdleTimeout: DefaultIdleTimeout,
-		log: log, clients: map[*client]struct{}{},
+		PresenceDebounce: DefaultPresenceDebounce,
+		log:              log, clients: map[*client]struct{}{}, agentConns: map[string]int{},
 	}
 }
 
@@ -51,8 +79,15 @@ func NewHub(log *slog.Logger) *Hub {
 type client struct {
 	userID    string
 	sessionID string
+	name      string
 	agent     bool
 	send      chan []byte
+
+	// Typing state, used only by the connection's reader goroutine.
+	typingWindow time.Time         // start of the current one-second window
+	typingCount  int               // frames accepted in that window
+	ownConvID    string            // customers: their conversation, once known
+	owners       map[string]string // agents: conversation → customer cache (immutable facts)
 
 	closeOnce   sync.Once
 	done        chan struct{}
@@ -94,7 +129,14 @@ func (c *client) enqueue(b []byte) bool {
 	}
 }
 
-// register adds a client; it fails after Close.
+func (c *client) role() string {
+	if c.agent {
+		return "agent"
+	}
+	return "customer"
+}
+
+// register adds a client; it fails after Close. An agent's first socket announces them online.
 func (h *Hub) register(c *client) bool {
 	h.mu.Lock()
 	defer h.mu.Unlock()
@@ -103,22 +145,230 @@ func (h *Hub) register(c *client) bool {
 	}
 	h.clients[c] = struct{}{}
 	h.wg.Add(1)
+	if c.agent {
+		h.agentConns[c.userID]++
+		if h.agentConns[c.userID] == 1 {
+			h.agentPresenceLocked(c.userID, true)
+		}
+	}
 	return true
 }
 
+// unregister removes a client. An agent's last socket announces them offline.
 func (h *Hub) unregister(c *client) {
 	h.mu.Lock()
-	if _, ok := h.clients[c]; ok {
-		delete(h.clients, c)
-		h.wg.Done()
+	defer h.mu.Unlock()
+	if _, ok := h.clients[c]; !ok {
+		return
 	}
-	h.mu.Unlock()
+	delete(h.clients, c)
+	h.wg.Done()
+	if c.agent {
+		h.agentConns[c.userID]--
+		if h.agentConns[c.userID] <= 0 {
+			delete(h.agentConns, c.userID)
+			h.agentPresenceLocked(c.userID, false)
+		}
+	}
 }
 
-// Event is a server → client frame.
+// Event is a server → client frame for message.created.
 type Event struct {
 	Type    string        `json:"type"`
 	Message *chat.Message `json:"message,omitempty"`
+}
+
+type conversationEvent struct {
+	Type         string            `json:"type"`
+	Conversation chat.Conversation `json:"conversation"`
+}
+
+type presenceEvent struct {
+	Type         string `json:"type"`
+	AgentsOnline bool   `json:"agentsOnline"`
+}
+
+type agentPresenceEvent struct {
+	Type    string `json:"type"`
+	AgentID string `json:"agentId"`
+	Online  bool   `json:"online"`
+}
+
+type typingUser struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+	Role string `json:"role"`
+}
+
+type typingEvent struct {
+	Type           string     `json:"type"`
+	ConversationID string     `json:"conversationId"`
+	User           typingUser `json:"user"`
+	IsTyping       bool       `json:"isTyping"`
+}
+
+func (h *Hub) marshal(v any) []byte {
+	b, err := json.Marshal(v)
+	if err != nil {
+		h.log.Error("marshal event", "err", err)
+	}
+	return b
+}
+
+// ConversationUpdated implements chat.Publisher: agents get the agent-side unread count,
+// the conversation's customer gets theirs.
+func (h *Hub) ConversationUpdated(conv chat.Conversation) {
+	forAgents := h.marshal(conversationEvent{Type: "conversation.updated", Conversation: conv.ForAgent()})
+	forCustomer := h.marshal(conversationEvent{Type: "conversation.updated", Conversation: conv.ForCustomer()})
+	if forAgents == nil || forCustomer == nil {
+		return
+	}
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	for c := range h.clients {
+		switch {
+		case c.agent:
+			c.enqueue(forAgents)
+		case c.userID == conv.Customer.ID:
+			c.enqueue(forCustomer)
+		}
+	}
+}
+
+// agentPresenceLocked tells agents that agentID came online or went offline, and updates
+// what customers see. Caller holds h.mu.
+func (h *Hub) agentPresenceLocked(agentID string, online bool) {
+	if b := h.marshal(agentPresenceEvent{Type: "agent.presence", AgentID: agentID, Online: online}); b != nil {
+		for c := range h.clients {
+			if c.agent {
+				c.enqueue(b)
+			}
+		}
+	}
+	if len(h.agentConns) > 0 {
+		h.offlineSeqNum++ // invalidates a pending offline notification
+		if h.offlineTimer != nil {
+			h.offlineTimer.Stop()
+			h.offlineTimer = nil
+		}
+		if !h.customersSee {
+			h.setCustomersSeeLocked(true)
+		}
+		return
+	}
+	if h.customersSee && h.offlineTimer == nil && !h.closed {
+		h.offlineSeqNum++
+		seq := h.offlineSeqNum
+		h.offlineTimer = time.AfterFunc(h.PresenceDebounce, func() { h.offlineElapsed(seq) })
+	}
+}
+
+// offlineElapsed tells customers no agent is online, unless one came back meanwhile.
+func (h *Hub) offlineElapsed(seq uint64) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if seq != h.offlineSeqNum || h.closed {
+		return
+	}
+	h.offlineTimer = nil
+	if len(h.agentConns) == 0 && h.customersSee {
+		h.setCustomersSeeLocked(false)
+	}
+}
+
+func (h *Hub) setCustomersSeeLocked(online bool) {
+	h.customersSee = online
+	b := h.marshal(presenceEvent{Type: "presence", AgentsOnline: online})
+	if b == nil {
+		return
+	}
+	for c := range h.clients {
+		if !c.agent {
+			c.enqueue(b)
+		}
+	}
+}
+
+// AgentsOnline reports whether at least one agent has a live socket.
+func (h *Hub) AgentsOnline() bool {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return len(h.agentConns) > 0
+}
+
+// AgentOnline reports whether agentID has a live socket.
+func (h *Hub) AgentOnline(agentID string) bool {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return h.agentConns[agentID] > 0
+}
+
+// typingFrame is the client → server typing frame.
+type typingFrame struct {
+	ConversationID string `json:"conversationId"`
+	IsTyping       *bool  `json:"isTyping"`
+}
+
+const maxOwnerCache = 256
+
+// typing relays a client's typing indicator. Frames over the rate limit, malformed frames
+// and conversations the client may not access are dropped silently. Customers always type
+// in their own conversation (a conversationId they send is ignored); agents must name one.
+// Recipients: every agent and the conversation's customer, except the sender's own sockets.
+func (h *Hub) typing(ctx context.Context, from *client, data []byte) {
+	now := time.Now()
+	if now.Sub(from.typingWindow) >= time.Second {
+		from.typingWindow, from.typingCount = now, 0
+	}
+	if from.typingCount >= TypingPerSecond {
+		return
+	}
+	from.typingCount++
+
+	var in typingFrame
+	if json.Unmarshal(data, &in) != nil || in.IsTyping == nil || h.Directory == nil {
+		return
+	}
+	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	var convID, customerID string
+	if from.agent {
+		if !httpx.IsUUID(in.ConversationID) {
+			return
+		}
+		convID = strings.ToLower(in.ConversationID)
+		if customerID = from.owners[convID]; customerID == "" {
+			owner, err := h.Directory.ConversationOwner(ctx, convID)
+			if err != nil {
+				return
+			}
+			if from.owners == nil || len(from.owners) >= maxOwnerCache {
+				from.owners = map[string]string{}
+			}
+			from.owners[convID], customerID = owner, owner
+		}
+	} else {
+		if from.ownConvID == "" {
+			id, err := h.Directory.CustomerConversationID(ctx, from.userID)
+			if err != nil {
+				return
+			}
+			from.ownConvID = id
+		}
+		convID, customerID = from.ownConvID, from.userID
+	}
+	b := h.marshal(typingEvent{Type: "typing", ConversationID: convID, IsTyping: *in.IsTyping,
+		User: typingUser{ID: from.userID, Name: from.name, Role: from.role()}})
+	if b == nil {
+		return
+	}
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	for c := range h.clients {
+		if c.userID != from.userID && (c.agent || c.userID == customerID) {
+			c.enqueue(b)
+		}
+	}
 }
 
 // MessageCreated implements chat.Publisher: agents get every message, customers only those
@@ -154,6 +404,10 @@ func (h *Hub) Close() {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	h.closed = true
+	if h.offlineTimer != nil {
+		h.offlineTimer.Stop()
+		h.offlineTimer = nil
+	}
 	for c := range h.clients {
 		c.kick(websocket.StatusGoingAway, "server shutting down")
 	}

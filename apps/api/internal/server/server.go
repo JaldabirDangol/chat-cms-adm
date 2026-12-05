@@ -43,12 +43,14 @@ func NewApp(cfg *config.Config, pool *pgxpool.Pool, log *slog.Logger) *App {
 		Cfg: cfg, Log: log, Pool: pool, Hub: hub,
 		Users:     users.NewService(pool, cfg.AgentEmails),
 		Sessions:  auth.NewSessions(pool, cfg.SessionTTL),
-		Chat:      chat.NewService(pool, hub),
+		Chat:      chat.NewService(pool, hub, log),
 		ipLimiter: auth.NewLimiter(10, time.Minute),
 	}
+	hub.Directory = a.Chat
 	if cfg.GoogleEnabled() {
+		const callback = "/api/auth/google/callback"
 		a.Google = &auth.Google{ClientID: cfg.GoogleClientID, ClientSecret: cfg.GoogleClientSecret,
-			RedirectURI: cfg.PublicURL + "/api/auth/google/callback"}
+			RedirectURIs: map[string]string{auth.AppWeb: cfg.PublicURL + callback, auth.AppAdmin: cfg.AdminURL + callback}}
 	}
 	return a
 }
@@ -85,23 +87,36 @@ func (a *App) Handler() http.Handler {
 		r.Get("/auth/google/start", a.googleStart)
 		r.Get("/auth/google/callback", a.googleCallback)
 		r.Post("/auth/dev-login", a.devLogin)
+		r.Post("/auth/password", a.passwordLogin)
 		r.Post("/auth/logout", a.logout)
 		r.With(a.requireUser).Get("/me", a.me)
 
 		r.Method(http.MethodGet, "/ws", &realtime.Handler{Hub: a.Hub, Sessions: a.Sessions,
-			PublicOrigin: a.Cfg.PublicOrigin(), LogErr: a.logErr})
+			AllowedOrigins: a.Cfg.AllowedOrigins(), LogErr: a.logErr})
 
 		r.Route("/chat", func(r chi.Router) {
-			r.Use(a.requireUser, requireRole(users.RoleCustomer))
-			r.Get("/conversation", a.customerConversation)
-			r.Get("/conversation/messages", a.customerMessages)
-			r.Post("/conversation/messages", a.customerSend)
+			r.Get("/status", a.chatStatus) // public
+			r.Group(func(r chi.Router) {
+				r.Use(a.requireUser, requireRole(users.RoleCustomer))
+				r.Get("/conversation", a.customerConversation)
+				r.Get("/conversation/messages", a.customerMessages)
+				r.Post("/conversation/messages", a.customerSend)
+				r.Post("/conversation/read", a.customerRead)
+			})
 		})
 		r.Route("/agent", func(r chi.Router) {
 			r.Use(a.requireUser, requireRole(users.RoleAgent))
 			r.Get("/conversations", a.agentConversations)
+			r.Get("/conversations/counts", a.agentCounts)
+			r.Get("/conversations/{id}", a.agentConversation)
+			r.Post("/conversations/{id}/assign", a.agentAssign)
+			r.Post("/conversations/{id}/close", a.agentClose)
+			r.Post("/conversations/{id}/reopen", a.agentReopen)
+			r.Post("/conversations/{id}/read", a.agentRead)
 			r.Get("/conversations/{id}/messages", a.agentMessages)
 			r.Post("/conversations/{id}/messages", a.agentSend)
+			r.Get("/customers/{id}", a.agentCustomer)
+			r.Get("/agents", a.agentList)
 		})
 	})
 	return r
@@ -115,13 +130,16 @@ func (a *App) fail(w http.ResponseWriter, r *http.Request, err error) {
 	httpx.WriteError(w, r, err, a.logErr)
 }
 
-// csrf rejects state-changing requests that do not come from the website's origin.
+// csrf rejects state-changing requests that do not come from the website's or the agent
+// dashboard's origin.
 func (a *App) csrf(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.Method {
 		case http.MethodGet, http.MethodHead, http.MethodOptions:
 		default:
-			if !auth.SameOrigin(r, a.Cfg.PublicOrigin()) {
+			if !auth.SameOrigin(r, a.Cfg.AllowedOrigins()) {
+				a.Log.Warn("cross-origin request rejected", "id", httpx.GetRequestID(r.Context()),
+					"path", r.URL.Path, "origin", r.Header.Get("Origin"), "allowed", a.Cfg.AllowedOrigins())
 				a.fail(w, r, httpx.Errorf(http.StatusForbidden, httpx.CodeForbidden, "Cross-origin request rejected."))
 				return
 			}

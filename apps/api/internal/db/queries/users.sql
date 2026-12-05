@@ -21,3 +21,6 @@ RETURNING *;
 -- name: InsertGoogleUser :one
 INSERT INTO users (google_sub, email, name, avatar_url, role) VALUES ($1, $2, $3, $4, $5)
 RETURNING *;
+
+-- name: ListAgents :many
+SELECT id, email, name, avatar_url FROM users WHERE role = 'agent' ORDER BY lower(name), id;

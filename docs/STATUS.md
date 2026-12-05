@@ -42,6 +42,17 @@ Current focus (owner's request): **the website**.
 5. Decide Enter-to-send on mobile (currently sends).
 6. Then **phase 3 — agent inbox** ([phases/03-agent-inbox.md](phases/03-agent-inbox.md)).
 
+## Changed 2026-12-05 (late)
+
+- **Agent inbox sign-in is email + password only** (one shared login from `AGENT_LOGIN_EMAIL` /
+  `AGENT_LOGIN_PASSWORD`, see DECISIONS). Customers still use Google only.
+- `bun run dev:all` starts API + website + inbox (`scripts/dev-all.sh`).
+- **Dev machine:** Docker networking stopped working after the kernel 7.0 upgrade (host can't
+  reach any container). Workaround in use: the API's local `.env` points at the native
+  PostgreSQL 16 on **5432** (role/db `lqz`); `TEST_DATABASE_URL` can use it too. Switch back to
+  5434 once Docker works (boot kernel 6.18 or a fixed kernel/Docker).
+- Google OAuth client is now set; it still needs both redirect URIs registered in Google Cloud.
+
 ## Waiting on the owner
 
 - Real content: which games, top-up options, prices, payment methods, business details

@@ -1,7 +1,11 @@
 package server
 
 import (
+	"crypto/sha256"
+	"crypto/subtle"
+	"encoding/json"
 	"net/http"
+	"strings"
 
 	"github.com/go-chi/chi/v5"
 
@@ -17,7 +21,8 @@ var errRateLimited = &httpx.Error{Status: http.StatusTooManyRequests, Code: http
 // ---- auth ----
 
 func (a *App) authConfig(w http.ResponseWriter, r *http.Request) {
-	httpx.JSON(w, http.StatusOK, map[string]bool{"google": a.Google != nil, "devLogin": a.Cfg.DevLogin})
+	httpx.JSON(w, http.StatusOK, map[string]bool{"google": a.Google != nil, "devLogin": a.Cfg.DevLogin,
+		"passwordLogin": a.Cfg.PasswordLoginEnabled()})
 }
 
 func (a *App) setSessionCookie(w http.ResponseWriter, token string) {
@@ -39,23 +44,30 @@ func (a *App) googleStart(w http.ResponseWriter, r *http.Request) {
 		a.fail(w, r, errRateLimited)
 		return
 	}
-	flow := auth.NewFlow(r.URL.Query().Get("redirect"))
+	app := r.URL.Query().Get("app")
+	if app == "" {
+		app = auth.AppWeb
+	}
+	if !auth.ValidApp(app) {
+		a.fail(w, r, httpx.Validation("app must be web or admin."))
+		return
+	}
+	flow := auth.NewFlow(app, r.URL.Query().Get("redirect"))
 	// SameSite=Lax: the cookie must accompany the top-level redirect back from Google.
 	http.SetCookie(w, &http.Cookie{Name: auth.FlowCookieName, Value: flow.Encode(), Path: "/api/auth/google",
 		HttpOnly: true, Secure: a.Cfg.SecureCookies(), SameSite: http.SameSiteLaxMode, MaxAge: int(auth.FlowTTL.Seconds())})
 	http.Redirect(w, r, a.Google.AuthCodeURL(flow), http.StatusFound)
 }
 
-const authErrorRedirect = "/chat?auth_error=1"
-
 func (a *App) googleCallback(w http.ResponseWriter, r *http.Request) {
 	if a.Google == nil {
 		a.fail(w, r, httpx.ErrNotFound)
 		return
 	}
+	app := auth.AppWeb // until the flow cookie says otherwise
 	failed := func(reason string, err error) {
-		a.Log.Warn("google sign-in failed", "id", httpx.GetRequestID(r.Context()), "reason", reason, "err", err)
-		http.Redirect(w, r, authErrorRedirect, http.StatusFound)
+		a.Log.Warn("google sign-in failed", "id", httpx.GetRequestID(r.Context()), "reason", reason, "app", app, "err", err)
+		http.Redirect(w, r, auth.AuthErrorRedirect(app), http.StatusFound)
 	}
 	c, err := r.Cookie(auth.FlowCookieName)
 	a.clearCookie(w, auth.FlowCookieName, "/api/auth/google")
@@ -68,6 +80,7 @@ func (a *App) googleCallback(w http.ResponseWriter, r *http.Request) {
 		failed("bad flow cookie", err)
 		return
 	}
+	app = flow.App
 	q := r.URL.Query()
 	if e := q.Get("error"); e != "" {
 		failed("google returned error", nil)
@@ -130,6 +143,65 @@ func (a *App) devLogin(w http.ResponseWriter, r *http.Request) {
 	httpx.JSON(w, http.StatusOK, map[string]users.User{"user": u})
 }
 
+var errBadCredentials = &httpx.Error{Status: http.StatusUnauthorized, Code: httpx.CodeUnauthorized,
+	Message: "Email or password is incorrect."}
+
+// passwordLogin signs in the configured agent with email + password (AGENT_LOGIN_EMAIL /
+// AGENT_LOGIN_PASSWORD).
+func (a *App) passwordLogin(w http.ResponseWriter, r *http.Request) {
+	if !a.Cfg.PasswordLoginEnabled() {
+		a.fail(w, r, httpx.ErrNotFound)
+		return
+	}
+	if ok, _ := a.ipLimiter.Allow("password:" + ClientIP(r)); !ok {
+		a.fail(w, r, errRateLimited)
+		return
+	}
+	var in struct {
+		Email    string `json:"email"`
+		Password string `json:"password"`
+	}
+	if err := httpx.Decode(w, r, &in); err != nil {
+		a.fail(w, r, err)
+		return
+	}
+	if strings.TrimSpace(in.Email) == "" || in.Password == "" {
+		a.fail(w, r, httpx.Validation("Enter your email and password."))
+		return
+	}
+	if len(in.Password) > 200 || len(in.Email) > 254 {
+		a.fail(w, r, errBadCredentials)
+		return
+	}
+	// Compare both values every time, in constant time, so timing reveals neither.
+	emailOK := secretEqual(strings.ToLower(strings.TrimSpace(in.Email)), a.Cfg.AgentLoginEmail)
+	passwordOK := secretEqual(in.Password, a.Cfg.AgentLoginPassword)
+	if !emailOK || !passwordOK {
+		a.Log.Warn("password sign-in rejected", "id", httpx.GetRequestID(r.Context()), "ip", ClientIP(r))
+		a.fail(w, r, errBadCredentials)
+		return
+	}
+	u, err := a.Users.PasswordLogin(r.Context(), a.Cfg.AgentLoginEmail)
+	if err != nil {
+		a.fail(w, r, err)
+		return
+	}
+	token, err := a.Sessions.Create(r.Context(), u.ID)
+	if err != nil {
+		a.fail(w, r, err)
+		return
+	}
+	a.setSessionCookie(w, token)
+	a.Log.Info("signed in", "user", u.ID, "role", u.Role, "method", "password")
+	httpx.JSON(w, http.StatusOK, map[string]users.User{"user": u})
+}
+
+// secretEqual compares two strings in constant time (hashing first hides the length).
+func secretEqual(got, want string) bool {
+	g, w := sha256.Sum256([]byte(got)), sha256.Sum256([]byte(want))
+	return subtle.ConstantTimeCompare(g[:], w[:]) == 1
+}
+
 func (a *App) logout(w http.ResponseWriter, r *http.Request) {
 	id, err := a.Sessions.Revoke(r.Context(), sessionToken(r))
 	if err != nil {
@@ -154,7 +226,7 @@ type messagesResponse struct {
 	HasMore  bool           `json:"hasMore"`
 }
 
-func (a *App) listMessages(w http.ResponseWriter, r *http.Request, conv chat.Conversation) {
+func (a *App) listMessages(w http.ResponseWriter, r *http.Request, conv chat.Ref) {
 	limit, err := queryLimit(r)
 	if err != nil {
 		a.fail(w, r, err)
@@ -169,7 +241,7 @@ func (a *App) listMessages(w http.ResponseWriter, r *http.Request, conv chat.Con
 	httpx.JSON(w, http.StatusOK, messagesResponse{Messages: msgs, HasMore: more})
 }
 
-func (a *App) send(w http.ResponseWriter, r *http.Request, conv chat.Conversation) {
+func (a *App) send(w http.ResponseWriter, r *http.Request, conv chat.Ref) {
 	var in struct {
 		Body     string `json:"body"`
 		ClientID string `json:"clientId"`
@@ -190,6 +262,25 @@ func (a *App) send(w http.ResponseWriter, r *http.Request, conv chat.Conversatio
 	httpx.JSON(w, status, map[string]chat.Message{"message": msg})
 }
 
+func (a *App) markRead(w http.ResponseWriter, r *http.Request, conv chat.Ref) {
+	var in struct {
+		MessageID string `json:"messageId"`
+	}
+	if err := httpx.Decode(w, r, &in); err != nil {
+		a.fail(w, r, err)
+		return
+	}
+	if err := a.Chat.MarkRead(r.Context(), currentUser(r), conv, in.MessageID); err != nil {
+		a.fail(w, r, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (a *App) chatStatus(w http.ResponseWriter, r *http.Request) {
+	httpx.JSON(w, http.StatusOK, map[string]bool{"agentsOnline": a.Hub.AgentsOnline()})
+}
+
 // ---- customer ----
 
 func (a *App) customerConversation(w http.ResponseWriter, r *http.Request) {
@@ -201,25 +292,34 @@ func (a *App) customerConversation(w http.ResponseWriter, r *http.Request) {
 	httpx.JSON(w, http.StatusOK, map[string]chat.Conversation{"conversation": conv})
 }
 
-func (a *App) customerMessages(w http.ResponseWriter, r *http.Request) {
-	conv, err := a.Chat.CustomerConversation(r.Context(), currentUser(r))
-	if err != nil {
-		a.fail(w, r, err)
-		return
+// withCustomerRef runs fn with the signed-in customer's conversation.
+func (a *App) withCustomerRef(fn func(http.ResponseWriter, *http.Request, chat.Ref)) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		conv, err := a.Chat.CustomerRef(r.Context(), currentUser(r))
+		if err != nil {
+			a.fail(w, r, err)
+			return
+		}
+		fn(w, r, conv)
 	}
-	a.listMessages(w, r, conv)
 }
 
-func (a *App) customerSend(w http.ResponseWriter, r *http.Request) {
-	conv, err := a.Chat.CustomerConversation(r.Context(), currentUser(r))
-	if err != nil {
-		a.fail(w, r, err)
-		return
-	}
-	a.send(w, r, conv)
+func (a *App) customerMessages(w http.ResponseWriter, r *http.Request) {
+	a.withCustomerRef(a.listMessages)(w, r)
+}
+
+func (a *App) customerSend(w http.ResponseWriter, r *http.Request) { a.withCustomerRef(a.send)(w, r) }
+
+func (a *App) customerRead(w http.ResponseWriter, r *http.Request) {
+	a.withCustomerRef(a.markRead)(w, r)
 }
 
 // ---- agent ----
+
+type inboxResponse struct {
+	Conversations []chat.Conversation `json:"conversations"`
+	NextCursor    *string             `json:"nextCursor"`
+}
 
 func (a *App) agentConversations(w http.ResponseWriter, r *http.Request) {
 	limit, err := queryLimit(r)
@@ -227,35 +327,109 @@ func (a *App) agentConversations(w http.ResponseWriter, r *http.Request) {
 		a.fail(w, r, err)
 		return
 	}
-	if limit == 0 {
-		limit = chat.DefaultLimit
-	}
-	if limit > chat.MaxLimit {
-		a.fail(w, r, httpx.Validation("limit must be between 1 and %d.", chat.MaxLimit))
-		return
-	}
-	convs, err := a.Chat.ListConversations(r.Context(), limit)
+	q := r.URL.Query()
+	convs, next, err := a.Chat.ListInbox(r.Context(), currentUser(r), chat.InboxQuery{
+		View: q.Get("view"), Q: q.Get("q"), Cursor: q.Get("cursor"), Limit: limit})
 	if err != nil {
 		a.fail(w, r, err)
 		return
 	}
-	httpx.JSON(w, http.StatusOK, map[string][]chat.Conversation{"conversations": convs})
+	httpx.JSON(w, http.StatusOK, inboxResponse{Conversations: convs, NextCursor: next})
 }
+
+func (a *App) agentCounts(w http.ResponseWriter, r *http.Request) {
+	counts, err := a.Chat.Counts(r.Context(), currentUser(r))
+	if err != nil {
+		a.fail(w, r, err)
+		return
+	}
+	httpx.JSON(w, http.StatusOK, counts)
+}
+
+func (a *App) writeConversation(w http.ResponseWriter, r *http.Request, conv chat.Conversation, err error) {
+	if err != nil {
+		a.fail(w, r, err)
+		return
+	}
+	httpx.JSON(w, http.StatusOK, map[string]chat.Conversation{"conversation": conv})
+}
+
+func (a *App) agentConversation(w http.ResponseWriter, r *http.Request) {
+	conv, err := a.Chat.Conversation(r.Context(), chi.URLParam(r, "id"))
+	a.writeConversation(w, r, conv, err)
+}
+
+// optionalID decodes a JSON field that must be present and is a string or null.
+type optionalID struct {
+	set   bool
+	value *string
+}
+
+func (o *optionalID) UnmarshalJSON(b []byte) error {
+	o.set = true
+	return json.Unmarshal(b, &o.value)
+}
+
+func (a *App) agentAssign(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		AgentID optionalID `json:"agentId"`
+	}
+	if err := httpx.Decode(w, r, &in); err != nil {
+		a.fail(w, r, err)
+		return
+	}
+	if !in.AgentID.set {
+		a.fail(w, r, httpx.Validation("agentId is required (an agent's id, or null to unassign)."))
+		return
+	}
+	conv, err := a.Chat.Assign(r.Context(), chi.URLParam(r, "id"), in.AgentID.value)
+	a.writeConversation(w, r, conv, err)
+}
+
+func (a *App) agentClose(w http.ResponseWriter, r *http.Request) {
+	conv, err := a.Chat.Close(r.Context(), currentUser(r), chi.URLParam(r, "id"))
+	a.writeConversation(w, r, conv, err)
+}
+
+func (a *App) agentReopen(w http.ResponseWriter, r *http.Request) {
+	conv, err := a.Chat.Reopen(r.Context(), chi.URLParam(r, "id"))
+	a.writeConversation(w, r, conv, err)
+}
+
+// withAgentRef runs fn with the conversation named by {id} (404 if unknown).
+func (a *App) withAgentRef(fn func(http.ResponseWriter, *http.Request, chat.Ref)) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		conv, err := a.Chat.ConversationRef(r.Context(), chi.URLParam(r, "id"))
+		if err != nil {
+			a.fail(w, r, err)
+			return
+		}
+		fn(w, r, conv)
+	}
+}
+
+func (a *App) agentRead(w http.ResponseWriter, r *http.Request) { a.withAgentRef(a.markRead)(w, r) }
 
 func (a *App) agentMessages(w http.ResponseWriter, r *http.Request) {
-	conv, err := a.Chat.Conversation(r.Context(), chi.URLParam(r, "id"))
-	if err != nil {
-		a.fail(w, r, err)
-		return
-	}
-	a.listMessages(w, r, conv)
+	a.withAgentRef(a.listMessages)(w, r)
 }
 
-func (a *App) agentSend(w http.ResponseWriter, r *http.Request) {
-	conv, err := a.Chat.Conversation(r.Context(), chi.URLParam(r, "id"))
+func (a *App) agentSend(w http.ResponseWriter, r *http.Request) { a.withAgentRef(a.send)(w, r) }
+
+func (a *App) agentCustomer(w http.ResponseWriter, r *http.Request) {
+	p, err := a.Chat.CustomerProfile(r.Context(), chi.URLParam(r, "id"))
 	if err != nil {
 		a.fail(w, r, err)
 		return
 	}
-	a.send(w, r, conv)
+	httpx.JSON(w, http.StatusOK, map[string]chat.CustomerProfile{"customer": p})
+}
+
+func (a *App) agentList(w http.ResponseWriter, r *http.Request) {
+	agents, err := a.Users.Agents(r.Context(), a.Hub.AgentOnline)
+	if err != nil {
+		a.fail(w, r, err)
+		return
+	}
+	httpx.JSON(w, http.StatusOK, map[string][]users.AgentSummary{"agents": agents})
 }

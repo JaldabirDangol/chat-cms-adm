@@ -2,6 +2,30 @@
 
 Newest first. Each entry: decision, why, consequences. Add one for every significant choice.
 
+## 2026-12-05 — Agent inbox signs in with email + password (one shared agent login, for now)
+Owner's request: the agent inbox should not use Google for now. The API gets one agent login
+from `AGENT_LOGIN_EMAIL` / `AGENT_LOGIN_PASSWORD` (`POST /api/auth/password`); the inbox shows
+only that form. No new dependency: the password lives in the API's environment (like the Google
+client secret) and is compared in constant time; attempts are rate-limited per IP.
+Consequences: one shared credential, no per-agent passwords, no reset flow; change it by
+editing `.env` and restarting. On https the password must be at least 12 characters. Customers
+keep Google only. Next step when there are several agents: per-agent hashed passwords in the
+database (needs a migration and a hashing decision).
+
+## 2026-12-05 — Website sign-in is Google only; dev sign-in only in the agent inbox
+The customer site must never show developer tools. "Continue with Google" is always the main
+action (shown as unavailable if the server has no Google client). Agents get a separate link
+(the inbox); its developer sign-in is collapsed and compiled out of production builds.
+Consequence: testing the customer side locally needs a Google OAuth client.
+
+## 2026-12-05 — Phase 3 scope: complete chat end to end (Business Suite model)
+Agent dashboard `apps/admin` + shared `packages/chat-core` / `packages/chat-ui`. Pulled forward
+from phase 4: typing, seen receipts, unread counts, support presence, emoji picker, chat
+launcher. Shared team inbox (team-level read state), auto-assign on first reply, auto-reopen on
+customer message. Admin dev server on `127.0.0.1:3001` so its cookies are separate from the
+website's `localhost:3000`. Attachments/images remain next (need a storage decision).
+Contract: [api/agent-v1.md](api/agent-v1.md).
+
 ## 2026-12-05 — Business is game top-ups (ordered and supported through chat)
 Site copy reworded around top-ups: hero "Top up your game, one chat away", main CTA
 "Start a top-up" → /chat. Real games, prices, payment methods and contact details will be

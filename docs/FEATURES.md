@@ -18,7 +18,7 @@ Phases are defined in [PLAN.md](PLAN.md) and detailed in [phases/](phases/).
 | Footer | 1 | ✅ | |
 | 404 page, skip link | 1 | ✅ | |
 | CMS-powered content (Mino) | 7 | ⬜ | Content model decided later |
-| Persistent chat launcher on every page | 4 | ⬜ | After chat is live; never shown before it works |
+| Persistent chat launcher on every page | 3 | ✅ | Floating link to `/chat` with unread badge; expandable panel not built |
 | SEO meta, sitemap, Open Graph | 8 | ⬜ | |
 
 ## Customer accounts
@@ -29,7 +29,7 @@ Phases are defined in [PLAN.md](PLAN.md) and detailed in [phases/](phases/).
 | Server-side sessions (HttpOnly cookie, hashed token) | 2 | ✅ | |
 | Sign out | 2 | ✅ | Revokes session + closes sockets |
 | Dev sign-in for local testing | 2 | ✅ | `DEV_LOGIN=true`, refused on https |
-| Email/password registration | — | ➖ | Decision: Google only |
+| Email/password registration | — | ➖ | Decision: customers use Google only (agents: one configured login, see above) |
 | Password recovery / admin password reset | — | ➖ | No customer passwords exist. Replaced by session revocation and suspension (phase 5) |
 | Account suspension | 5 | ⬜ | |
 | Session list & revocation | 5 | ⬜ | |
@@ -51,13 +51,13 @@ Phases are defined in [PLAN.md](PLAN.md) and detailed in [phases/](phases/).
 | Unread count in tab title | 2 | ✅ | |
 | Browser notifications while tab is open but hidden | 2 | 🟡 | Logic unit-tested; not yet checked in a real browser |
 | Full-screen mobile chat, safe-area + keyboard handling | 2 | ✅ | |
-| Typing indicators | 4 | ⬜ | |
-| Online/offline presence of agents | 4 | ⬜ | |
-| Read receipts (delivered / seen) | 4 | ⬜ | |
-| Unread counts (server-side) | 4 | ⬜ | |
+| Typing indicators | 3 | ✅ | Both directions, ephemeral |
+| Online/offline presence of agents | 3 | ✅ | “Support online / away” in the chat header |
+| Read receipts (delivered / seen) | 3 | ✅ | “Seen” both sides; forward-only markers |
+| Unread counts (server-side) | 3 | ✅ | |
 | Image uploads + previews | 4 | ⬜ | DigitalOcean Spaces, private |
 | File attachments | 4 | ⬜ | |
-| Emoji picker | 4 | ⬜ | |
+| Emoji picker | 3 | ✅ | Custom, curated, keyboard accessible, no library |
 | Secure attachment access (signed, short-lived URLs) | 4 | ⬜ | |
 | Message types (text, image, file, system) | 4 | ⬜ | |
 | Web push (notifications with site closed) | 6 | ⬜ | Service worker + VAPID |
@@ -68,15 +68,16 @@ Phases are defined in [PLAN.md](PLAN.md) and detailed in [phases/](phases/).
 
 | Feature | Phase | Status | Notes |
 |---|---|---|---|
-| Agent API (list conversations, read, reply) | 2 | ✅ | No UI yet |
-| Agent sign-in (Google, email allowlist) | 2 | 🟡 | `AGENT_EMAILS` → moves to DB in phase 5 |
-| Admin app (`apps/admin`) | 3 | ⬜ | |
-| Inbox: conversation list · thread · customer panel | 3 | ⬜ | Three-column desktop, stacked mobile |
-| Filters: All / Unassigned / Assigned to me | 3 | ⬜ | |
-| Reply with minimal interaction (keyboard-first) | 3 | ⬜ | |
-| Conversation assignment | 3 | ⬜ | |
-| Open / closed conversation status | 3 | ⬜ | |
-| Multiple support agents | 3 | ⬜ | |
+| Agent API (list conversations, read, reply) | 2–3 | ✅ | agent-v1 inbox endpoints |
+| Agent sign-in (Google, email allowlist) | 2 | 🟡 | API only; the inbox no longer shows Google (owner's request). `AGENT_EMAILS` → moves to DB in phase 5 |
+| Agent inbox sign-in: email + password | 3 | ✅ | One shared login from `AGENT_LOGIN_EMAIL` / `AGENT_LOGIN_PASSWORD`; constant-time compare, 10 / min per IP; tested. Per-agent passwords later |
+| Admin app (`apps/admin`) | 3 | ✅ | “LQZ Inbox”, `127.0.0.1:3001` in dev |
+| Inbox: conversation list · thread · customer panel | 3 | ✅ | Rail + 3 panes ≥1280, drawer on tablet, stacked mobile |
+| Filters: All / Unassigned / Assigned to me | 3 | ✅ | + Closed, counts, search, infinite scroll |
+| Reply with minimal interaction (keyboard-first) | 3 | ✅ | j/k, Enter, e, a, Esc |
+| Conversation assignment | 3 | ✅ | Picker + auto-assign on reply |
+| Open / closed conversation status | 3 | ✅ | Customer message reopens |
+| Multiple support agents | 3 | 🟡 | Shared inbox, presence, other agents’ names; two-agent browser E2E pending |
 | Customer list + profiles | 5 | ⬜ | |
 | Internal notes on customers | 5 | ⬜ | Never visible to customers |
 | Labels / tags on conversations | 5 | ⬜ | |
@@ -87,7 +88,7 @@ Phases are defined in [PLAN.md](PLAN.md) and detailed in [phases/](phases/).
 | Audit logs | 5 | ⬜ | |
 | Admin account protection | 5 | ⬜ | Allowlist, 2-step on sensitive actions, audit |
 | Confirmation dialogs for destructive actions | 3+ | ⬜ | |
-| Agent notifications (new conversation / message) | 3 / 6 | ⬜ | In-tab in 3, push in 6 |
+| Agent notifications (new conversation / message) | 3 / 6 | 🟡 | In-tab title count + opt-in system notifications ✅; push in 6 |
 | Settings | 5 | ⬜ | |
 
 ## CMS (Mino)

@@ -49,6 +49,7 @@ func run() error {
 		handler = slog.NewJSONHandler(os.Stdout, nil)
 	}
 	log := slog.New(handler)
+	slog.SetDefault(log)
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
@@ -67,8 +68,9 @@ func run() error {
 	if err != nil {
 		return err
 	}
-	log.Info("listening", "addr", ln.Addr().String(), "public_url", cfg.PublicURL, "version", version,
-		"google", app.Google != nil, "dev_login", cfg.DevLogin, "agents", len(cfg.AgentEmails))
+	log.Info("listening", "addr", ln.Addr().String(), "public_url", cfg.PublicURL, "admin_url", cfg.AdminURL, "version", version,
+		"google", app.Google != nil, "dev_login", cfg.DevLogin,
+		"password_login", cfg.PasswordLoginEnabled(), "agents", len(cfg.AgentEmails))
 	if cfg.DevLogin {
 		log.Warn("DEV_LOGIN is enabled: anyone can sign in as any email. Never enable it in production.")
 	}

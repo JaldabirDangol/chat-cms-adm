@@ -10,6 +10,106 @@ import (
 	"time"
 )
 
+const assignConversation = `-- name: AssignConversation :execrows
+UPDATE conversations SET assigned_agent_id = $1
+WHERE id = $2 AND assigned_agent_id IS DISTINCT FROM $1
+`
+
+type AssignConversationParams struct {
+	AgentID *string
+	ID      string
+}
+
+func (q *Queries) AssignConversation(ctx context.Context, arg AssignConversationParams) (int64, error) {
+	result, err := q.db.Exec(ctx, assignConversation, arg.AgentID, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const autoAssignConversation = `-- name: AutoAssignConversation :execrows
+UPDATE conversations SET assigned_agent_id = $1
+WHERE id = $2 AND assigned_agent_id IS NULL
+`
+
+type AutoAssignConversationParams struct {
+	AgentID *string
+	ID      string
+}
+
+// An agent replying to an unassigned conversation becomes its assignee.
+func (q *Queries) AutoAssignConversation(ctx context.Context, arg AutoAssignConversationParams) (int64, error) {
+	result, err := q.db.Exec(ctx, autoAssignConversation, arg.AgentID, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const closeConversation = `-- name: CloseConversation :execrows
+UPDATE conversations SET status = 'closed', closed_at = now(), closed_by = $1
+WHERE id = $2 AND status = 'open'
+`
+
+type CloseConversationParams struct {
+	ClosedBy *string
+	ID       string
+}
+
+func (q *Queries) CloseConversation(ctx context.Context, arg CloseConversationParams) (int64, error) {
+	result, err := q.db.Exec(ctx, closeConversation, arg.ClosedBy, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const conversationIDByCustomer = `-- name: ConversationIDByCustomer :one
+SELECT id FROM conversations WHERE customer_id = $1
+`
+
+func (q *Queries) ConversationIDByCustomer(ctx context.Context, customerID string) (string, error) {
+	row := q.db.QueryRow(ctx, conversationIDByCustomer, customerID)
+	var id string
+	err := row.Scan(&id)
+	return id, err
+}
+
+const countInbox = `-- name: CountInbox :one
+SELECT count(*)::int AS all_open,
+       count(*) FILTER (WHERE c.assigned_agent_id IS NULL)::int AS unassigned,
+       count(*) FILTER (WHERE c.assigned_agent_id = $1::uuid)::int AS mine,
+       count(*) FILTER (WHERE EXISTS (
+           SELECT 1 FROM messages m
+           WHERE m.conversation_id = c.id AND m.sender_id = c.customer_id
+             AND (ar.id IS NULL OR (m.created_at, m.id) > (ar.created_at, ar.id))))::int AS unread
+FROM conversations c
+LEFT JOIN messages ar ON ar.id = c.agent_last_read_message_id
+WHERE c.status = 'open' AND c.last_message_at IS NOT NULL
+`
+
+type CountInboxRow struct {
+	AllOpen    int32
+	Unassigned int32
+	Mine       int32
+	Unread     int32
+}
+
+// Open conversations with messages, as in the list views; unread = the team has unread
+// customer messages.
+func (q *Queries) CountInbox(ctx context.Context, agentID string) (CountInboxRow, error) {
+	row := q.db.QueryRow(ctx, countInbox, agentID)
+	var i CountInboxRow
+	err := row.Scan(
+		&i.AllOpen,
+		&i.Unassigned,
+		&i.Mine,
+		&i.Unread,
+	)
+	return i, err
+}
+
 const ensureConversation = `-- name: EnsureConversation :exec
 INSERT INTO conversations (customer_id) VALUES ($1)
 ON CONFLICT (customer_id) DO NOTHING
@@ -20,70 +120,147 @@ func (q *Queries) EnsureConversation(ctx context.Context, customerID string) err
 	return err
 }
 
-const getConversation = `-- name: GetConversation :one
-SELECT c.id, c.customer_id, c.status, c.last_message_at, c.created_at,
-       u.email AS customer_email, u.name AS customer_name, u.avatar_url AS customer_avatar_url
-FROM conversations c JOIN users u ON u.id = c.customer_id
+const getConversationRef = `-- name: GetConversationRef :one
+SELECT id, customer_id FROM conversations WHERE id = $1
+`
+
+type GetConversationRefRow struct {
+	ID         string
+	CustomerID string
+}
+
+// Minimal lookup for authorization and routing (send, messages, typing).
+func (q *Queries) GetConversationRef(ctx context.Context, id string) (GetConversationRefRow, error) {
+	row := q.db.QueryRow(ctx, getConversationRef, id)
+	var i GetConversationRefRow
+	err := row.Scan(&i.ID, &i.CustomerID)
+	return i, err
+}
+
+const getConversationView = `-- name: GetConversationView :one
+
+SELECT c.id, c.customer_id, c.status, c.last_message_at, c.created_at, c.closed_at,
+       c.customer_last_read_message_id, c.agent_last_read_message_id,
+       u.email AS customer_email, u.name AS customer_name, u.avatar_url AS customer_avatar_url,
+       ag.id AS agent_id, ag.name AS agent_name, ag.avatar_url AS agent_avatar_url,
+       lm.id AS last_id, lm.client_id AS last_client_id, lm.body AS last_body, lm.created_at AS last_created_at,
+       ls.id AS last_sender_id, ls.name AS last_sender_name, ls.avatar_url AS last_sender_avatar_url,
+       ls.role AS last_sender_role,
+       (SELECT count(*) FROM messages m
+        WHERE m.conversation_id = c.id AND m.sender_id <> c.customer_id
+          AND (cr.id IS NULL OR (m.created_at, m.id) > (cr.created_at, cr.id)))::int AS customer_unread,
+       (SELECT count(*) FROM messages m
+        WHERE m.conversation_id = c.id AND m.sender_id = c.customer_id
+          AND (ar.id IS NULL OR (m.created_at, m.id) > (ar.created_at, ar.id)))::int AS agent_unread
+FROM conversations c
+JOIN users u ON u.id = c.customer_id
+LEFT JOIN users ag ON ag.id = c.assigned_agent_id
+LEFT JOIN messages lm ON lm.id = (SELECT m.id FROM messages m WHERE m.conversation_id = c.id
+                                  ORDER BY m.created_at DESC, m.id DESC LIMIT 1)
+LEFT JOIN users ls ON ls.id = lm.sender_id
+LEFT JOIN messages cr ON cr.id = c.customer_last_read_message_id
+LEFT JOIN messages ar ON ar.id = c.agent_last_read_message_id
 WHERE c.id = $1
 `
 
-type GetConversationRow struct {
-	ID                string
-	CustomerID        string
-	Status            string
-	LastMessageAt     *time.Time
-	CreatedAt         time.Time
-	CustomerEmail     string
-	CustomerName      string
-	CustomerAvatarUrl *string
+type GetConversationViewRow struct {
+	ID                        string
+	CustomerID                string
+	Status                    string
+	LastMessageAt             *time.Time
+	CreatedAt                 time.Time
+	ClosedAt                  *time.Time
+	CustomerLastReadMessageID *string
+	AgentLastReadMessageID    *string
+	CustomerEmail             string
+	CustomerName              string
+	CustomerAvatarUrl         *string
+	AgentID                   *string
+	AgentName                 *string
+	AgentAvatarUrl            *string
+	LastID                    *string
+	LastClientID              *string
+	LastBody                  *string
+	LastCreatedAt             *time.Time
+	LastSenderID              *string
+	LastSenderName            *string
+	LastSenderAvatarUrl       *string
+	LastSenderRole            *string
+	CustomerUnread            int32
+	AgentUnread               int32
 }
 
-func (q *Queries) GetConversation(ctx context.Context, id string) (GetConversationRow, error) {
-	row := q.db.QueryRow(ctx, getConversation, id)
-	var i GetConversationRow
+// Conversation views: everything the contract type Conversation needs in one query — the
+// customer, the assignee, the last message with its sender, and the unread count of BOTH sides
+// (customer_unread: agent messages after the customer's marker; agent_unread: customer
+// messages after the team's marker). Customer messages are those sent by customer_id.
+// GetConversationView and ListConversationViews share the same select list.
+func (q *Queries) GetConversationView(ctx context.Context, id string) (GetConversationViewRow, error) {
+	row := q.db.QueryRow(ctx, getConversationView, id)
+	var i GetConversationViewRow
 	err := row.Scan(
 		&i.ID,
 		&i.CustomerID,
 		&i.Status,
 		&i.LastMessageAt,
 		&i.CreatedAt,
+		&i.ClosedAt,
+		&i.CustomerLastReadMessageID,
+		&i.AgentLastReadMessageID,
 		&i.CustomerEmail,
 		&i.CustomerName,
 		&i.CustomerAvatarUrl,
+		&i.AgentID,
+		&i.AgentName,
+		&i.AgentAvatarUrl,
+		&i.LastID,
+		&i.LastClientID,
+		&i.LastBody,
+		&i.LastCreatedAt,
+		&i.LastSenderID,
+		&i.LastSenderName,
+		&i.LastSenderAvatarUrl,
+		&i.LastSenderRole,
+		&i.CustomerUnread,
+		&i.AgentUnread,
 	)
 	return i, err
 }
 
-const getConversationByCustomer = `-- name: GetConversationByCustomer :one
-SELECT c.id, c.customer_id, c.status, c.last_message_at, c.created_at,
-       u.email AS customer_email, u.name AS customer_name, u.avatar_url AS customer_avatar_url
-FROM conversations c JOIN users u ON u.id = c.customer_id
-WHERE c.customer_id = $1
+const getCustomerProfile = `-- name: GetCustomerProfile :one
+SELECT u.id, u.name, u.email, u.avatar_url, u.created_at, c.id AS conversation_id,
+       (SELECT count(*) FROM messages m WHERE m.conversation_id = c.id)::int AS message_count,
+       fm.created_at AS first_message_at
+FROM users u
+LEFT JOIN conversations c ON c.customer_id = u.id
+LEFT JOIN messages fm ON fm.id = (SELECT m.id FROM messages m WHERE m.conversation_id = c.id
+                                  ORDER BY m.created_at, m.id LIMIT 1)
+WHERE u.id = $1 AND u.role = 'customer'
 `
 
-type GetConversationByCustomerRow struct {
-	ID                string
-	CustomerID        string
-	Status            string
-	LastMessageAt     *time.Time
-	CreatedAt         time.Time
-	CustomerEmail     string
-	CustomerName      string
-	CustomerAvatarUrl *string
+type GetCustomerProfileRow struct {
+	ID             string
+	Name           string
+	Email          string
+	AvatarUrl      *string
+	CreatedAt      time.Time
+	ConversationID *string
+	MessageCount   int32
+	FirstMessageAt *time.Time
 }
 
-func (q *Queries) GetConversationByCustomer(ctx context.Context, customerID string) (GetConversationByCustomerRow, error) {
-	row := q.db.QueryRow(ctx, getConversationByCustomer, customerID)
-	var i GetConversationByCustomerRow
+func (q *Queries) GetCustomerProfile(ctx context.Context, id string) (GetCustomerProfileRow, error) {
+	row := q.db.QueryRow(ctx, getCustomerProfile, id)
+	var i GetCustomerProfileRow
 	err := row.Scan(
 		&i.ID,
-		&i.CustomerID,
-		&i.Status,
-		&i.LastMessageAt,
+		&i.Name,
+		&i.Email,
+		&i.AvatarUrl,
 		&i.CreatedAt,
-		&i.CustomerEmail,
-		&i.CustomerName,
-		&i.CustomerAvatarUrl,
+		&i.ConversationID,
+		&i.MessageCount,
+		&i.FirstMessageAt,
 	)
 	return i, err
 }
@@ -191,43 +368,120 @@ func (q *Queries) InsertMessage(ctx context.Context, arg InsertMessageParams) (s
 	return id, err
 }
 
-const listConversations = `-- name: ListConversations :many
-SELECT c.id, c.customer_id, c.status, c.last_message_at, c.created_at,
-       u.email AS customer_email, u.name AS customer_name, u.avatar_url AS customer_avatar_url
-FROM conversations c JOIN users u ON u.id = c.customer_id
-ORDER BY c.last_message_at DESC NULLS LAST, c.created_at DESC, c.id DESC
-LIMIT $1
+const listConversationViews = `-- name: ListConversationViews :many
+SELECT c.id, c.customer_id, c.status, c.last_message_at, c.created_at, c.closed_at,
+       c.customer_last_read_message_id, c.agent_last_read_message_id,
+       u.email AS customer_email, u.name AS customer_name, u.avatar_url AS customer_avatar_url,
+       ag.id AS agent_id, ag.name AS agent_name, ag.avatar_url AS agent_avatar_url,
+       lm.id AS last_id, lm.client_id AS last_client_id, lm.body AS last_body, lm.created_at AS last_created_at,
+       ls.id AS last_sender_id, ls.name AS last_sender_name, ls.avatar_url AS last_sender_avatar_url,
+       ls.role AS last_sender_role,
+       (SELECT count(*) FROM messages m
+        WHERE m.conversation_id = c.id AND m.sender_id <> c.customer_id
+          AND (cr.id IS NULL OR (m.created_at, m.id) > (cr.created_at, cr.id)))::int AS customer_unread,
+       (SELECT count(*) FROM messages m
+        WHERE m.conversation_id = c.id AND m.sender_id = c.customer_id
+          AND (ar.id IS NULL OR (m.created_at, m.id) > (ar.created_at, ar.id)))::int AS agent_unread
+FROM conversations c
+JOIN users u ON u.id = c.customer_id
+LEFT JOIN users ag ON ag.id = c.assigned_agent_id
+LEFT JOIN messages lm ON lm.id = (SELECT m.id FROM messages m WHERE m.conversation_id = c.id
+                                  ORDER BY m.created_at DESC, m.id DESC LIMIT 1)
+LEFT JOIN users ls ON ls.id = lm.sender_id
+LEFT JOIN messages cr ON cr.id = c.customer_last_read_message_id
+LEFT JOIN messages ar ON ar.id = c.agent_last_read_message_id
+WHERE c.last_message_at IS NOT NULL
+  AND c.status = $1
+  AND (NOT $2::bool OR c.assigned_agent_id IS NULL)
+  AND ($3::uuid IS NULL OR c.assigned_agent_id = $3::uuid)
+  AND ($4::text IS NULL OR u.name ILIKE $4::text OR u.email ILIKE $4::text)
+  AND ($5::timestamptz IS NULL
+       OR (c.last_message_at, c.id) < ($5::timestamptz, $6::uuid))
+ORDER BY c.last_message_at DESC, c.id DESC
+LIMIT $7
 `
 
-type ListConversationsRow struct {
-	ID                string
-	CustomerID        string
-	Status            string
-	LastMessageAt     *time.Time
-	CreatedAt         time.Time
-	CustomerEmail     string
-	CustomerName      string
-	CustomerAvatarUrl *string
+type ListConversationViewsParams struct {
+	Status         string
+	UnassignedOnly bool
+	Assignee       *string
+	Pattern        *string
+	CursorAt       *time.Time
+	CursorID       *string
+	RowLimit       int32
 }
 
-func (q *Queries) ListConversations(ctx context.Context, limit int32) ([]ListConversationsRow, error) {
-	rows, err := q.db.Query(ctx, listConversations, limit)
+type ListConversationViewsRow struct {
+	ID                        string
+	CustomerID                string
+	Status                    string
+	LastMessageAt             *time.Time
+	CreatedAt                 time.Time
+	ClosedAt                  *time.Time
+	CustomerLastReadMessageID *string
+	AgentLastReadMessageID    *string
+	CustomerEmail             string
+	CustomerName              string
+	CustomerAvatarUrl         *string
+	AgentID                   *string
+	AgentName                 *string
+	AgentAvatarUrl            *string
+	LastID                    *string
+	LastClientID              *string
+	LastBody                  *string
+	LastCreatedAt             *time.Time
+	LastSenderID              *string
+	LastSenderName            *string
+	LastSenderAvatarUrl       *string
+	LastSenderRole            *string
+	CustomerUnread            int32
+	AgentUnread               int32
+}
+
+// One inbox page. Conversations without messages are excluded. Keyset pagination on
+// (last_message_at, id) descending; last_message_at only grows, so pages never repeat a row.
+func (q *Queries) ListConversationViews(ctx context.Context, arg ListConversationViewsParams) ([]ListConversationViewsRow, error) {
+	rows, err := q.db.Query(ctx, listConversationViews,
+		arg.Status,
+		arg.UnassignedOnly,
+		arg.Assignee,
+		arg.Pattern,
+		arg.CursorAt,
+		arg.CursorID,
+		arg.RowLimit,
+	)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []ListConversationsRow
+	var items []ListConversationViewsRow
 	for rows.Next() {
-		var i ListConversationsRow
+		var i ListConversationViewsRow
 		if err := rows.Scan(
 			&i.ID,
 			&i.CustomerID,
 			&i.Status,
 			&i.LastMessageAt,
 			&i.CreatedAt,
+			&i.ClosedAt,
+			&i.CustomerLastReadMessageID,
+			&i.AgentLastReadMessageID,
 			&i.CustomerEmail,
 			&i.CustomerName,
 			&i.CustomerAvatarUrl,
+			&i.AgentID,
+			&i.AgentName,
+			&i.AgentAvatarUrl,
+			&i.LastID,
+			&i.LastClientID,
+			&i.LastBody,
+			&i.LastCreatedAt,
+			&i.LastSenderID,
+			&i.LastSenderName,
+			&i.LastSenderAvatarUrl,
+			&i.LastSenderRole,
+			&i.CustomerUnread,
+			&i.AgentUnread,
 		); err != nil {
 			return nil, err
 		}
@@ -423,6 +677,62 @@ func (q *Queries) ListMessagesBefore(ctx context.Context, arg ListMessagesBefore
 		return nil, err
 	}
 	return items, nil
+}
+
+const moveAgentReadMarker = `-- name: MoveAgentReadMarker :execrows
+UPDATE conversations c SET agent_last_read_message_id = m.id
+FROM messages m
+WHERE c.id = $1 AND m.id = $2 AND m.conversation_id = c.id
+  AND (c.agent_last_read_message_id IS NULL
+       OR (m.created_at, m.id) > (SELECT r.created_at, r.id FROM messages r WHERE r.id = c.agent_last_read_message_id))
+`
+
+type MoveAgentReadMarkerParams struct {
+	ID        string
+	MessageID string
+}
+
+func (q *Queries) MoveAgentReadMarker(ctx context.Context, arg MoveAgentReadMarkerParams) (int64, error) {
+	result, err := q.db.Exec(ctx, moveAgentReadMarker, arg.ID, arg.MessageID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const moveCustomerReadMarker = `-- name: MoveCustomerReadMarker :execrows
+UPDATE conversations c SET customer_last_read_message_id = m.id
+FROM messages m
+WHERE c.id = $1 AND m.id = $2 AND m.conversation_id = c.id
+  AND (c.customer_last_read_message_id IS NULL
+       OR (m.created_at, m.id) > (SELECT r.created_at, r.id FROM messages r WHERE r.id = c.customer_last_read_message_id))
+`
+
+type MoveCustomerReadMarkerParams struct {
+	ID        string
+	MessageID string
+}
+
+// Forward only by (created_at, id); the message must belong to the conversation.
+func (q *Queries) MoveCustomerReadMarker(ctx context.Context, arg MoveCustomerReadMarkerParams) (int64, error) {
+	result, err := q.db.Exec(ctx, moveCustomerReadMarker, arg.ID, arg.MessageID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const reopenConversation = `-- name: ReopenConversation :execrows
+UPDATE conversations SET status = 'open', closed_at = NULL, closed_by = NULL
+WHERE id = $1 AND status = 'closed'
+`
+
+func (q *Queries) ReopenConversation(ctx context.Context, id string) (int64, error) {
+	result, err := q.db.Exec(ctx, reopenConversation, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const touchConversation = `-- name: TouchConversation :exec

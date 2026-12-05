@@ -4,9 +4,12 @@
   "workspaces": ["apps/*", "packages/*"],
   "scripts": {
     "dev": "bun --filter web dev",
+    "dev:all": "./scripts/dev-all.sh",
     "dev:web": "bun --filter web dev",
     "dev:api": "cd apps/api && make run",
     "build:web": "bun --filter web build",
-    "check": "bun --filter '*' check"
+    "check": "bun --filter '*' check",
+    "dev:admin": "bun --filter admin dev",
+    "build:admin": "bun --filter admin build"
   }
 }

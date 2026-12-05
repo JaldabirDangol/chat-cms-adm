@@ -1,14 +1,16 @@
-import { useEffect, useId, useRef, useState } from "react";
-import type { User } from "#/lib/api/schemas";
-import type { PermissionState } from "#/lib/chat/useNotifications";
-import type { ConnectionState } from "#/lib/realtime";
-import { Avatar, SupportAvatar } from "./Avatar";
-import { BellIcon, BellOffIcon } from "./icons";
+import type { User } from "@lqz/chat-core/api/schemas";
+import type { PermissionState } from "@lqz/chat-core/chat/useNotifications";
+import type { ConnectionState } from "@lqz/chat-core/realtime";
+import { Avatar, SupportAvatar } from "@lqz/chat-ui/Avatar";
+import { BellIcon, BellOffIcon } from "@lqz/chat-ui/icons";
+import { useOutsideClose } from "@lqz/chat-ui/popover";
+import { useId, useState } from "react";
 
 export function ChatHeader({
 	user,
 	connection,
 	hasConnected,
+	agentsOnline,
 	permission,
 	onEnableNotifications,
 	onSignOut,
@@ -17,6 +19,8 @@ export function ChatHeader({
 	user: User;
 	connection: ConnectionState;
 	hasConnected: boolean;
+	/** Whether any agent is connected; null while unknown. */
+	agentsOnline: boolean | null;
 	permission: PermissionState;
 	onEnableNotifications: () => void;
 	onSignOut: () => void;
@@ -29,7 +33,11 @@ export function ChatHeader({
 				<h1 className="truncate font-display text-[0.95rem] font-semibold tracking-tight">
 					Lucy Queen Zone Support
 				</h1>
-				<ConnectionStatus state={connection} hasConnected={hasConnected} />
+				<ConnectionStatus
+					state={connection}
+					hasConnected={hasConnected}
+					agentsOnline={agentsOnline}
+				/>
 			</div>
 			<NotificationControl
 				permission={permission}
@@ -40,30 +48,65 @@ export function ChatHeader({
 	);
 }
 
-/** Connection to the chat service — not agent presence. */
+/**
+ * One status line. While our own connection is healthy it shows whether the
+ * support team is connected right now (truthful: "away" means no agent has
+ * the inbox open, not that messages are lost — they wait in the thread).
+ * Connection problems take precedence because they affect delivery.
+ */
 function ConnectionStatus({
 	state,
 	hasConnected,
+	agentsOnline,
 }: {
 	state: ConnectionState;
 	hasConnected: boolean;
+	agentsOnline: boolean | null;
 }) {
 	const view =
 		state === "online"
-			? { dot: "bg-success", text: "Connected" }
+			? agentsOnline === true
+				? {
+						dot: "bg-success",
+						text: "Support online",
+						title: "Connected · a team member is online now",
+					}
+				: agentsOnline === false
+					? {
+							dot: "bg-ink-2",
+							text: "Support away — we’ll reply here",
+							title:
+								"Connected · nobody from the team is online right now; your message waits in this thread",
+						}
+					: { dot: "bg-success", text: "Connected", title: "Connected" }
 			: state === "offline"
-				? { dot: "bg-error", text: "Offline — retrying" }
+				? {
+						dot: "bg-error",
+						text: "Offline — retrying",
+						title: "No connection to the chat service",
+					}
 				: hasConnected
-					? { dot: "bg-warning animate-pulse", text: "Reconnecting…" }
-					: { dot: "bg-ink-2 animate-pulse", text: "Connecting…" };
+					? {
+							dot: "bg-warning animate-pulse",
+							text: "Reconnecting…",
+							title: "Connection lost — reconnecting",
+						}
+					: {
+							dot: "bg-ink-2 animate-pulse",
+							text: "Connecting…",
+							title: "Connecting to the chat service",
+						};
 	return (
-		<output className="mt-0.5 flex items-center gap-1.5 font-mono text-[0.6875rem] tracking-[0.04em] text-ink-2">
-			<span className="sr-only">Connection: </span>
+		<output
+			title={view.title}
+			className="mt-0.5 flex min-w-0 items-center gap-1.5 font-mono text-[0.6875rem] tracking-[0.04em] text-ink-2"
+		>
+			<span className="sr-only">Status: </span>
 			<span
 				aria-hidden="true"
 				className={`inline-block size-1.5 rounded-full ${view.dot}`}
 			/>
-			{view.text}
+			<span className="truncate">{view.text}</span>
 		</output>
 	);
 }
@@ -173,28 +216,4 @@ function UserMenu({
 			</div>
 		</div>
 	);
-}
-
-/** Close a popover on Escape or a click outside it. */
-function useOutsideClose(open: boolean, close: () => void) {
-	const ref = useRef<HTMLDivElement>(null);
-	const closeRef = useRef(close);
-	closeRef.current = close;
-	useEffect(() => {
-		if (!open) return;
-		const onDown = (e: PointerEvent) => {
-			if (ref.current && !ref.current.contains(e.target as Node)) {
-				closeRef.current();
-			}
-		};
-		const onKey = (e: KeyboardEvent) =>
-			e.key === "Escape" && closeRef.current();
-		document.addEventListener("pointerdown", onDown);
-		document.addEventListener("keydown", onKey);
-		return () => {
-			document.removeEventListener("pointerdown", onDown);
-			document.removeEventListener("keydown", onKey);
-		};
-	}, [open]);
-	return ref;
 }

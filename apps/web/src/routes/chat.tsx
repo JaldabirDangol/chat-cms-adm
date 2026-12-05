@@ -1,5 +1,15 @@
+import { isApiError } from "@lqz/chat-core/api/client";
+import { logout } from "@lqz/chat-core/api/endpoints";
+import type { User } from "@lqz/chat-core/api/schemas";
+import {
+	authConfigQuery,
+	chatKeys,
+	conversationQuery,
+	meQuery,
+} from "@lqz/chat-core/chat/queries";
+import { CHAT_TITLE } from "@lqz/chat-core/chat/unread";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
 import { ChatShell } from "#/components/chat/ChatShell";
 import {
@@ -12,16 +22,6 @@ import { SignInPanel } from "#/components/chat/SignInPanel";
 import { pad } from "#/components/nav";
 import { SectionLabel } from "#/components/ui";
 import { site } from "#/content/site";
-import { isApiError } from "#/lib/api/client";
-import { logout } from "#/lib/api/endpoints";
-import type { User } from "#/lib/api/schemas";
-import {
-	authConfigQuery,
-	chatKeys,
-	conversationQuery,
-	meQuery,
-} from "#/lib/chat/queries";
-import { CHAT_TITLE } from "#/lib/chat/unread";
 
 const searchSchema = z.object({
 	auth_error: z.coerce.string().optional().catch(undefined),
@@ -87,7 +87,6 @@ function ChatPage() {
  */
 function ChatGate() {
 	const search = Route.useSearch();
-	const navigate = useNavigate();
 	const qc = useQueryClient();
 	const me = useQuery(meQuery);
 	const config = useQuery({ ...authConfigQuery, enabled: me.data === null });
@@ -114,7 +113,7 @@ function ChatGate() {
 	const user = me.data;
 	if (!user) {
 		if (config.isPending) return <ChatSkeleton />;
-		if (config.isError || (!config.data.google && !config.data.devLogin)) {
+		if (config.isError) {
 			return (
 				<ChatOffline
 					onRetry={retry}
@@ -123,15 +122,7 @@ function ChatGate() {
 			);
 		}
 		return (
-			<SignInPanel
-				config={config.data}
-				authError={search.auth_error === "1"}
-				onSignedIn={() => {
-					if (search.auth_error) {
-						void navigate({ to: "/chat", search: {}, replace: true });
-					}
-				}}
-			/>
+			<SignInPanel config={config.data} authError={search.auth_error === "1"} />
 		);
 	}
 
@@ -164,7 +155,7 @@ function SignedIn({
 				tone="neutral"
 				tag="Agent account"
 				heading="You’re signed in as an agent."
-				text="This chat is for customers. The agent inbox arrives in a later update — until then, sign in with a customer account to try the chat."
+				text="This chat is for customers. Answer them from the support dashboard (LQZ Inbox), or sign in here with a customer account to try the chat."
 				action={{ label: "Sign out", onClick: onSignOut, busy: signingOut }}
 			/>
 		);

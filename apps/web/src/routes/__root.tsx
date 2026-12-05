@@ -7,6 +7,7 @@ import {
 	useRouterState,
 } from "@tanstack/react-router";
 import type { ReactNode } from "react";
+import { ChatLauncher } from "#/components/ChatLauncher";
 import { SiteFooter } from "#/components/SiteFooter";
 import { SiteHeader } from "#/components/SiteHeader";
 import { site } from "#/content/site";
@@ -54,6 +55,7 @@ function RootDocument({ children }: { children: ReactNode }) {
 				<SiteHeader />
 				<main id="main">{children}</main>
 				<SiteFooter className={isChat ? "hidden md:block" : undefined} />
+				<ChatLauncher />
 				<Scripts />
 			</body>
 		</html>

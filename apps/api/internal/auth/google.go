@@ -32,7 +32,9 @@ const FlowTTL = 10 * time.Minute
 type Google struct {
 	ClientID     string
 	ClientSecret string
-	RedirectURI  string       // ${PUBLIC_URL}/api/auth/google/callback
+	// RedirectURIs maps an app (AppWeb, AppAdmin) to its callback URL,
+	// ${PUBLIC_URL|ADMIN_URL}/api/auth/google/callback. Both must be registered on the client.
+	RedirectURIs map[string]string
 	AuthURL      string       // defaults to GoogleAuthURL
 	TokenURL     string       // defaults to GoogleTokenURL (overridden in tests)
 	HTTPClient   *http.Client // defaults to a client with a 10 s timeout
@@ -45,11 +47,13 @@ type Flow struct {
 	Verifier string `json:"v"`
 	Nonce    string `json:"n"`
 	Redirect string `json:"r"`
+	App      string `json:"a"` // AppWeb or AppAdmin: picks the callback URL and landing pages
 }
 
-// NewFlow creates fresh state, PKCE verifier and nonce.
-func NewFlow(redirect string) Flow {
-	return Flow{State: RandomToken(32), Verifier: RandomToken(48), Nonce: RandomToken(32), Redirect: SafeRedirect(redirect)}
+// NewFlow creates fresh state, PKCE verifier and nonce for app (AppWeb or AppAdmin).
+func NewFlow(app, redirect string) Flow {
+	return Flow{State: RandomToken(32), Verifier: RandomToken(48), Nonce: RandomToken(32),
+		Redirect: SafeRedirectFor(app, redirect), App: app}
 }
 
 // Encode serialises the flow for the cookie.
@@ -74,7 +78,13 @@ func DecodeFlow(v string) (Flow, error) {
 	if f.State == "" || f.Verifier == "" || f.Nonce == "" {
 		return f, errors.New("incomplete flow cookie")
 	}
-	f.Redirect = SafeRedirect(f.Redirect)
+	if f.App == "" {
+		f.App = AppWeb
+	}
+	if !ValidApp(f.App) {
+		return f, errors.New("unknown app in flow cookie")
+	}
+	f.Redirect = SafeRedirectFor(f.App, f.Redirect)
 	return f, nil
 }
 
@@ -83,12 +93,15 @@ func (f Flow) CheckState(got string) bool {
 	return got != "" && subtle.ConstantTimeCompare([]byte(got), []byte(f.State)) == 1
 }
 
+// RedirectURI returns the callback URL registered for app.
+func (g *Google) RedirectURI(app string) string { return g.RedirectURIs[app] }
+
 // AuthCodeURL returns the Google authorization URL for flow.
 func (g *Google) AuthCodeURL(f Flow) string {
 	sum := sha256.Sum256([]byte(f.Verifier))
 	v := url.Values{
 		"client_id":             {g.ClientID},
-		"redirect_uri":          {g.RedirectURI},
+		"redirect_uri":          {g.RedirectURI(f.App)},
 		"response_type":         {"code"},
 		"scope":                 {"openid email profile"},
 		"state":                 {f.State},
@@ -128,7 +141,7 @@ func (g *Google) Exchange(ctx context.Context, code string, f Flow) (*Claims, er
 		"code":          {code},
 		"client_id":     {g.ClientID},
 		"client_secret": {g.ClientSecret},
-		"redirect_uri":  {g.RedirectURI},
+		"redirect_uri":  {g.RedirectURI(f.App)},
 		"grant_type":    {"authorization_code"},
 		"code_verifier": {f.Verifier},
 	}

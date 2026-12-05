@@ -29,14 +29,18 @@ Gaming **support** business: customer website + Messenger-style support chat (Go
 
 ```bash
 docker compose up -d db          # dev database
+bun run dev:all                  # API + website + agent inbox together (Ctrl+C stops all)
 bun run dev:api                  # API :8080 (uses apps/api/.env or .env.example)
 bun dev                          # website :3000, proxies /api (+ WebSocket) to :8080
+bun run dev:admin                # agent inbox http://127.0.0.1:3001 (localhost:3001 redirects there;
+                                 # the API only accepts ADMIN_URL=http://127.0.0.1:3001 as admin origin)
 cd apps/web && bun test && bun run typecheck && bun run check && bun run build
 cd apps/api && make test && go vet ./...
 ```
 
-Dev sign-in is enabled by `DEV_LOGIN=true` (never in production); `agent@example.com` is an
-agent in `.env.example`.
+Customers sign in on the website with Google only (no dev sign-in there). Agents use the admin
+inbox; in dev builds it has a collapsed developer sign-in when the API runs with `DEV_LOGIN=true`
+(never in production); `agent@example.com` is an agent in `.env.example`.
 
 ## Design
 

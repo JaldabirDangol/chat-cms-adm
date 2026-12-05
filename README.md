@@ -16,9 +16,15 @@ bun run dev:api             # API on :8080 (in a second terminal)
 bun dev                     # website on http://localhost:3000
 ```
 
-Open http://localhost:3000/chat and use **Dev sign-in** (any email). To reply as support,
-sign in as `agent@example.com` in another browser profile and use the agent API (the agent
-inbox UI is phase 3). For real Google sign-in see [apps/api/README.md](apps/api/README.md).
+Also run the agent inbox: `bun run dev:admin` → http://127.0.0.1:3001.
+
+Or start the API, website and agent inbox together with `bun run dev:all` (Ctrl+C stops all three;
+the database must already be running).
+
+- **Customers** (`/chat` on the website) sign in **only with Google** — set up the Google client
+  first ([apps/api/README.md](apps/api/README.md#google-sign-in-setup)).
+- **Agents** use the inbox link. In local development it also offers a collapsed
+  "Developer sign-in" (e.g. `agent@example.com`); production builds never include it.
 
 ## Checks
 

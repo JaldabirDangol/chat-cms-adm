@@ -23,7 +23,10 @@ import (
 	"lqz/api/internal/users"
 )
 
-const testOrigin = "http://localhost:3000"
+const (
+	testOrigin      = "http://localhost:3000"
+	testAdminOrigin = "http://127.0.0.1:3001"
+)
 
 type env struct {
 	t   *testing.T
@@ -35,7 +38,7 @@ func newEnv(t *testing.T, mutate ...func(*config.Config)) *env {
 	t.Helper()
 	pool := testutil.DB(t)
 	cfg := &config.Config{
-		DatabaseURL: "unused", Addr: ":0", PublicURL: testOrigin, DevLogin: true,
+		DatabaseURL: "unused", Addr: ":0", PublicURL: testOrigin, AdminURL: testAdminOrigin, DevLogin: true,
 		AgentEmails: []string{"agent@lqz.test"}, SessionTTL: time.Hour, LogFormat: "text",
 	}
 	for _, m := range mutate {
@@ -203,8 +206,92 @@ func (c *client) mustDial() *websocket.Conn {
 }
 
 type wsEvent struct {
-	Type    string
-	Message *chat.Message
+	Type           string
+	Message        *chat.Message
+	Conversation   *chat.Conversation
+	ConversationID string
+	User           *struct{ ID, Name, Role string }
+	IsTyping       bool
+	AgentsOnline   *bool
+	AgentID        string
+	Online         *bool
+}
+
+// wsConn is a WebSocket read by a background goroutine, so tests can wait for events with
+// timeouts (a Read whose context expires closes a coder/websocket connection).
+type wsConn struct {
+	*websocket.Conn
+	events chan wsEvent
+}
+
+// listen dials as this client and starts reading events.
+func (c *client) listen() *wsConn {
+	c.e.t.Helper()
+	conn := c.mustDial()
+	w := &wsConn{Conn: conn, events: make(chan wsEvent, 256)}
+	t := c.e.t
+	go func() {
+		defer close(w.events)
+		for {
+			_, data, err := conn.Read(context.Background())
+			if err != nil {
+				return
+			}
+			var ev wsEvent
+			if err := json.Unmarshal(data, &ev); err != nil {
+				t.Errorf("event %q: %v", data, err)
+				return
+			}
+			w.events <- ev
+		}
+	}()
+	return w
+}
+
+// readType waits for an event of type typ, skipping others.
+func readType(t *testing.T, w *wsConn, typ string) wsEvent {
+	t.Helper()
+	timeout := time.After(3 * time.Second)
+	for {
+		select {
+		case ev, ok := <-w.events:
+			if !ok {
+				t.Fatalf("waiting for %s: connection closed", typ)
+			}
+			if ev.Type == typ {
+				return ev
+			}
+		case <-timeout:
+			t.Fatalf("waiting for %s: timeout", typ)
+		}
+	}
+}
+
+// noEvent fails if an event of type typ arrives within d (other types are skipped).
+func noEvent(t *testing.T, w *wsConn, typ string, d time.Duration) {
+	t.Helper()
+	timeout := time.After(d)
+	for {
+		select {
+		case ev, ok := <-w.events:
+			if !ok {
+				return
+			}
+			if ev.Type == typ {
+				t.Fatalf("unexpected %s event: %+v", typ, ev)
+			}
+		case <-timeout:
+			return
+		}
+	}
+}
+
+// loginFresh is login without counting towards the dev-login rate limit (tests that need
+// many users).
+func (e *env) loginFresh(email, name string) *client {
+	e.t.Helper()
+	e.app.ipLimiter.Reset("dev:127.0.0.1")
+	return e.login(email, name)
 }
 
 func readEvent(t *testing.T, conn *websocket.Conn, timeout time.Duration) (wsEvent, error) {

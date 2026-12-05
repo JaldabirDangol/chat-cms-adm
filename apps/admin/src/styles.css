@@ -1,0 +1,25 @@
+@import "@fontsource-variable/space-grotesk";
+@import "@fontsource-variable/inter";
+@import "@fontsource/jetbrains-mono/400.css";
+@import "@fontsource/jetbrains-mono/500.css";
+@import "tailwindcss";
+@import "@lqz/chat-ui/theme.css";
+
+/* Shared packages are TypeScript source: let Tailwind see their classes. */
+@source "../../../packages/chat-ui/src";
+
+@layer base {
+	/* The dashboard is an app shell: the page itself never scrolls. */
+	html,
+	body {
+		height: 100%;
+		overflow: hidden;
+	}
+}
+
+/* Thin scrollbars in the dense panes. */
+.pane-scroll {
+	scrollbar-width: thin;
+	scrollbar-color: var(--color-line-strong) transparent;
+	overscroll-behavior: contain;
+}

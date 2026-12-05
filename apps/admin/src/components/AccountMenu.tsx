@@ -1,0 +1,103 @@
+import { Avatar } from "@lqz/chat-ui/Avatar";
+import { BellIcon, BellOffIcon, LogOutIcon } from "@lqz/chat-ui/icons";
+import { useOutsideClose } from "@lqz/chat-ui/popover";
+import { useId, useState } from "react";
+import { useInbox } from "./InboxProvider";
+
+function connectionText(state: string, hasConnected: boolean) {
+	if (state === "online")
+		return { dot: "bg-success", text: "Online · live updates" };
+	if (state === "offline")
+		return { dot: "bg-error", text: "Offline — retrying" };
+	return hasConnected
+		? { dot: "bg-warning", text: "Reconnecting…" }
+		: { dot: "bg-ink-2", text: "Connecting…" };
+}
+
+/**
+ * The signed-in agent: avatar with a live-connection dot, opening a menu with
+ * identity, connection state, notifications opt-in and sign out.
+ */
+export function AccountMenu({
+	onSignOut,
+	signingOut,
+	placement,
+}: {
+	onSignOut: () => void;
+	signingOut: boolean;
+	placement: "rail" | "header";
+}) {
+	const { user, realtime, notifications } = useInbox();
+	const [open, setOpen] = useState(false);
+	const id = useId();
+	const ref = useOutsideClose(open, () => setOpen(false));
+	const conn = connectionText(realtime.state, realtime.hasConnected);
+
+	return (
+		<div ref={ref} className="relative">
+			<button
+				type="button"
+				aria-expanded={open}
+				aria-controls={id}
+				aria-label={`Account: ${user.name}. ${conn.text}`}
+				title={conn.text}
+				onClick={() => setOpen((v) => !v)}
+				className="grid size-11 place-items-center rounded-md transition-colors hover:bg-surface"
+			>
+				<Avatar
+					name={user.name}
+					src={user.avatarUrl}
+					className="size-8"
+					online={realtime.state === "online"}
+				/>
+			</button>
+			<div
+				id={id}
+				hidden={!open}
+				className={`pop-in absolute z-40 w-72 rounded-md border border-line-strong bg-surface p-1.5 shadow-2xl shadow-black/50 ${placement === "rail" ? "bottom-0 left-full ml-2" : "top-full right-0 mt-2"}`}
+			>
+				<div className="px-3 py-2.5">
+					<p className="label">Signed in as agent</p>
+					<p className="mt-1.5 truncate text-sm text-ink">{user.name}</p>
+					<p className="truncate text-xs text-ink-2">{user.email}</p>
+					<p className="mt-2 flex items-center gap-1.5 font-mono text-[0.6875rem] text-ink-2">
+						<span className={`size-1.5 rounded-full ${conn.dot}`} />
+						{conn.text}
+					</p>
+				</div>
+				<div className="my-1 h-px bg-line" />
+				{notifications.permission === "default" && (
+					<button
+						type="button"
+						onClick={() => void notifications.request()}
+						className="flex min-h-11 w-full items-center gap-2.5 rounded-[4px] px-3 text-left text-sm text-ink transition-colors hover:bg-bg-2"
+					>
+						<BellIcon className="size-4" />
+						Enable notifications
+					</button>
+				)}
+				{notifications.permission === "granted" && (
+					<p className="flex min-h-11 items-center gap-2.5 px-3 text-sm text-ink-2">
+						<BellIcon className="size-4" />
+						Notifications on (tab in background)
+					</p>
+				)}
+				{notifications.permission === "denied" && (
+					<p className="flex items-start gap-2.5 px-3 py-2.5 text-xs leading-relaxed text-ink-2">
+						<BellOffIcon className="size-4 shrink-0" />
+						Notifications are blocked in this browser’s site settings.
+					</p>
+				)}
+				<button
+					type="button"
+					onClick={onSignOut}
+					disabled={signingOut}
+					className="flex min-h-11 w-full items-center gap-2.5 rounded-[4px] px-3 text-left text-sm text-ink transition-colors hover:bg-bg-2 disabled:opacity-60"
+				>
+					<LogOutIcon />
+					{signingOut ? "Signing out…" : "Sign out"}
+				</button>
+			</div>
+		</div>
+	);
+}

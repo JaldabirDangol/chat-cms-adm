@@ -96,6 +96,20 @@ func (s *Service) DevLogin(ctx context.Context, rawEmail, name string) (User, er
 	if utf8.RuneCountInString(strings.TrimSpace(name)) > maxNameLen {
 		return User{}, httpx.Validation("Name must be at most %d characters.", maxNameLen)
 	}
+	return s.upsertByEmail(ctx, email, name)
+}
+
+// PasswordLogin creates or refreshes the user for an email whose password the caller has
+// already verified. The display name defaults to the email's local part.
+func (s *Service) PasswordLogin(ctx context.Context, rawEmail string) (User, error) {
+	email, err := NormalizeEmail(rawEmail)
+	if err != nil {
+		return User{}, err
+	}
+	return s.upsertByEmail(ctx, email, "")
+}
+
+func (s *Service) upsertByEmail(ctx context.Context, email, name string) (User, error) {
 	row, err := sqlc.New(s.pool).UpsertUserByEmail(ctx, sqlc.UpsertUserByEmailParams{
 		Email: email, Name: cleanName(name, email), Role: s.RoleFor(email)})
 	if err != nil {
@@ -158,4 +172,27 @@ func (s *Service) UpsertGoogle(ctx context.Context, p GoogleProfile) (User, erro
 		return User{}, err
 	}
 	return FromRow(out), nil
+}
+
+// AgentSummary is the contract type AgentSummary.
+type AgentSummary struct {
+	ID        string  `json:"id"`
+	Name      string  `json:"name"`
+	AvatarURL *string `json:"avatarUrl"`
+	Email     string  `json:"email"`
+	Online    bool    `json:"online"`
+}
+
+// Agents lists users with the agent role (they have signed in at least once); online reports
+// live status.
+func (s *Service) Agents(ctx context.Context, online func(id string) bool) ([]AgentSummary, error) {
+	rows, err := sqlc.New(s.pool).ListAgents(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]AgentSummary, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, AgentSummary{ID: r.ID, Name: r.Name, AvatarURL: r.AvatarUrl, Email: r.Email, Online: online(r.ID)})
+	}
+	return out, nil
 }

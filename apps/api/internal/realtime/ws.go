@@ -4,7 +4,9 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"log/slog"
 	"net/http"
+	"slices"
 	"sync/atomic"
 	"time"
 
@@ -16,10 +18,10 @@ import (
 
 // Handler serves GET /api/ws.
 type Handler struct {
-	Hub          *Hub
-	Sessions     *auth.Sessions
-	PublicOrigin string
-	LogErr       func(*http.Request, error)
+	Hub            *Hub
+	Sessions       *auth.Sessions
+	AllowedOrigins []string // the website and the agent dashboard
+	LogErr         func(*http.Request, error)
 }
 
 var pongFrame = []byte(`{"type":"pong"}`)
@@ -27,7 +29,8 @@ var pongFrame = []byte(`{"type":"pong"}`)
 func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	// Browsers always send Origin on WebSocket handshakes; a foreign or missing one is a
 	// cross-site WebSocket hijacking attempt.
-	if r.Header.Get("Origin") != h.PublicOrigin {
+	if o := r.Header.Get("Origin"); o == "" || !slices.Contains(h.AllowedOrigins, o) {
+		slog.Warn("websocket origin rejected", "id", httpx.GetRequestID(r.Context()), "origin", o, "allowed", h.AllowedOrigins)
 		httpx.WriteError(w, r, httpx.ErrForbidden, h.LogErr)
 		return
 	}
@@ -45,6 +48,7 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	cl := newClient(sess.User.ID, sess.ID, sess.User.IsAgent(), h.Hub.QueueSize)
+	cl.name = sess.User.Name
 	if !h.Hub.register(cl) {
 		httpx.WriteError(w, r, &httpx.Error{Status: http.StatusServiceUnavailable, Code: httpx.CodeInternal,
 			Message: "Server is restarting. Please reconnect."}, h.LogErr)
@@ -52,7 +56,7 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	defer h.Hub.unregister(cl)
 
-	// Origin was checked above against PUBLIC_URL (the dev proxy changes Host, so the
+	// Origin was checked above against PUBLIC_URL/ADMIN_URL (the dev proxy changes Host, so the
 	// library's Host-based check does not apply).
 	conn, err := websocket.Accept(w, r, &websocket.AcceptOptions{InsecureSkipVerify: true})
 	if err != nil {
@@ -62,7 +66,7 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	h.Hub.serve(context.WithoutCancel(r.Context()), conn, cl)
 }
 
-// serve runs one connection: a reader (client frames, ping → pong), a pinger (keepalive and
+// serve runs one connection: a reader (client frames: ping → pong, typing), a pinger (keepalive and
 // idle detection) and the writer (this goroutine). It returns when the connection ends.
 func (h *Hub) serve(parent context.Context, conn *websocket.Conn, cl *client) {
 	ctx, cancel := context.WithCancel(parent)
@@ -85,8 +89,14 @@ func (h *Hub) serve(parent context.Context, conn *websocket.Conn, cl *client) {
 			var in struct {
 				Type string `json:"type"`
 			}
-			if json.Unmarshal(data, &in) == nil && in.Type == "ping" {
+			if json.Unmarshal(data, &in) != nil {
+				continue
+			}
+			switch in.Type {
+			case "ping":
 				cl.enqueue(pongFrame)
+			case "typing":
+				h.typing(ctx, cl, data)
 			}
 		}
 	}()

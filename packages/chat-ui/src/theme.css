@@ -1,0 +1,222 @@
+/*
+ * Lucy Queen Zone design tokens and shared base/components layer.
+ * Imported by apps/web and apps/admin after `@import "tailwindcss"`.
+ * Rules: docs/DESIGN_SYSTEM.md.
+ */
+
+@theme {
+	--color-bg: #101114;
+	--color-bg-2: #17191e;
+	--color-surface: #1b1d22;
+	--color-accent: #d7ff45;
+	--color-accent-2: #527bff;
+	--color-ink: #f4f4ef;
+	--color-ink-2: #92949d;
+	--color-line: rgb(255 255 255 / 0.09);
+	--color-line-strong: rgb(255 255 255 / 0.18);
+	--color-success: #4ade80;
+	--color-error: #f87171;
+	--color-warning: #fbbf24;
+
+	--font-display: "Space Grotesk Variable", ui-sans-serif, system-ui, sans-serif;
+	--font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+	--font-mono: "JetBrains Mono", ui-monospace, monospace;
+
+	--ease-out-quart: cubic-bezier(0.25, 1, 0.5, 1);
+}
+
+@layer base {
+	html {
+		color-scheme: dark;
+		background: var(--color-bg);
+		color: var(--color-ink);
+		font-family: var(--font-sans);
+		-webkit-font-smoothing: antialiased;
+		text-rendering: optimizeLegibility;
+	}
+
+	body {
+		margin: 0;
+		min-height: 100dvh;
+		overflow-x: clip;
+	}
+
+	::selection {
+		background: var(--color-accent);
+		color: var(--color-bg);
+	}
+
+	:focus-visible {
+		outline: 2px solid var(--color-accent-2);
+		outline-offset: 3px;
+		border-radius: 2px;
+	}
+}
+
+@layer components {
+	/* Small technical label: "[ 01 ] SECTION" */
+	.label {
+		font-family: var(--font-mono);
+		font-size: 0.75rem;
+		letter-spacing: 0.08em;
+		text-transform: uppercase;
+		color: var(--color-ink-2);
+	}
+
+	/* Four corner ticks around a box — the brand's HUD detail. */
+	.ticks {
+		position: relative;
+		--tick: 10px;
+		--tick-color: var(--color-line-strong);
+		background:
+			linear-gradient(var(--tick-color), var(--tick-color)) top left / var(--tick) 1px,
+			linear-gradient(var(--tick-color), var(--tick-color)) top left / 1px var(--tick),
+			linear-gradient(var(--tick-color), var(--tick-color)) top right / var(--tick) 1px,
+			linear-gradient(var(--tick-color), var(--tick-color)) top right / 1px var(--tick),
+			linear-gradient(var(--tick-color), var(--tick-color)) bottom left / var(--tick) 1px,
+			linear-gradient(var(--tick-color), var(--tick-color)) bottom left / 1px var(--tick),
+			linear-gradient(var(--tick-color), var(--tick-color)) bottom right / var(--tick) 1px,
+			linear-gradient(var(--tick-color), var(--tick-color)) bottom right / 1px var(--tick);
+		background-repeat: no-repeat;
+	}
+
+	/* Dot texture on a pseudo-element so it can combine with .ticks. */
+	.dot-grid {
+		position: relative;
+		isolation: isolate;
+	}
+
+	.dot-grid::before {
+		content: "";
+		position: absolute;
+		inset: 0;
+		z-index: -1;
+		background-image: radial-gradient(rgb(255 255 255 / 0.1) 1px, transparent 1px);
+		background-size: 22px 22px;
+		mask-image: radial-gradient(ellipse at center, black 40%, transparent 85%);
+	}
+}
+
+/* Page entrance — subtle fade + rise */
+@keyframes rise {
+	from {
+		opacity: 0;
+		transform: translateY(10px);
+	}
+}
+
+.enter {
+	animation: rise 600ms var(--ease-out-quart) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	*,
+	*::before,
+	*::after {
+		animation-duration: 0.01ms !important;
+		animation-iteration-count: 1 !important;
+		transition-duration: 0.01ms !important;
+		scroll-behavior: auto !important;
+	}
+}
+
+/* Chat message entrance — short rise from the composer side. */
+@keyframes msg-in {
+	from {
+		opacity: 0;
+		transform: translateY(6px) scale(0.985);
+	}
+}
+
+.msg-in {
+	animation: msg-in 220ms var(--ease-out-quart) both;
+}
+
+/* Hide the scrollbar gutter jump in the chat log while keeping it scrollable. */
+.chat-log {
+	scrollbar-width: thin;
+	scrollbar-color: var(--color-line-strong) transparent;
+	overscroll-behavior: contain;
+}
+
+/* Typing indicator: three dots rising in turn. Under reduced motion the
+   global rule above stops the loop and the dots stay visible. */
+@keyframes typing-dot {
+	0%,
+	60%,
+	100% {
+		opacity: 0.35;
+		transform: translateY(0);
+	}
+	30% {
+		opacity: 1;
+		transform: translateY(-3px);
+	}
+}
+
+.typing-dot {
+	animation: typing-dot 1.2s ease-in-out infinite;
+}
+
+.typing-dot:nth-child(2) {
+	animation-delay: 0.15s;
+}
+
+.typing-dot:nth-child(3) {
+	animation-delay: 0.3s;
+}
+
+/* Slide-over drawer (customer panel on tablet/mobile). */
+@keyframes drawer-in {
+	from {
+		transform: translateX(100%);
+	}
+}
+
+.drawer-in {
+	animation: drawer-in 260ms var(--ease-out-quart) both;
+}
+
+@keyframes fade-in {
+	from {
+		opacity: 0;
+	}
+}
+
+.fade-in {
+	animation: fade-in 200ms ease-out both;
+}
+
+/* Popover entrance (emoji picker, menus). */
+@keyframes pop-in {
+	from {
+		opacity: 0;
+		transform: translateY(4px) scale(0.98);
+	}
+}
+
+.pop-in {
+	animation: pop-in 160ms var(--ease-out-quart) both;
+	transform-origin: bottom left;
+}
+
+/* Skeleton shimmer. */
+@keyframes shimmer {
+	from {
+		background-position: 100% 0;
+	}
+	to {
+		background-position: -100% 0;
+	}
+}
+
+.skeleton {
+	background: linear-gradient(
+			90deg,
+			var(--color-surface) 25%,
+			rgb(255 255 255 / 0.06) 50%,
+			var(--color-surface) 75%
+		)
+		0 0 / 200% 100%;
+	animation: shimmer 1.4s linear infinite;
+}

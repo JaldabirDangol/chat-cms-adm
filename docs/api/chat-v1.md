@@ -11,6 +11,9 @@ Change this file first, then both sides.
 - **One ongoing conversation per customer** (Business Suite style). Created on first open.
 - **Agents** are Google accounts whose email is in `AGENT_EMAILS` (comma-separated allowlist).
   The admin inbox UI comes later; agent endpoints exist now so replies can be tested.
+- **Agent password login**: when `AGENT_LOGIN_EMAIL` and `AGENT_LOGIN_PASSWORD` are set,
+  `POST /api/auth/password` signs in that one email as an agent (the agent inbox uses only this;
+  see [agent-v1.md](agent-v1.md) "Configuration"). Customers never use it.
 - **Dev login**: when `DEV_LOGIN=true` (never in production) `POST /api/auth/dev-login` signs in
   any email without Google, so the app works locally before a Google client exists.
 - Messages are **persisted before** the API acknowledges them or broadcasts them.
@@ -62,9 +65,10 @@ type Conversation = {
 | GET | `/api/auth/google/start?redirect=/chat` | 302 to Google. Stores state + PKCE verifier + nonce in a short-lived HttpOnly cookie. `redirect` must be a relative path starting with `/` (not `//`), default `/chat`. |
 | GET | `/api/auth/google/callback` | Validates state, exchanges code, validates ID token claims (`iss`, `aud`, `exp`, `nonce`, `email_verified`). Upserts user by Google `sub`. Creates session. 302 to `redirect`. On failure 302 to `/chat?auth_error=1`. |
 | POST | `/api/auth/dev-login` | Only when `DEV_LOGIN=true`, else 404. Body `{ "email": string, "name": string }`. Returns `{ "user": User }` and sets cookie. |
+| POST | `/api/auth/password` | Only when agent password login is configured, else 404. Body `{ "email": string, "password": string }` (password 1..200 chars). Wrong email or password → 401 `unauthorized` "Email or password is incorrect." (same message for both). Success: user upserted by email with role `agent`, returns `{ "user": User }` and sets cookie. Rate limit 10 / min per IP → 429. |
 | POST | `/api/auth/logout` | Revokes session, clears cookie. 204. |
 | GET | `/api/me` | `{ "user": User }` or 401. |
-| GET | `/api/auth/config` | `{ "google": boolean, "devLogin": boolean }` — which sign-in buttons to show. |
+| GET | `/api/auth/config` | `{ "google": boolean, "devLogin": boolean, "passwordLogin": boolean }` — which sign-in options to show. |
 
 ## Customer chat
 
@@ -132,7 +136,7 @@ Server:
 - `GET /healthz` (process up) and `GET /readyz` (DB reachable). Request IDs, structured JSON
   logs (`LOG_FORMAT=json`), panic recovery, security headers, request body limits, server
   timeouts (read header 10 s, idle 120 s; no write timeout on `/api/ws`).
-- Rate limits: message sends 20 / 10 s per user; dev-login and OAuth start 10 / min per IP.
+- Rate limits: message sends 20 / 10 s per user; dev-login, password login and OAuth start 10 / min per IP.
 - Single instance by design (in-memory hub). Documented upgrade path: PostgreSQL
   `LISTEN/NOTIFY` fan-out if we ever run more than one API instance.
 

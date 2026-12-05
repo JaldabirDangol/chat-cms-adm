@@ -25,6 +25,12 @@ func TestSafeRedirect(t *testing.T) {
 		if got := SafeRedirect(s); got != DefaultRedirect {
 			t.Errorf("SafeRedirect(%q) = %q, want %q", s, got, DefaultRedirect)
 		}
+		if got := SafeRedirectFor(AppAdmin, s); got != "/" {
+			t.Errorf("SafeRedirectFor(admin, %q) = %q, want /", s, got)
+		}
+	}
+	if AuthErrorRedirect(AppAdmin) != "/?auth_error=1" || AuthErrorRedirect(AppWeb) != "/chat?auth_error=1" {
+		t.Error("auth error redirects")
 	}
 }
 
@@ -40,11 +46,14 @@ func TestSameOrigin(t *testing.T) {
 		}
 		return r
 	}
-	if !SameOrigin(mk(pub, ""), pub) || !SameOrigin(mk("", "same-origin"), pub) {
+	allowed := []string{pub, "http://127.0.0.1:3001"}
+	if !SameOrigin(mk(pub, ""), allowed) || !SameOrigin(mk("http://127.0.0.1:3001", ""), allowed) ||
+		!SameOrigin(mk("", "same-origin"), allowed) {
 		t.Error("same-origin request rejected")
 	}
-	if SameOrigin(mk("https://evil.com", ""), pub) || SameOrigin(mk("", ""), pub) ||
-		SameOrigin(mk("", "cross-site"), pub) || SameOrigin(mk("https://evil.com", "same-origin"), pub) {
+	if SameOrigin(mk("https://evil.com", ""), allowed) || SameOrigin(mk("", ""), allowed) ||
+		SameOrigin(mk("", "cross-site"), allowed) || SameOrigin(mk("https://evil.com", "same-origin"), allowed) ||
+		SameOrigin(mk("http://127.0.0.1:3000", ""), allowed) {
 		t.Error("cross-origin request accepted")
 	}
 }
@@ -128,9 +137,21 @@ func TestParseIDToken(t *testing.T) {
 }
 
 func TestFlowRoundTripAndAuthURL(t *testing.T) {
-	f := NewFlow("//evil.com")
+	f := NewFlow(AppWeb, "//evil.com")
 	if f.Redirect != DefaultRedirect {
 		t.Fatalf("unsafe redirect kept: %q", f.Redirect)
+	}
+	if a := NewFlow(AppAdmin, "https://evil.com"); a.Redirect != "/" || a.App != AppAdmin {
+		t.Fatalf("admin flow: %+v", a)
+	}
+	// Cookies from before ?app= existed decode as web; unknown apps are rejected.
+	legacy := Flow{State: "s", Verifier: "v", Nonce: "n", Redirect: "/chat"}
+	if d, err := DecodeFlow(legacy.Encode()); err != nil || d.App != AppWeb {
+		t.Fatalf("legacy flow: %v %+v", err, d)
+	}
+	legacy.App = "evil"
+	if _, err := DecodeFlow(legacy.Encode()); err == nil {
+		t.Fatal("unknown app accepted")
 	}
 	g, err := DecodeFlow(f.Encode())
 	if err != nil || g != f {
@@ -142,12 +163,19 @@ func TestFlowRoundTripAndAuthURL(t *testing.T) {
 	if _, err := DecodeFlow("garbage!"); err == nil {
 		t.Fatal("garbage flow accepted")
 	}
-	gg := &Google{ClientID: "client-1", RedirectURI: "http://localhost:3000/api/auth/google/callback"}
+	gg := &Google{ClientID: "client-1", RedirectURIs: map[string]string{
+		AppWeb: "http://localhost:3000/api/auth/google/callback", AppAdmin: "http://127.0.0.1:3001/api/auth/google/callback"}}
+	if u, _ := url.Parse(gg.AuthCodeURL(NewFlow(AppAdmin, "/"))); u.Query().Get("redirect_uri") != "http://127.0.0.1:3001/api/auth/google/callback" {
+		t.Fatalf("admin redirect_uri: %s", u)
+	}
 	u, err := url.Parse(gg.AuthCodeURL(f))
 	if err != nil {
 		t.Fatal(err)
 	}
 	q := u.Query()
+	if q.Get("redirect_uri") != "http://localhost:3000/api/auth/google/callback" {
+		t.Fatalf("web redirect_uri: %s", u)
+	}
 	sum := sha256.Sum256([]byte(f.Verifier))
 	if q.Get("code_challenge") != base64.RawURLEncoding.EncodeToString(sum[:]) || q.Get("code_challenge_method") != "S256" ||
 		q.Get("state") != f.State || q.Get("nonce") != f.Nonce || q.Get("client_id") != "client-1" ||
@@ -158,7 +186,7 @@ func TestFlowRoundTripAndAuthURL(t *testing.T) {
 
 func TestExchange(t *testing.T) {
 	now := time.Now()
-	f := NewFlow("/chat")
+	f := NewFlow(AppWeb, "/chat")
 	claims := validClaims(now)
 	claims.Nonce = f.Nonce
 	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
