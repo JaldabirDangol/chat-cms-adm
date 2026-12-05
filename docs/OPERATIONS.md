@@ -1,0 +1,64 @@
+# Operations
+
+Deployment and running in production. Implemented in [phase 8](phases/08-production.md);
+local development is in the root [README](../README.md).
+
+## Topology
+
+One DigitalOcean VPS (start 2 vCPU / 4 GB) running Dokploy (Traefik for TLS and routing).
+
+| Service | Image | Route | Notes |
+|---|---|---|---|
+| web | `apps/web` Dockerfile | `https://<domain>/` | SSR Node/Bun server |
+| api | `apps/api` Dockerfile | `https://<domain>/api/*` (incl. WebSocket) | Same domain → first-party cookies |
+| admin | `apps/admin` Dockerfile | `https://admin.<domain>/` or `/admin` | Phase 3 |
+| postgres | `postgres:17` | internal only | Persistent volume, never exposed publicly |
+| mino | Mino image | `https://cms.<domain>/` | Own database on the same PostgreSQL server |
+| worker | api binary, worker mode | internal | Only when phase 6 needs it |
+
+Traefik must allow WebSocket upgrades and long-lived connections on `/api/ws`.
+
+## Configuration
+
+All config via environment variables (see `apps/api/.env.example`, `docs/api/chat-v1.md`).
+Production must have: `PUBLIC_URL=https://…`, `DEV_LOGIN=false`, Google client id/secret,
+`AGENT_EMAILS`, `LOG_FORMAT=json`. Google OAuth client: authorized redirect URI
+`https://<domain>/api/auth/google/callback`.
+
+## Deploys
+
+- Build images from `main`; Dokploy redeploys. Migrations run at API startup (advisory lock
+  → safe with one instance).
+- API shuts down gracefully (closes sockets with 1001, drains HTTP). Clients reconnect and catch
+  up, so deploys lose no messages.
+- Rollback: redeploy previous image. Migrations must be backward compatible for one release
+  (expand → migrate → contract).
+
+## Backups
+
+- Nightly `pg_dump` (custom format) of platform and Mino databases → DigitalOcean Spaces
+  (separate bucket), 30 daily + 12 monthly retention.
+- Spaces buckets with versioning for attachments/media.
+- **Restore drill** monthly and before launch: restore into a scratch DB and run smoke tests.
+
+## Monitoring
+
+- Health: `/healthz` (liveness), `/readyz` (DB). Dokploy/uptime checker alerts on failure.
+- Logs: JSON to stdout, collected by Dokploy; keep 14 days.
+- Metrics to watch: active sockets, send latency, 5xx rate, DB connections, disk, memory.
+- Alerts: API down, error rate spike, disk > 80 %, backup job failed.
+
+## Runbooks
+
+| Situation | Action |
+|---|---|
+| API down | Check Dokploy logs → `/readyz` → DB container → redeploy previous image |
+| DB disk full | Prune old sessions, expand volume, check backup retention |
+| Leaked secret | Rotate (Google secret, DB password, Spaces keys, Mino token), redeploy, revoke sessions if session-related |
+| Abuse/spam | Suspend user (phase 5), tighten rate limits |
+| Data deletion request | Documented SQL procedure (phase 5/8), recorded in audit log |
+
+## Security operations
+
+HTTPS everywhere, HSTS, firewall (only 80/443 + SSH by key), unattended security updates,
+non-root containers, PostgreSQL not exposed. See [SECURITY.md](SECURITY.md).

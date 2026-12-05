@@ -1,0 +1,220 @@
+// Package server assembles the HTTP application: routes, middleware, thin handlers and the
+// graceful-shutdown loop.
+package server
+
+import (
+	"context"
+	"errors"
+	"log/slog"
+	"net"
+	"net/http"
+	"strconv"
+	"time"
+
+	"github.com/go-chi/chi/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"lqz/api/internal/auth"
+	"lqz/api/internal/chat"
+	"lqz/api/internal/config"
+	"lqz/api/internal/httpx"
+	"lqz/api/internal/realtime"
+	"lqz/api/internal/users"
+)
+
+// App holds the wired services.
+type App struct {
+	Cfg      *config.Config
+	Log      *slog.Logger
+	Pool     *pgxpool.Pool
+	Users    *users.Service
+	Sessions *auth.Sessions
+	Chat     *chat.Service
+	Hub      *realtime.Hub
+	Google   *auth.Google // nil when Google sign-in is not configured
+
+	ipLimiter *auth.Limiter // dev-login and OAuth start: 10 / min per IP
+}
+
+// NewApp wires services from configuration.
+func NewApp(cfg *config.Config, pool *pgxpool.Pool, log *slog.Logger) *App {
+	hub := realtime.NewHub(log)
+	a := &App{
+		Cfg: cfg, Log: log, Pool: pool, Hub: hub,
+		Users:     users.NewService(pool, cfg.AgentEmails),
+		Sessions:  auth.NewSessions(pool, cfg.SessionTTL),
+		Chat:      chat.NewService(pool, hub),
+		ipLimiter: auth.NewLimiter(10, time.Minute),
+	}
+	if cfg.GoogleEnabled() {
+		a.Google = &auth.Google{ClientID: cfg.GoogleClientID, ClientSecret: cfg.GoogleClientSecret,
+			RedirectURI: cfg.PublicURL + "/api/auth/google/callback"}
+	}
+	return a
+}
+
+// Handler returns the root HTTP handler.
+func (a *App) Handler() http.Handler {
+	r := chi.NewRouter()
+	if a.Cfg.TrustProxy {
+		r.Use(proxyIP)
+	}
+	r.Use(httpx.RequestID, requestLog(a.Log), recoverer(a.Log), securityHeaders, deadlines)
+
+	r.Get("/healthz", func(w http.ResponseWriter, r *http.Request) {
+		httpx.JSON(w, http.StatusOK, map[string]string{"status": "ok"})
+	})
+	r.Get("/readyz", func(w http.ResponseWriter, r *http.Request) {
+		ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
+		defer cancel()
+		if err := a.Pool.Ping(ctx); err != nil {
+			httpx.JSON(w, http.StatusServiceUnavailable, map[string]string{"status": "database unavailable"})
+			return
+		}
+		httpx.JSON(w, http.StatusOK, map[string]string{"status": "ok"})
+	})
+
+	r.Route("/api", func(r chi.Router) {
+		r.Use(a.csrf)
+		r.NotFound(func(w http.ResponseWriter, r *http.Request) { a.fail(w, r, httpx.ErrNotFound) })
+		r.MethodNotAllowed(func(w http.ResponseWriter, r *http.Request) {
+			a.fail(w, r, httpx.Errorf(http.StatusMethodNotAllowed, httpx.CodeBadRequest, "Method not allowed."))
+		})
+
+		r.Get("/auth/config", a.authConfig)
+		r.Get("/auth/google/start", a.googleStart)
+		r.Get("/auth/google/callback", a.googleCallback)
+		r.Post("/auth/dev-login", a.devLogin)
+		r.Post("/auth/logout", a.logout)
+		r.With(a.requireUser).Get("/me", a.me)
+
+		r.Method(http.MethodGet, "/ws", &realtime.Handler{Hub: a.Hub, Sessions: a.Sessions,
+			PublicOrigin: a.Cfg.PublicOrigin(), LogErr: a.logErr})
+
+		r.Route("/chat", func(r chi.Router) {
+			r.Use(a.requireUser, requireRole(users.RoleCustomer))
+			r.Get("/conversation", a.customerConversation)
+			r.Get("/conversation/messages", a.customerMessages)
+			r.Post("/conversation/messages", a.customerSend)
+		})
+		r.Route("/agent", func(r chi.Router) {
+			r.Use(a.requireUser, requireRole(users.RoleAgent))
+			r.Get("/conversations", a.agentConversations)
+			r.Get("/conversations/{id}/messages", a.agentMessages)
+			r.Post("/conversations/{id}/messages", a.agentSend)
+		})
+	})
+	return r
+}
+
+func (a *App) logErr(r *http.Request, err error) {
+	a.Log.Error("request failed", "id", httpx.GetRequestID(r.Context()), "method", r.Method, "path", r.URL.Path, "err", err)
+}
+
+func (a *App) fail(w http.ResponseWriter, r *http.Request, err error) {
+	httpx.WriteError(w, r, err, a.logErr)
+}
+
+// csrf rejects state-changing requests that do not come from the website's origin.
+func (a *App) csrf(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.Method {
+		case http.MethodGet, http.MethodHead, http.MethodOptions:
+		default:
+			if !auth.SameOrigin(r, a.Cfg.PublicOrigin()) {
+				a.fail(w, r, httpx.Errorf(http.StatusForbidden, httpx.CodeForbidden, "Cross-origin request rejected."))
+				return
+			}
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+func sessionToken(r *http.Request) string {
+	if c, err := r.Cookie(auth.CookieName); err == nil {
+		return c.Value
+	}
+	return ""
+}
+
+func (a *App) requireUser(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		sess, err := a.Sessions.Lookup(r.Context(), sessionToken(r))
+		if errors.Is(err, auth.ErrNoSession) {
+			a.fail(w, r, httpx.ErrUnauthorized)
+			return
+		}
+		if err != nil {
+			a.fail(w, r, err)
+			return
+		}
+		next.ServeHTTP(w, r.WithContext(auth.WithSession(r.Context(), sess)))
+	})
+}
+
+func requireRole(role string) func(http.Handler) http.Handler {
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if auth.FromContext(r.Context()).User.Role != role {
+				httpx.WriteError(w, r, httpx.ErrForbidden, nil)
+				return
+			}
+			next.ServeHTTP(w, r)
+		})
+	}
+}
+
+func currentUser(r *http.Request) users.User { return auth.FromContext(r.Context()).User }
+
+// queryLimit parses ?limit= (absent → 0, meaning the default).
+func queryLimit(r *http.Request) (int, error) {
+	v := r.URL.Query().Get("limit")
+	if v == "" {
+		return 0, nil
+	}
+	n, err := strconv.Atoi(v)
+	if err != nil || n < 1 {
+		return 0, httpx.Validation("limit must be a positive integer.")
+	}
+	return n, nil
+}
+
+// Run serves on ln until ctx is cancelled, then shuts down gracefully: stop accepting, close
+// WebSockets with 1001, drain HTTP requests (up to drain), and return. The caller closes the
+// database pool afterwards.
+func Run(ctx context.Context, ln net.Listener, a *App, drain time.Duration) error {
+	srv := &http.Server{
+		Handler:           a.Handler(),
+		ReadHeaderTimeout: 10 * time.Second,
+		IdleTimeout:       120 * time.Second,
+		MaxHeaderBytes:    64 << 10,
+		ErrorLog:          slog.NewLogLogger(a.Log.Handler(), slog.LevelWarn),
+		BaseContext:       func(net.Listener) context.Context { return context.WithoutCancel(ctx) },
+	}
+	errc := make(chan error, 1)
+	go func() {
+		if err := srv.Serve(ln); !errors.Is(err, http.ErrServerClosed) {
+			errc <- err
+		}
+		close(errc)
+	}()
+	select {
+	case err := <-errc:
+		return err
+	case <-ctx.Done():
+	}
+	a.Log.Info("shutting down")
+	shutdownCtx, cancel := context.WithTimeout(context.Background(), drain)
+	defer cancel()
+	a.Hub.Close() // refuse new sockets, close existing ones with 1001
+	err := srv.Shutdown(shutdownCtx)
+	if remaining := time.Until(deadlineOf(shutdownCtx)); !a.Hub.Wait(max(remaining, 0)) {
+		a.Log.Warn("websockets did not close in time")
+	}
+	return err
+}
+
+func deadlineOf(ctx context.Context) time.Time {
+	d, _ := ctx.Deadline()
+	return d
+}

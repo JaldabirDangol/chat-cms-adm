@@ -1,0 +1,28 @@
+# Documentation
+
+| Start here | |
+|---|---|
+| [STATUS.md](STATUS.md) | Where we are, what's next, what we're waiting on |
+| [PLAN.md](PLAN.md) | Stack, phases, repo structure, development rules |
+| [FEATURES.md](FEATURES.md) | Every requested feature → phase → status |
+| [DECISIONS.md](DECISIONS.md) | Why things are the way they are |
+
+| Architecture | |
+|---|---|
+| [architecture/OVERVIEW.md](architecture/OVERVIEW.md) | System, modules, flows, environments, scaling path |
+| [architecture/REALTIME.md](architecture/REALTIME.md) | Instant, lossless, duplicate-free messaging |
+| [architecture/DATA_MODEL.md](architecture/DATA_MODEL.md) | Database now and per phase |
+| [api/chat-v1.md](api/chat-v1.md) | Chat API contract (source of truth for web ↔ api) |
+
+| Standards | |
+|---|---|
+| [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md) | Visual direction, tokens, type, motion |
+| [design/UI_SPECS.md](design/UI_SPECS.md) | Website, chat and agent dashboard screens |
+| [SECURITY.md](SECURITY.md) | Threats, auth, sessions, CSRF, attachments, secrets |
+| [TESTING.md](TESTING.md) | Commands, levels, reliability & security tests, per-phase requirements |
+| [OPERATIONS.md](OPERATIONS.md) | Deployment, backups, monitoring, runbooks |
+
+| Phases | |
+|---|---|
+| [00](phases/00-mino-audit.md) Mino audit · [01](phases/01-web.md) Website · [02](phases/02-chat-foundation.md) Chat foundation · [03](phases/03-agent-inbox.md) Agent inbox · [04](phases/04-rich-messaging.md) Rich messaging · [05](phases/05-admin-management.md) Admin management · [06](phases/06-notifications.md) Notifications · [07](phases/07-cms-integration.md) CMS · [08](phases/08-production.md) Production · [09](phases/09-mobile.md) Mobile | |
+| [MINO_AUDIT.md](MINO_AUDIT.md) | Existing CMS analysis |

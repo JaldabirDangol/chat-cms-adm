@@ -1,0 +1,21 @@
+# Local development services. Only PostgreSQL for now; the API runs with `go run` (see apps/api).
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: lqz
+      POSTGRES_PASSWORD: lqz
+      POSTGRES_DB: lqz
+    ports:
+      - "127.0.0.1:5434:5432"
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U lqz -d lqz"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+volumes:
+  db-data:

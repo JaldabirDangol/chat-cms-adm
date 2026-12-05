@@ -1,0 +1,161 @@
+// Package users manages user identities (customers and agents).
+package users
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"net/mail"
+	"slices"
+	"strings"
+	"unicode/utf8"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"lqz/api/internal/db/sqlc"
+	"lqz/api/internal/httpx"
+)
+
+// Roles.
+const (
+	RoleCustomer = "customer"
+	RoleAgent    = "agent"
+)
+
+// User is the API representation of a user (contract type User).
+type User struct {
+	ID        string  `json:"id"`
+	Email     string  `json:"email"`
+	Name      string  `json:"name"`
+	AvatarURL *string `json:"avatarUrl"`
+	Role      string  `json:"role"`
+}
+
+// FromRow converts a database row.
+func FromRow(u sqlc.User) User {
+	return User{ID: u.ID, Email: u.Email, Name: u.Name, AvatarURL: u.AvatarUrl, Role: u.Role}
+}
+
+// IsAgent reports whether the user has the agent role.
+func (u User) IsAgent() bool { return u.Role == RoleAgent }
+
+// Service creates and updates users. Roles are re-evaluated from the agent allowlist on
+// every login.
+type Service struct {
+	pool        *pgxpool.Pool
+	agentEmails []string
+}
+
+// NewService creates a service. agentEmails must be lowercased.
+func NewService(pool *pgxpool.Pool, agentEmails []string) *Service {
+	return &Service{pool: pool, agentEmails: agentEmails}
+}
+
+// RoleFor returns the role an email gets at login.
+func (s *Service) RoleFor(email string) string {
+	if slices.Contains(s.agentEmails, strings.ToLower(email)) {
+		return RoleAgent
+	}
+	return RoleCustomer
+}
+
+const maxNameLen = 100
+
+// NormalizeEmail validates and lowercases an email address.
+func NormalizeEmail(raw string) (string, error) {
+	email := strings.ToLower(strings.TrimSpace(raw))
+	if email == "" || len(email) > 254 {
+		return "", httpx.Validation("Enter a valid email address.")
+	}
+	addr, err := mail.ParseAddress(email)
+	if err != nil || addr.Address != email || !strings.Contains(email[strings.LastIndexByte(email, '@'):], ".") {
+		return "", httpx.Validation("Enter a valid email address.")
+	}
+	return email, nil
+}
+
+// cleanName trims a display name, falls back to the email's local part, and caps its length.
+func cleanName(name, email string) string {
+	name = strings.Join(strings.Fields(name), " ")
+	if name == "" {
+		name, _, _ = strings.Cut(email, "@")
+	}
+	if utf8.RuneCountInString(name) > maxNameLen {
+		name = string([]rune(name)[:maxNameLen])
+	}
+	return name
+}
+
+// DevLogin creates or refreshes a user by email (development only; the caller gates it).
+func (s *Service) DevLogin(ctx context.Context, rawEmail, name string) (User, error) {
+	email, err := NormalizeEmail(rawEmail)
+	if err != nil {
+		return User{}, err
+	}
+	if utf8.RuneCountInString(strings.TrimSpace(name)) > maxNameLen {
+		return User{}, httpx.Validation("Name must be at most %d characters.", maxNameLen)
+	}
+	row, err := sqlc.New(s.pool).UpsertUserByEmail(ctx, sqlc.UpsertUserByEmailParams{
+		Email: email, Name: cleanName(name, email), Role: s.RoleFor(email)})
+	if err != nil {
+		return User{}, err
+	}
+	return FromRow(row), nil
+}
+
+// GoogleProfile is the identity asserted by a validated Google ID token.
+type GoogleProfile struct {
+	Sub     string
+	Email   string
+	Name    string
+	Picture string
+}
+
+// UpsertGoogle finds the user by Google subject (updating profile and role), links an
+// existing email-only user, or creates a new one.
+func (s *Service) UpsertGoogle(ctx context.Context, p GoogleProfile) (User, error) {
+	email, err := NormalizeEmail(p.Email)
+	if err != nil {
+		return User{}, err
+	}
+	name := cleanName(p.Name, email)
+	var avatar *string
+	if strings.HasPrefix(p.Picture, "https://") && len(p.Picture) <= 2048 {
+		avatar = &p.Picture
+	}
+	role := s.RoleFor(email)
+	var out sqlc.User
+	err = pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		q := sqlc.New(tx)
+		row, err := q.UpdateUserByGoogleSub(ctx, sqlc.UpdateUserByGoogleSubParams{
+			GoogleSub: &p.Sub, Email: email, Name: name, AvatarUrl: avatar, Role: role})
+		if err == nil {
+			out = row
+			return nil
+		}
+		if !errors.Is(err, pgx.ErrNoRows) {
+			return err
+		}
+		row, err = q.LinkGoogleSubByEmail(ctx, sqlc.LinkGoogleSubByEmailParams{
+			Email: email, GoogleSub: &p.Sub, Name: name, AvatarUrl: avatar, Role: role})
+		if err == nil {
+			out = row
+			return nil
+		}
+		if !errors.Is(err, pgx.ErrNoRows) {
+			return err
+		}
+		row, err = q.InsertGoogleUser(ctx, sqlc.InsertGoogleUserParams{
+			GoogleSub: &p.Sub, Email: email, Name: name, AvatarUrl: avatar, Role: role})
+		if err != nil {
+			return fmt.Errorf("insert google user: %w", err)
+		}
+		out = row
+		return nil
+	})
+	if err != nil {
+		return User{}, err
+	}
+	return FromRow(out), nil
+}

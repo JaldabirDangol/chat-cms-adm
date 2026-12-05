@@ -1,0 +1,17 @@
+# Phase 9 — Mobile app
+
+Status: ⬜ planned (last).
+
+## Scope
+
+- React Native + Expo app `apps/mobile`, customer side first.
+- Google sign-in (native), token/session handling suitable for mobile (API gains a
+  bearer-session mode; cookies remain for web).
+- Chat with the same reliability layer (shared `packages/api-client` logic: outbox in
+  device storage, catch-up, idempotency).
+- Attachments (camera/gallery), push notifications via Expo / FCM / APNs.
+- App Store and Play Store preparation (icons, privacy labels, review notes).
+
+## Tests
+
+Shared logic tests reused; device tests on iOS and Android; push delivery.

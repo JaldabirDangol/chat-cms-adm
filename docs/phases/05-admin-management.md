@@ -1,0 +1,27 @@
+# Phase 5 — Admin management
+
+Status: ⬜ planned. Depends on phase 3.
+
+## Scope
+
+- **Team & roles:** `team_members` table (owner / admin / agent) replaces `AGENT_EMAILS`;
+  invite by email, deactivate, change role. Permission matrix enforced server-side.
+- **Customers:** list + search; profile with conversation history, account status, sessions.
+- **Suspension:** suspend/unsuspend customer → revokes sessions, closes sockets, blocks sign-in.
+- **Session revocation:** per session or all.
+- **Internal notes** on customers (agents only, never sent to customers).
+- **Labels** on conversations; **saved replies**.
+- **Audit log:** append-only record of sensitive actions (suspend, revoke, role change, export,
+  delete); viewable by owner/admin.
+- **Admin account protection:** re-confirm (recent sign-in) for sensitive actions; owner cannot
+  be removed by admins; last owner protected.
+- **Settings:** business hours text, auto-reply message (optional).
+- Confirmation dialogs for every destructive action.
+
+Original brief items "password recovery" and "admin-initiated password reset" are **dropped**:
+customers sign in with Google, so no passwords exist ([../DECISIONS.md](../DECISIONS.md)).
+
+## Tests
+
+Full permission matrix per role × endpoint; audit entry for every sensitive action; suspension
+blocks login and live sockets; last-owner protection.
