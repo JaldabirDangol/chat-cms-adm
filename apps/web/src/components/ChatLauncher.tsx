@@ -14,7 +14,7 @@ export function ChatLauncher() {
 	const pathname = useRouterState({ select: (s) => s.location.pathname });
 	const [mounted, setMounted] = useState(false);
 	useEffect(() => setMounted(true), []);
-	const hidden = pathname === "/chat";
+	const hidden = pathname === "/chat" || pathname.startsWith("/chat/");
 
 	const me = useQuery({ ...meQuery, enabled: mounted && !hidden });
 	const customer = me.data?.role === "customer" ? me.data : null;

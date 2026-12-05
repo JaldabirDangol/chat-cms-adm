@@ -27,6 +27,24 @@ export function titleWithUnread(count: number, base = CHAT_TITLE): string {
 	return count > 0 ? `(${count > 99 ? "99+" : count}) ${base}` : base;
 }
 
+/**
+ * Text for a one-line preview (inbox list, notifications): the body, or a
+ * description of the attachments when there is no text.
+ */
+export function messageSummary(
+	m: Pick<Message, "body" | "attachments">,
+): string {
+	if (m.body.trim()) return m.body;
+	const files = m.attachments ?? [];
+	if (files.length === 0) return "";
+	const images = files.filter((a) => a.kind === "image").length;
+	if (images === files.length) {
+		return images === 1 ? "Sent a photo" : `Sent ${images} photos`;
+	}
+	if (files.length === 1) return `Sent a file: ${files[0]?.name ?? "file"}`;
+	return `Sent ${files.length} files`;
+}
+
 /** Single-line preview, truncated to `max` characters with an ellipsis. */
 export function previewText(body: string, max = PREVIEW_LENGTH): string {
 	const flat = body.replace(/\s+/g, " ").trim();

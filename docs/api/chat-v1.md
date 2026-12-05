@@ -1,7 +1,8 @@
 # Chat API v1 — contract
 
 Shared contract between `apps/api` (Go) and `apps/web` (customer chat page).
-Change this file first, then both sides.
+Change this file first, then both sides. Extended by [agent-v1.md](agent-v1.md) and
+[attachments-v1.md](attachments-v1.md) (messages carry `attachments`; body may be empty with them).
 
 ## Decisions
 
@@ -68,7 +69,7 @@ type Conversation = {
 | POST | `/api/auth/password` | Only when agent password login is configured, else 404. Body `{ "email": string, "password": string }` (password 1..200 chars). Wrong email or password → 401 `unauthorized` "Email or password is incorrect." (same message for both). Success: user upserted by email with role `agent`, returns `{ "user": User }` and sets cookie. Rate limit 10 / min per IP → 429. |
 | POST | `/api/auth/logout` | Revokes session, clears cookie. 204. |
 | GET | `/api/me` | `{ "user": User }` or 401. |
-| GET | `/api/auth/config` | `{ "google": boolean, "devLogin": boolean, "passwordLogin": boolean }` — which sign-in options to show. |
+| GET | `/api/auth/config` | `{ "google": boolean, "devLogin": boolean, "passwordLogin": boolean, "supportName": string }` — which sign-in options to show, and the name customers see for the team (`SUPPORT_NAME`). |
 
 ## Customer chat
 
@@ -158,6 +159,10 @@ Notifications (in-browser, this iteration):
   show a system `Notification` (title = sender name, body = text preview truncated to 120
   chars, `tag` = conversation id so they stack). Clicking focuses the tab. Cleared when visible.
 - Permission is requested only from an explicit "Enable notifications" control, never on load.
+- **Sound:** a short chime for live `message.created` events from the other side, unless the tab
+  is visible, focused and showing that conversation (agents: the open one). Not for history or
+  catch-up. Throttled to one per 1.2 s; on by default, switchable (localStorage `lqz.sound.v1`).
+  Browsers allow audio only after the first click/key press on the page.
 - Web push (notifications with the site closed) needs a service worker + VAPID keys and is
   scheduled for the notifications phase — not faked here.
 
@@ -191,4 +196,5 @@ and a plain unique constraint; `messages.created_at` defaults to `clock_timestam
 | `DEV_LOGIN` | `false` | Enables dev login. Refuse to start if true and `PUBLIC_URL` is https. |
 | `SESSION_TTL` | `720h` | Absolute session lifetime |
 | `LOG_FORMAT` | `text` | `text` or `json` (production) |
+| `SUPPORT_NAME` | `Lucy Queen Zone` | Shown to customers for every agent. Everything sent to a customer (messages, `lastMessage`, `assignedAgent`, `message.created`, `conversation.updated`, `typing`) carries this name and no avatar for agents; agents see real names. Max 60 characters. |
 | `TRUST_PROXY` | `false` | Take the client IP (rate limits, logs) from the right-most `X-Forwarded-For` entry; enable behind exactly one reverse proxy |

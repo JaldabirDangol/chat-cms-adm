@@ -17,8 +17,10 @@ import (
 	"lqz/api/internal/auth"
 	"lqz/api/internal/chat"
 	"lqz/api/internal/config"
+	"lqz/api/internal/gallery"
 	"lqz/api/internal/httpx"
 	"lqz/api/internal/realtime"
+	"lqz/api/internal/storage"
 	"lqz/api/internal/users"
 )
 
@@ -30,23 +32,28 @@ type App struct {
 	Users    *users.Service
 	Sessions *auth.Sessions
 	Chat     *chat.Service
+	Gallery  *gallery.Service
 	Hub      *realtime.Hub
 	Google   *auth.Google // nil when Google sign-in is not configured
+	Store    storage.Store
 
 	ipLimiter *auth.Limiter // dev-login and OAuth start: 10 / min per IP
 }
 
 // NewApp wires services from configuration.
-func NewApp(cfg *config.Config, pool *pgxpool.Pool, log *slog.Logger) *App {
+func NewApp(cfg *config.Config, pool *pgxpool.Pool, store storage.Store, log *slog.Logger) *App {
 	hub := realtime.NewHub(log)
 	a := &App{
-		Cfg: cfg, Log: log, Pool: pool, Hub: hub,
+		Cfg: cfg, Log: log, Pool: pool, Hub: hub, Store: store,
 		Users:     users.NewService(pool, cfg.AgentEmails),
 		Sessions:  auth.NewSessions(pool, cfg.SessionTTL),
-		Chat:      chat.NewService(pool, hub, log),
+		Chat:      chat.NewService(pool, hub, store, log),
+		Gallery:   gallery.NewService(pool, store, log),
 		ipLimiter: auth.NewLimiter(10, time.Minute),
 	}
 	hub.Directory = a.Chat
+	hub.SupportName = cfg.SupportName
+	a.Chat.SupportName = cfg.SupportName
 	if cfg.GoogleEnabled() {
 		const callback = "/api/auth/google/callback"
 		a.Google = &auth.Google{ClientID: cfg.GoogleClientID, ClientSecret: cfg.GoogleClientSecret,
@@ -94,6 +101,16 @@ func (a *App) Handler() http.Handler {
 		r.Method(http.MethodGet, "/ws", &realtime.Handler{Hub: a.Hub, Sessions: a.Sessions,
 			AllowedOrigins: a.Cfg.AllowedOrigins(), LogErr: a.logErr})
 
+		r.Group(func(r chi.Router) {
+			r.Use(a.requireUser)
+			r.Post("/attachments", a.uploadAttachment)
+			// Gallery: read by any signed-in user (docs/api/gallery-v1.md).
+			r.Get("/gallery", a.galleryCategories)
+			r.Get("/gallery/photos", a.galleryPhotos)
+			r.Get("/gallery/photos/{id}", a.galleryPhotoFile)
+			r.Get("/attachments/{id}", a.downloadAttachment)
+		})
+
 		r.Route("/chat", func(r chi.Router) {
 			r.Get("/status", a.chatStatus) // public
 			r.Group(func(r chi.Router) {
@@ -102,6 +119,8 @@ func (a *App) Handler() http.Handler {
 				r.Get("/conversation/messages", a.customerMessages)
 				r.Post("/conversation/messages", a.customerSend)
 				r.Post("/conversation/read", a.customerRead)
+				r.Get("/note", a.customerGetNote)
+				r.Post("/note", a.customerSetNote)
 			})
 		})
 		r.Route("/agent", func(r chi.Router) {
@@ -115,8 +134,20 @@ func (a *App) Handler() http.Handler {
 			r.Post("/conversations/{id}/read", a.agentRead)
 			r.Get("/conversations/{id}/messages", a.agentMessages)
 			r.Post("/conversations/{id}/messages", a.agentSend)
+			r.Get("/customers/online", a.agentOnlineCustomers)
 			r.Get("/customers/{id}", a.agentCustomer)
+			r.Post("/customers/{id}/notes", a.agentSetNotes)
+			r.Post("/customers/{id}/scam", a.agentSetScam)
 			r.Get("/agents", a.agentList)
+			r.Get("/stats", a.agentStats)
+			r.Post("/gallery/categories", a.galleryCreateCategory)
+			r.Post("/gallery/categories/order", a.galleryReorder)
+			r.Post("/gallery/categories/{id}", a.galleryRenameCategory)
+			r.Post("/gallery/categories/{id}/delete", a.galleryDeleteCategory)
+			r.Post("/gallery/photos", a.galleryUpload)
+			r.Post("/gallery/photos/{id}/move", a.galleryMovePhoto)
+			r.Post("/gallery/photos/{id}/caption", a.galleryCaptionPhoto)
+			r.Post("/gallery/photos/{id}/delete", a.galleryDeletePhoto)
 		})
 	})
 	return r

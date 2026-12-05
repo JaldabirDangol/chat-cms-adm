@@ -1,9 +1,13 @@
 import {
 	getAgentConversation,
 	getCustomer,
+	getGallery,
 	getInboxCounts,
+	getStats,
 	listAgents,
+	listGalleryPhotos,
 	listInbox,
+	listOnlineCustomers,
 } from "@lqz/chat-core/api/endpoints";
 import type { InboxView } from "@lqz/chat-core/api/schemas";
 import { infiniteQueryOptions, queryOptions } from "@tanstack/react-query";
@@ -26,6 +30,13 @@ export const inboxKeys = {
 	customer: (uid: string, customerId: string) =>
 		["inbox", uid, "customer", customerId] as const,
 	agents: (uid: string) => ["inbox", uid, "agents"] as const,
+	stats: (uid: string, tz: string) => ["inbox", uid, "stats", tz] as const,
+	gallery: (uid: string) => ["inbox", uid, "gallery"] as const,
+	galleryCategories: (uid: string) =>
+		["inbox", uid, "gallery", "categories"] as const,
+	galleryPhotos: (uid: string, categoryId: string) =>
+		["inbox", uid, "gallery", "photos", categoryId] as const,
+	onlineCustomers: (uid: string) => ["inbox", uid, "online"] as const,
 };
 
 export const PAGE_SIZE = 30;
@@ -67,4 +78,36 @@ export const agentsQuery = (uid: string) =>
 		queryKey: inboxKeys.agents(uid),
 		queryFn: ({ signal }) => listAgents(signal),
 		staleTime: 5 * 60_000,
+	});
+
+/** Customer ids with a live socket; kept current by `customer.presence`, refetched on reconnect. */
+export const onlineCustomersQuery = (uid: string) =>
+	queryOptions({
+		queryKey: inboxKeys.onlineCustomers(uid),
+		queryFn: ({ signal }) => listOnlineCustomers(signal),
+		staleTime: Number.POSITIVE_INFINITY,
+	});
+
+/** Dashboard numbers: computed on read, so polled while the tab is visible. */
+export const statsQuery = (uid: string, tz: string) =>
+	queryOptions({
+		queryKey: inboxKeys.stats(uid, tz),
+		queryFn: ({ signal }) => getStats(tz, signal),
+		staleTime: 30_000,
+		refetchInterval: 60_000,
+	});
+
+export const galleryCategoriesQuery = (uid: string) =>
+	queryOptions({
+		queryKey: inboxKeys.galleryCategories(uid),
+		queryFn: ({ signal }) => getGallery(signal),
+	});
+
+export const galleryPhotosQuery = (uid: string, categoryId: string) =>
+	infiniteQueryOptions({
+		queryKey: inboxKeys.galleryPhotos(uid, categoryId),
+		queryFn: ({ pageParam, signal }) =>
+			listGalleryPhotos({ categoryId, cursor: pageParam, limit: 40 }, signal),
+		initialPageParam: null as string | null,
+		getNextPageParam: (last) => last.nextCursor,
 	});

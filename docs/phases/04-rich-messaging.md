@@ -1,6 +1,8 @@
 # Phase 4 — Rich messaging
 
-Status: ⬜ planned. Depends on phase 3.
+Status: 🟡 in progress. Attachments done 2026-12-05 ([api/attachments-v1.md](../api/attachments-v1.md));
+typing, receipts, unread counts, emoji and launcher were delivered in phase 3. Remaining:
+`system` messages, auto-linking, image thumbnails, Spaces tried against a real bucket.
 
 ## Scope
 

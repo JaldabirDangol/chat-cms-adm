@@ -2,11 +2,13 @@ import { isApiError } from "@lqz/chat-core/api/client";
 import {
 	agentMessages,
 	assignConversation,
-	closeConversation,
 	markAgentRead,
-	reopenConversation,
 } from "@lqz/chat-core/api/endpoints";
-import type { Conversation, Message } from "@lqz/chat-core/api/schemas";
+import type {
+	Attachment,
+	Conversation,
+	Message,
+} from "@lqz/chat-core/api/schemas";
 import { threadView } from "@lqz/chat-core/chat/outbox";
 import { seenMessageId } from "@lqz/chat-core/chat/receipts";
 import {
@@ -17,12 +19,8 @@ import { useThread } from "@lqz/chat-core/chat/useThread";
 import { useTypingSender } from "@lqz/chat-core/chat/useTyping";
 import { Avatar } from "@lqz/chat-ui/Avatar";
 import { Composer } from "@lqz/chat-ui/Composer";
-import {
-	CheckIcon,
-	ChevronLeftIcon,
-	PanelRightIcon,
-	RotateIcon,
-} from "@lqz/chat-ui/icons";
+import { Drawer } from "@lqz/chat-ui/Drawer";
+import { ChevronLeftIcon, PanelRightIcon } from "@lqz/chat-ui/icons";
 import { MessageList } from "@lqz/chat-ui/MessageList";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useSearch } from "@tanstack/react-router";
@@ -32,12 +30,17 @@ import {
 	findInLists,
 	patchConversation,
 } from "#/lib/inboxCache";
-import { conversationQuery, inboxKeys } from "#/lib/inboxQueries";
+import {
+	conversationQuery,
+	customerQuery,
+	inboxKeys,
+} from "#/lib/inboxQueries";
 import { shortcutFor } from "#/lib/shortcuts";
 import { AssigneePicker } from "./AssigneePicker";
 import { CustomerPanel } from "./CustomerPanel";
-import { Drawer } from "./Drawer";
-import { useInbox } from "./InboxProvider";
+import { useCustomerOnline, useInbox } from "./InboxProvider";
+import { NotesButton } from "./NotesButton";
+import { ScamBadge, ScamBanner } from "./ScamAlert";
 
 const isAgentMessage = (m: Message) => m.sender.role === "agent";
 const customerAvatar = (m: Message) => (
@@ -125,25 +128,13 @@ function Thread({ conversation }: { conversation: Conversation }) {
 		onSuccess: onActionDone,
 		onError: onActionError,
 	});
-	const status = useMutation({
-		mutationFn: (to: "close" | "reopen") =>
-			to === "close" ? closeConversation(id) : reopenConversation(id),
-		onSuccess: onActionDone,
-		onError: onActionError,
-	});
-	const toggleStatus = useCallback(
-		() => status.mutate(conversation.status === "open" ? "close" : "reopen"),
-		[status, conversation.status],
-	);
-
-	// --- e / a / Enter ----------------------------------------------------------
-	const keys = useRef({ toggleStatus, assignToMe: () => {}, busy: false });
+	// --- a / Enter ---------------------------------------------------------------
+	const keys = useRef({ assignToMe: () => {}, busy: false });
 	keys.current = {
-		toggleStatus,
 		assignToMe: () => {
 			if (conversation.assignedAgent?.id !== uid) assign.mutate(uid);
 		},
-		busy: status.isPending || assign.isPending,
+		busy: assign.isPending,
 	};
 	useEffect(() => {
 		const onKey = (e: KeyboardEvent) => {
@@ -152,9 +143,6 @@ function Thread({ conversation }: { conversation: Conversation }) {
 			if (action === "focusComposer") {
 				e.preventDefault();
 				composer.current?.focus();
-			} else if (action === "toggleStatus" && !keys.current.busy) {
-				e.preventDefault();
-				keys.current.toggleStatus();
 			} else if (action === "assignToMe" && !keys.current.busy) {
 				e.preventDefault();
 				keys.current.assignToMe();
@@ -178,9 +166,9 @@ function Thread({ conversation }: { conversation: Conversation }) {
 	const customerTyping = typists.some((t) => t.role === "customer");
 
 	const send = useCallback(
-		(text: string) => {
+		(text: string, attachments: Attachment[]) => {
 			typingSender.stop();
-			return outbox.enqueue(text, id);
+			return outbox.enqueue(text, id, attachments);
 		},
 		[typingSender, outbox.enqueue, id],
 	);
@@ -225,8 +213,12 @@ function Thread({ conversation }: { conversation: Conversation }) {
 	);
 
 	const c = conversation.customer;
-	const open = conversation.status === "open";
-	const busy = status.isPending || assign.isPending;
+	const online = useCustomerOnline(c.id);
+	const profile = useQuery({
+		...customerQuery(uid, c.id),
+		enabled: c.scamAlert,
+	});
+	const busy = assign.isPending;
 
 	return (
 		<div className="flex min-w-0 flex-1">
@@ -243,42 +235,43 @@ function Thread({ conversation }: { conversation: Conversation }) {
 					>
 						<ChevronLeftIcon />
 					</Link>
-					<Avatar name={c.name} src={c.avatarUrl} className="size-9" />
+					<Avatar
+						name={c.name}
+						src={c.avatarUrl}
+						className="size-9"
+						online={online || undefined}
+					/>
 					<div className="min-w-0 flex-1">
-						<h2 className="truncate font-display text-[0.95rem] font-semibold tracking-tight">
-							{c.name}
+						<h2
+							className={`truncate font-display text-[0.95rem] font-semibold tracking-tight ${c.scamAlert ? "text-error" : ""}`}
+						>
+							{c.nickname ?? c.name}
+							{c.nickname && (
+								<span className="font-sans text-[0.8125rem] font-normal text-ink-2">
+									{" "}
+									· {c.name}
+								</span>
+							)}
+							{c.scamAlert && <ScamBadge />}
 						</h2>
 						<p className="truncate font-mono text-[0.6875rem] text-ink-2">
 							{customerTyping ? (
 								<span className="text-accent-2">typing…</span>
+							) : online ? (
+								<>
+									<span className="text-success">Online</span> · {c.email}
+								</>
 							) : (
 								c.email
 							)}
 						</p>
 					</div>
+					<NotesButton conversation={conversation} />
 					<AssigneePicker
 						assignee={conversation.assignedAgent}
 						busy={busy}
 						onAssign={(agentId) => assign.mutate(agentId)}
 					/>
-					<button
-						type="button"
-						onClick={toggleStatus}
-						disabled={busy}
-						title={open ? "Close conversation (E)" : "Reopen conversation (E)"}
-						className={`inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-md px-2 text-sm transition-colors disabled:opacity-60 sm:px-3 ${open ? "bg-accent font-medium text-bg hover:bg-[#e4ff7a]" : "border border-line-strong text-ink hover:border-ink-2"}`}
-					>
-						{open ? <CheckIcon className="size-4" /> : <RotateIcon />}
-						<span className="sr-only sm:not-sr-only">
-							{status.isPending
-								? open
-									? "Closing…"
-									: "Reopening…"
-								: open
-									? "Close"
-									: "Reopen"}
-						</span>
-					</button>
 					<button
 						type="button"
 						onClick={() => setDetails(true)}
@@ -289,6 +282,8 @@ function Thread({ conversation }: { conversation: Conversation }) {
 						<PanelRightIcon />
 					</button>
 				</header>
+
+				{c.scamAlert && <ScamBanner alert={profile.data?.notes.scamAlert} />}
 
 				{actionError && (
 					<p
@@ -303,12 +298,6 @@ function Thread({ conversation }: { conversation: Conversation }) {
 						>
 							Dismiss
 						</button>
-					</p>
-				)}
-				{!open && (
-					<p className="flex items-center gap-2 border-b border-line bg-bg-2 px-4 py-2 font-mono text-[0.6875rem] text-ink-2">
-						<span className="size-1.5 rounded-full bg-ink-2" />
-						Closed — replying keeps it closed; a customer message reopens it.
 					</p>
 				)}
 

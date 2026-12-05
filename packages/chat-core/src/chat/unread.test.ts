@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { AGENT, ME, msg } from "./fixtures";
 import {
 	CHAT_TITLE,
+	messageSummary,
 	nextUnreadCount,
 	notifiable,
 	previewText,
@@ -31,5 +32,36 @@ describe("unread", () => {
 		expect(long.length).toBe(120);
 		expect(long.endsWith("…")).toBe(true);
 		expect(previewText("y".repeat(120))).toBe("y".repeat(120));
+	});
+});
+
+describe("messageSummary", () => {
+	const a = (kind: "image" | "file", name = "x") => ({
+		id: name,
+		kind,
+		name,
+		contentType: "",
+		size: 1,
+		width: null,
+		height: null,
+		url: `/api/attachments/${name}`,
+	});
+	test("text wins; otherwise describes the files", () => {
+		expect(messageSummary({ body: "hi", attachments: [a("image")] })).toBe(
+			"hi",
+		);
+		expect(messageSummary({ body: "", attachments: [a("image")] })).toBe(
+			"Sent a photo",
+		);
+		expect(
+			messageSummary({ body: " ", attachments: [a("image"), a("image")] }),
+		).toBe("Sent 2 photos");
+		expect(
+			messageSummary({ body: "", attachments: [a("file", "order.pdf")] }),
+		).toBe("Sent a file: order.pdf");
+		expect(
+			messageSummary({ body: "", attachments: [a("file"), a("image")] }),
+		).toBe("Sent 2 files");
+		expect(messageSummary({ body: "", attachments: [] })).toBe("");
 	});
 });

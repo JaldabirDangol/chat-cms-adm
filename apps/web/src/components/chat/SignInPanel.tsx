@@ -8,9 +8,12 @@ import { ShellBody } from "./ChatShell";
 export function SignInPanel({
 	config,
 	authError,
+	redirect = "/chat",
 }: {
 	config: AuthConfig;
 	authError: boolean;
+	/** Where Google sign-in returns to. */
+	redirect?: string;
 }) {
 	const { signIn } = site.chat;
 	return (
@@ -36,7 +39,10 @@ export function SignInPanel({
 					</p>
 				)}
 
-				<GoogleSignIn href={googleStartHref("/chat")} enabled={config.google} />
+				<GoogleSignIn
+					href={googleStartHref(redirect)}
+					enabled={config.google}
+				/>
 			</div>
 		</ShellBody>
 	);

@@ -16,12 +16,12 @@ import (
 	"lqz/api/internal/users"
 )
 
-// Inbox views (docs/api/agent-v1.md). all/unassigned/mine list open conversations.
+// Inbox views (docs/api/agent-v1.md). Every view covers open and closed conversations.
 const (
 	ViewAll        = "all"
 	ViewUnassigned = "unassigned"
 	ViewMine       = "mine"
-	ViewClosed     = "closed"
+	ViewUnread     = "unread"
 )
 
 // Inbox list limits.
@@ -33,7 +33,7 @@ const (
 func convFromRow(r sqlc.GetConversationViewRow) Conversation {
 	c := Conversation{
 		ID:                        r.ID,
-		Customer:                  Customer{ID: r.CustomerID, Name: r.CustomerName, Email: r.CustomerEmail, AvatarURL: r.CustomerAvatarUrl},
+		Customer:                  Customer{ID: r.CustomerID, Name: r.CustomerName, Email: r.CustomerEmail, AvatarURL: r.CustomerAvatarUrl, Nickname: r.CustomerNickname, ScamAlert: r.CustomerScamAlert},
 		Status:                    r.Status,
 		LastMessageAt:             utcPtr(r.LastMessageAt),
 		CustomerLastReadMessageID: r.CustomerLastReadMessageID,
@@ -49,8 +49,9 @@ func convFromRow(r sqlc.GetConversationViewRow) Conversation {
 	if r.LastID != nil && r.LastSenderID != nil {
 		c.LastMessage = &Message{
 			ID: *r.LastID, ConversationID: r.ID, ClientID: r.LastClientID, Body: deref(r.LastBody),
-			CreatedAt: utcPtr(r.LastCreatedAt).UTC(),
-			Sender:    Sender{ID: *r.LastSenderID, Name: deref(r.LastSenderName), AvatarURL: r.LastSenderAvatarUrl, Role: deref(r.LastSenderRole)},
+			Attachments: []Attachment{},
+			CreatedAt:   utcPtr(r.LastCreatedAt).UTC(),
+			Sender:      Sender{ID: *r.LastSenderID, Name: deref(r.LastSenderName), AvatarURL: r.LastSenderAvatarUrl, Role: deref(r.LastSenderRole)},
 		}
 	}
 	return c
@@ -80,7 +81,22 @@ func (s *Service) load(ctx context.Context, id string) (Conversation, error) {
 	if err != nil {
 		return Conversation{}, err
 	}
-	return convFromRow(row), nil
+	cs := []Conversation{convFromRow(row)}
+	if err := s.attachLast(ctx, cs); err != nil {
+		return Conversation{}, err
+	}
+	return cs[0], nil
+}
+
+// attachLast fills the attachments of each conversation's last message (list previews).
+func (s *Service) attachLast(ctx context.Context, cs []Conversation) error {
+	var msgs []*Message
+	for i := range cs {
+		if cs[i].LastMessage != nil {
+			msgs = append(msgs, cs[i].LastMessage)
+		}
+	}
+	return s.withAttachments(ctx, sqlc.New(s.pool), msgs)
 }
 
 // publishUpdated loads a committed conversation and publishes conversation.updated. It is
@@ -112,7 +128,7 @@ func (s *Service) Conversation(ctx context.Context, id string) (Conversation, er
 
 // InboxQuery selects one page of the agent inbox.
 type InboxQuery struct {
-	View   string // ViewAll (default), ViewUnassigned, ViewMine, ViewClosed
+	View   string // ViewAll (default), ViewUnassigned, ViewMine, ViewUnread
 	Q      string // customer name/email contains (case-insensitive)
 	Cursor string // opaque, from a previous page's nextCursor
 	Limit  int    // 0 → DefaultInboxLimit
@@ -127,17 +143,17 @@ func (s *Service) ListInbox(ctx context.Context, agent users.User, in InboxQuery
 	if in.Limit < 1 || in.Limit > MaxLimit {
 		return nil, nil, httpx.Validation("limit must be between 1 and %d.", MaxLimit)
 	}
-	p := sqlc.ListConversationViewsParams{Status: "open", RowLimit: int32(in.Limit + 1)}
+	p := sqlc.ListConversationViewsParams{RowLimit: int32(in.Limit + 1)}
 	switch in.View {
 	case "", ViewAll:
 	case ViewUnassigned:
 		p.UnassignedOnly = true
 	case ViewMine:
 		p.Assignee = &agent.ID
-	case ViewClosed:
-		p.Status = "closed"
+	case ViewUnread:
+		p.UnreadOnly = true
 	default:
-		return nil, nil, httpx.Validation("view must be all, unassigned, mine or closed.")
+		return nil, nil, httpx.Validation("view must be all, unread, unassigned or mine.")
 	}
 	if q := strings.TrimSpace(in.Q); q != "" {
 		if !utf8.ValidString(q) || utf8.RuneCountInString(q) > maxQueryRunes || strings.ContainsRune(q, 0) {
@@ -167,6 +183,9 @@ func (s *Service) ListInbox(ctx context.Context, agent users.User, in InboxQuery
 	out := make([]Conversation, 0, len(rows))
 	for _, r := range rows {
 		out = append(out, convFromRow(sqlc.GetConversationViewRow(r)).ForAgent())
+	}
+	if err := s.attachLast(ctx, out); err != nil {
+		return nil, nil, err
 	}
 	return out, next, nil
 }
@@ -204,13 +223,13 @@ type InboxCounts struct {
 	Unread     int `json:"unread"`
 }
 
-// Counts returns the open-conversation counts for agent's inbox tabs.
+// Counts returns the conversation counts for agent's inbox tabs.
 func (s *Service) Counts(ctx context.Context, agent users.User) (InboxCounts, error) {
 	r, err := sqlc.New(s.pool).CountInbox(ctx, agent.ID)
 	if err != nil {
 		return InboxCounts{}, err
 	}
-	return InboxCounts{All: int(r.AllOpen), Unassigned: int(r.Unassigned), Mine: int(r.Mine), Unread: int(r.Unread)}, nil
+	return InboxCounts{All: int(r.AllConversations), Unassigned: int(r.Unassigned), Mine: int(r.Mine), Unread: int(r.Unread)}, nil
 }
 
 // change runs one state change for conversation id and, if it changed anything, publishes
@@ -308,6 +327,7 @@ type CustomerProfile struct {
 	ConversationID *string    `json:"conversationId"`
 	MessageCount   int        `json:"messageCount"`
 	FirstMessageAt *time.Time `json:"firstMessageAt"`
+	Notes          Notes      `json:"notes"`
 }
 
 // CustomerProfile returns a customer's profile (agents). Unknown IDs and non-customers → 404.
@@ -322,8 +342,13 @@ func (s *Service) CustomerProfile(ctx context.Context, id string) (CustomerProfi
 	if err != nil {
 		return CustomerProfile{}, err
 	}
+	notes, err := s.notes(ctx, r.ID)
+	if err != nil {
+		return CustomerProfile{}, err
+	}
 	return CustomerProfile{ID: r.ID, Name: r.Name, Email: r.Email, AvatarURL: r.AvatarUrl, CreatedAt: r.CreatedAt.UTC(),
-		ConversationID: r.ConversationID, MessageCount: int(r.MessageCount), FirstMessageAt: utcPtr(r.FirstMessageAt)}, nil
+		ConversationID: r.ConversationID, MessageCount: int(r.MessageCount), FirstMessageAt: utcPtr(r.FirstMessageAt),
+		Notes: notes}, nil
 }
 
 // ConversationOwner returns the customer of conversation id (realtime: agents' typing).

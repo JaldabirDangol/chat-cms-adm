@@ -1,18 +1,32 @@
-import { apiFetch, isApiError } from "./client";
+import type { z } from "zod";
+import { ApiError, apiFetch, isApiError } from "./client";
 import {
 	type AgentSummary,
+	type Attachment,
 	type AuthConfig,
 	agentsResponseSchema,
+	attachmentResponseSchema,
 	authConfigSchema,
 	type ChatStatus,
 	type Conversation,
 	type ConversationPage,
+	type CustomerNote,
+	type CustomerNotes,
 	type CustomerProfile,
 	chatStatusSchema,
 	conversationPageSchema,
 	conversationResponseSchema,
+	customerNoteSchema,
 	customerResponseSchema,
 	type DevLoginInput,
+	errorBodySchema,
+	type GalleryCategory,
+	type GalleryPhoto,
+	type GalleryPhotoPage,
+	galleryCategoriesResponseSchema,
+	galleryCategoryResponseSchema,
+	galleryPhotoPageSchema,
+	galleryPhotoResponseSchema,
 	type InboxCounts,
 	type InboxView,
 	inboxCountsSchema,
@@ -20,8 +34,12 @@ import {
 	type MessagePage,
 	messagePageSchema,
 	messageResponseSchema,
+	notesResponseSchema,
+	onlineCustomersSchema,
 	type PasswordLoginInput,
 	type SendMessageInput,
+	type Stats,
+	statsSchema,
 	type User,
 	userResponseSchema,
 } from "./schemas";
@@ -103,6 +121,103 @@ function messageApi(base: string): MessageApi {
 			return message;
 		},
 	};
+}
+
+// --- Attachments ------------------------------------------------------------
+
+type UploadOptions = {
+	onProgress?: (fraction: number) => void;
+	signal?: AbortSignal;
+};
+
+/**
+ * POST multipart form data with XMLHttpRequest (for upload progress). Resolves
+ * with the response validated by schema; rejects with ApiError like apiFetch.
+ */
+function uploadForm<T>(
+	path: string,
+	form: FormData,
+	schema: z.ZodType<T>,
+	{ onProgress, signal }: UploadOptions = {},
+): Promise<T> {
+	return new Promise((resolve, reject) => {
+		const xhr = new XMLHttpRequest();
+		xhr.open("POST", path);
+		xhr.withCredentials = true;
+		xhr.setRequestHeader("Accept", "application/json");
+		xhr.responseType = "text";
+		xhr.upload.onprogress = (e) => {
+			if (e.lengthComputable && e.total > 0) onProgress?.(e.loaded / e.total);
+		};
+		xhr.onerror = () =>
+			reject(new ApiError(0, "network", "Could not reach the chat service."));
+		xhr.onabort = () => reject(new DOMException("Aborted", "AbortError"));
+		xhr.onload = () => {
+			let json: unknown = null;
+			try {
+				json = JSON.parse(xhr.responseText);
+			} catch {
+				// handled below
+			}
+			if (xhr.status >= 200 && xhr.status < 300) {
+				const parsed = schema.safeParse(json);
+				if (parsed.success) resolve(parsed.data);
+				else
+					reject(
+						new ApiError(
+							xhr.status,
+							"invalid_response",
+							"Unexpected response.",
+						),
+					);
+				return;
+			}
+			const err = errorBodySchema.safeParse(json);
+			if (err.success) {
+				reject(
+					new ApiError(xhr.status, err.data.error.code, err.data.error.message),
+				);
+			} else if (xhr.status === 413) {
+				reject(new ApiError(413, "validation", "This file is too large."));
+			} else {
+				reject(
+					new ApiError(
+						xhr.status,
+						xhr.status >= 500 ? "network" : "bad_request",
+						xhr.statusText || "Upload failed.",
+					),
+				);
+			}
+		};
+		if (signal) {
+			if (signal.aborted) {
+				reject(new DOMException("Aborted", "AbortError"));
+				return;
+			}
+			signal.addEventListener("abort", () => xhr.abort(), { once: true });
+		}
+		xhr.send(form);
+	});
+}
+
+/**
+ * Upload one file (POST /api/attachments, multipart) with progress for the
+ * composer. Rejects with ApiError like apiFetch.
+ */
+export async function uploadAttachment(
+	file: Blob,
+	name: string,
+	options: UploadOptions = {},
+): Promise<Attachment> {
+	const form = new FormData();
+	form.append("file", file, name);
+	const { attachment } = await uploadForm(
+		"/api/attachments",
+		form,
+		attachmentResponseSchema,
+		options,
+	);
+	return attachment;
 }
 
 // --- Customer ---------------------------------------------------------------
@@ -203,7 +318,7 @@ export function getInboxCounts(signal?: AbortSignal): Promise<InboxCounts> {
 
 async function conversationAction(
 	id: string,
-	action: "assign" | "close" | "reopen",
+	action: "assign",
 	body?: unknown,
 ): Promise<Conversation> {
 	const { conversation } = await apiFetch(
@@ -219,14 +334,6 @@ export function assignConversation(
 	agentId: string | null,
 ): Promise<Conversation> {
 	return conversationAction(id, "assign", { agentId });
-}
-
-export function closeConversation(id: string): Promise<Conversation> {
-	return conversationAction(id, "close");
-}
-
-export function reopenConversation(id: string): Promise<Conversation> {
-	return conversationAction(id, "reopen");
 }
 
 export function markAgentRead(
@@ -251,6 +358,57 @@ export async function getCustomer(
 	return customer;
 }
 
+/** Set a customer's nickname and/or team note (agents). Omitted keys are unchanged; null clears. */
+export async function setCustomerNotes(
+	customerId: string,
+	patch: { nickname?: string | null; agentNote?: string | null },
+): Promise<CustomerNotes> {
+	const { notes } = await apiFetch(
+		`/api/agent/customers/${encodeURIComponent(customerId)}/notes`,
+		notesResponseSchema,
+		{ method: "POST", body: patch },
+	);
+	return notes;
+}
+
+/** Flag or unflag a customer as a scammer (agents). */
+export async function setScamAlert(
+	customerId: string,
+	flagged: boolean,
+	reason?: string | null,
+): Promise<CustomerNotes> {
+	const { notes } = await apiFetch(
+		`/api/agent/customers/${encodeURIComponent(customerId)}/scam`,
+		notesResponseSchema,
+		{ method: "POST", body: { flagged, reason: reason ?? null } },
+	);
+	return notes;
+}
+
+/** The signed-in customer's own note (visible to the team). */
+export function getMyNote(signal?: AbortSignal): Promise<CustomerNote> {
+	return apiFetch("/api/chat/note", customerNoteSchema, { signal });
+}
+
+export function setMyNote(note: string | null): Promise<CustomerNote> {
+	return apiFetch("/api/chat/note", customerNoteSchema, {
+		method: "POST",
+		body: { note },
+	});
+}
+
+/** Customers with a live socket right now (agents). */
+export async function listOnlineCustomers(
+	signal?: AbortSignal,
+): Promise<string[]> {
+	const { customerIds } = await apiFetch(
+		"/api/agent/customers/online",
+		onlineCustomersSchema,
+		{ signal },
+	);
+	return customerIds;
+}
+
 export async function listAgents(
 	signal?: AbortSignal,
 ): Promise<AgentSummary[]> {
@@ -258,4 +416,136 @@ export async function listAgents(
 		signal,
 	});
 	return agents;
+}
+
+/** Dashboard numbers in the viewer's time zone (docs/api/stats-v1.md). */
+export function getStats(tz: string, signal?: AbortSignal): Promise<Stats> {
+	return apiFetch(
+		`/api/agent/stats?${new URLSearchParams({ tz })}`,
+		statsSchema,
+		{ signal },
+	);
+}
+
+// --- Gallery (docs/api/gallery-v1.md) ---------------------------------------
+
+/** Public: categories in the team's order. */
+export async function getGallery(
+	signal?: AbortSignal,
+): Promise<GalleryCategory[]> {
+	const { categories } = await apiFetch(
+		"/api/gallery",
+		galleryCategoriesResponseSchema,
+		{ signal },
+	);
+	return categories;
+}
+
+/** Public: one page of photos, newest first; all categories without categoryId. */
+export function listGalleryPhotos(
+	{
+		categoryId,
+		cursor,
+		limit = 30,
+	}: { categoryId?: string | null; cursor?: string | null; limit?: number },
+	signal?: AbortSignal,
+): Promise<GalleryPhotoPage> {
+	const params = new URLSearchParams({ limit: String(limit) });
+	if (categoryId) params.set("category", categoryId);
+	if (cursor) params.set("cursor", cursor);
+	return apiFetch(`/api/gallery/photos?${params}`, galleryPhotoPageSchema, {
+		signal,
+	});
+}
+
+const galleryBase = "/api/agent/gallery";
+
+export async function createGalleryCategory(
+	name: string,
+): Promise<GalleryCategory> {
+	const { category } = await apiFetch(
+		`${galleryBase}/categories`,
+		galleryCategoryResponseSchema,
+		{ method: "POST", body: { name } },
+	);
+	return category;
+}
+
+export async function renameGalleryCategory(
+	id: string,
+	name: string,
+): Promise<GalleryCategory> {
+	const { category } = await apiFetch(
+		`${galleryBase}/categories/${encodeURIComponent(id)}`,
+		galleryCategoryResponseSchema,
+		{ method: "POST", body: { name } },
+	);
+	return category;
+}
+
+export function reorderGalleryCategories(ids: string[]): Promise<void> {
+	return apiFetch(`${galleryBase}/categories/order`, undefined, {
+		method: "POST",
+		body: { ids },
+	});
+}
+
+export function deleteGalleryCategory(id: string): Promise<void> {
+	return apiFetch(
+		`${galleryBase}/categories/${encodeURIComponent(id)}/delete`,
+		undefined,
+		{ method: "POST" },
+	);
+}
+
+/** Upload one photo into a category, with progress. */
+export async function uploadGalleryPhoto(
+	categoryId: string,
+	file: Blob,
+	name: string,
+	options: UploadOptions = {},
+): Promise<GalleryPhoto> {
+	const form = new FormData();
+	form.append("category", categoryId); // must come before the file
+	form.append("file", file, name);
+	const { photo } = await uploadForm(
+		`${galleryBase}/photos`,
+		form,
+		galleryPhotoResponseSchema,
+		options,
+	);
+	return photo;
+}
+
+export async function moveGalleryPhoto(
+	id: string,
+	categoryId: string,
+): Promise<GalleryPhoto> {
+	const { photo } = await apiFetch(
+		`${galleryBase}/photos/${encodeURIComponent(id)}/move`,
+		galleryPhotoResponseSchema,
+		{ method: "POST", body: { categoryId } },
+	);
+	return photo;
+}
+
+/** Set or remove (null / blank) a photo's text. */
+export async function setGalleryCaption(
+	id: string,
+	caption: string | null,
+): Promise<GalleryPhoto> {
+	const { photo } = await apiFetch(
+		`${galleryBase}/photos/${encodeURIComponent(id)}/caption`,
+		galleryPhotoResponseSchema,
+		{ method: "POST", body: { caption } },
+	);
+	return photo;
+}
+
+export function deleteGalleryPhoto(id: string): Promise<void> {
+	return apiFetch(
+		`${galleryBase}/photos/${encodeURIComponent(id)}/delete`,
+		undefined,
+		{ method: "POST" },
+	);
 }

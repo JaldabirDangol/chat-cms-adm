@@ -1,5 +1,11 @@
 import { Avatar } from "@lqz/chat-ui/Avatar";
-import { BellIcon, BellOffIcon, LogOutIcon } from "@lqz/chat-ui/icons";
+import {
+	BellIcon,
+	BellOffIcon,
+	LogOutIcon,
+	VolumeIcon,
+	VolumeOffIcon,
+} from "@lqz/chat-ui/icons";
 import { useOutsideClose } from "@lqz/chat-ui/popover";
 import { useId, useState } from "react";
 import { useInbox } from "./InboxProvider";
@@ -27,7 +33,7 @@ export function AccountMenu({
 	signingOut: boolean;
 	placement: "rail" | "header";
 }) {
-	const { user, realtime, notifications } = useInbox();
+	const { user, realtime, notifications, sound } = useInbox();
 	const [open, setOpen] = useState(false);
 	const id = useId();
 	const ref = useOutsideClose(open, () => setOpen(false));
@@ -66,6 +72,23 @@ export function AccountMenu({
 					</p>
 				</div>
 				<div className="my-1 h-px bg-line" />
+				<button
+					type="button"
+					role="switch"
+					aria-checked={sound.enabled}
+					onClick={() => sound.setEnabled(!sound.enabled)}
+					className="flex min-h-11 w-full items-center gap-2.5 rounded-[4px] px-3 text-left text-sm text-ink transition-colors hover:bg-bg-2"
+				>
+					{sound.enabled ? (
+						<VolumeIcon className="size-4" />
+					) : (
+						<VolumeOffIcon className="size-4" />
+					)}
+					<span className="flex-1">Message sound</span>
+					<span className="font-mono text-[0.6875rem] text-ink-2">
+						{sound.enabled ? "On" : "Off"}
+					</span>
+				</button>
 				{notifications.permission === "default" && (
 					<button
 						type="button"

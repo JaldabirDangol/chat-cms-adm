@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/go-chi/chi/v5"
 
@@ -21,8 +22,8 @@ var errRateLimited = &httpx.Error{Status: http.StatusTooManyRequests, Code: http
 // ---- auth ----
 
 func (a *App) authConfig(w http.ResponseWriter, r *http.Request) {
-	httpx.JSON(w, http.StatusOK, map[string]bool{"google": a.Google != nil, "devLogin": a.Cfg.DevLogin,
-		"passwordLogin": a.Cfg.PasswordLoginEnabled()})
+	httpx.JSON(w, http.StatusOK, map[string]any{"google": a.Google != nil, "devLogin": a.Cfg.DevLogin,
+		"passwordLogin": a.Cfg.PasswordLoginEnabled(), "supportName": a.supportName()})
 }
 
 func (a *App) setSessionCookie(w http.ResponseWriter, token string) {
@@ -238,19 +239,20 @@ func (a *App) listMessages(w http.ResponseWriter, r *http.Request, conv chat.Ref
 		a.fail(w, r, err)
 		return
 	}
-	httpx.JSON(w, http.StatusOK, messagesResponse{Messages: msgs, HasMore: more})
+	httpx.JSON(w, http.StatusOK, messagesResponse{Messages: a.forViewer(r, msgs), HasMore: more})
 }
 
 func (a *App) send(w http.ResponseWriter, r *http.Request, conv chat.Ref) {
 	var in struct {
-		Body     string `json:"body"`
-		ClientID string `json:"clientId"`
+		Body          string   `json:"body"`
+		ClientID      string   `json:"clientId"`
+		AttachmentIDs []string `json:"attachmentIds"`
 	}
 	if err := httpx.Decode(w, r, &in); err != nil {
 		a.fail(w, r, err)
 		return
 	}
-	msg, created, err := a.Chat.Send(r.Context(), currentUser(r), conv, in.Body, in.ClientID)
+	msg, created, err := a.Chat.Send(r.Context(), currentUser(r), conv, in.Body, in.ClientID, in.AttachmentIDs)
 	if err != nil {
 		a.fail(w, r, err)
 		return
@@ -259,7 +261,7 @@ func (a *App) send(w http.ResponseWriter, r *http.Request, conv chat.Ref) {
 	if created {
 		status = http.StatusCreated
 	}
-	httpx.JSON(w, status, map[string]chat.Message{"message": msg})
+	httpx.JSON(w, status, map[string]chat.Message{"message": a.forViewer(r, []chat.Message{msg})[0]})
 }
 
 func (a *App) markRead(w http.ResponseWriter, r *http.Request, conv chat.Ref) {
@@ -346,6 +348,20 @@ func (a *App) agentCounts(w http.ResponseWriter, r *http.Request) {
 	httpx.JSON(w, http.StatusOK, counts)
 }
 
+func (a *App) agentStats(w http.ResponseWriter, r *http.Request) {
+	loc, err := chat.StatsLocation(r.URL.Query().Get("tz"))
+	if err != nil {
+		a.fail(w, r, err)
+		return
+	}
+	stats, err := a.Chat.Stats(r.Context(), loc, time.Now())
+	if err != nil {
+		a.fail(w, r, err)
+		return
+	}
+	httpx.JSON(w, http.StatusOK, stats)
+}
+
 func (a *App) writeConversation(w http.ResponseWriter, r *http.Request, conv chat.Conversation, err error) {
 	if err != nil {
 		a.fail(w, r, err)
@@ -425,6 +441,10 @@ func (a *App) agentCustomer(w http.ResponseWriter, r *http.Request) {
 	httpx.JSON(w, http.StatusOK, map[string]chat.CustomerProfile{"customer": p})
 }
 
+func (a *App) agentOnlineCustomers(w http.ResponseWriter, r *http.Request) {
+	httpx.JSON(w, http.StatusOK, map[string][]string{"customerIds": a.Hub.OnlineCustomers()})
+}
+
 func (a *App) agentList(w http.ResponseWriter, r *http.Request) {
 	agents, err := a.Users.Agents(r.Context(), a.Hub.AgentOnline)
 	if err != nil {
@@ -432,4 +452,92 @@ func (a *App) agentList(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	httpx.JSON(w, http.StatusOK, map[string][]users.AgentSummary{"agents": agents})
+}
+
+func (a *App) supportName() string {
+	if a.Cfg.SupportName == "" {
+		return chat.DefaultSupportName
+	}
+	return a.Cfg.SupportName
+}
+
+// forViewer hides agents' names from customers.
+func (a *App) forViewer(r *http.Request, msgs []chat.Message) []chat.Message {
+	if currentUser(r).IsAgent() {
+		return msgs
+	}
+	for i := range msgs {
+		msgs[i] = msgs[i].ForCustomer(a.supportName())
+	}
+	return msgs
+}
+
+func (a *App) agentSetNotes(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Nickname  optionalID `json:"nickname"`
+		AgentNote optionalID `json:"agentNote"`
+	}
+	if err := httpx.Decode(w, r, &in); err != nil {
+		a.fail(w, r, err)
+		return
+	}
+	var up chat.NotesUpdate
+	if in.Nickname.set {
+		up.Nickname = &in.Nickname.value
+	}
+	if in.AgentNote.set {
+		up.AgentNote = &in.AgentNote.value
+	}
+	notes, err := a.Chat.UpdateNotes(r.Context(), currentUser(r), chi.URLParam(r, "id"), up)
+	if err != nil {
+		a.fail(w, r, err)
+		return
+	}
+	httpx.JSON(w, http.StatusOK, map[string]chat.Notes{"notes": notes})
+}
+
+func (a *App) customerGetNote(w http.ResponseWriter, r *http.Request) {
+	n, err := a.Chat.GetCustomerNote(r.Context(), currentUser(r))
+	if err != nil {
+		a.fail(w, r, err)
+		return
+	}
+	httpx.JSON(w, http.StatusOK, n)
+}
+
+func (a *App) customerSetNote(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Note *string `json:"note"`
+	}
+	if err := httpx.Decode(w, r, &in); err != nil {
+		a.fail(w, r, err)
+		return
+	}
+	n, err := a.Chat.SetCustomerNote(r.Context(), currentUser(r), in.Note)
+	if err != nil {
+		a.fail(w, r, err)
+		return
+	}
+	httpx.JSON(w, http.StatusOK, n)
+}
+
+func (a *App) agentSetScam(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Flagged *bool   `json:"flagged"`
+		Reason  *string `json:"reason"`
+	}
+	if err := httpx.Decode(w, r, &in); err != nil {
+		a.fail(w, r, err)
+		return
+	}
+	if in.Flagged == nil {
+		a.fail(w, r, httpx.Validation("flagged is required."))
+		return
+	}
+	notes, err := a.Chat.SetScamAlert(r.Context(), currentUser(r), chi.URLParam(r, "id"), *in.Flagged, in.Reason)
+	if err != nil {
+		a.fail(w, r, err)
+		return
+	}
+	httpx.JSON(w, http.StatusOK, map[string]chat.Notes{"notes": notes})
 }

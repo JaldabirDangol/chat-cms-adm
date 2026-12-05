@@ -2,6 +2,38 @@
 
 Newest first. Each entry: decision, why, consequences. Add one for every significant choice.
 
+## 2026-12-05 — Gallery photos are uploaded from the agent inbox, not Mino
+Owner's choice. Photos only (no text), in categories the team names and edits. The attachment
+pipeline already sniffs types, strips metadata and stores files (disk / Spaces), and agents
+already work in the inbox; Mino's content model is undecided and integrating it is phase 7.
+Consequences: gallery data lives in our database (`gallery_*`, migration 0005); originals are
+served (no thumbnails yet — add resizing if pages get heavy). Revisit when Mino is connected.
+
+## 2026-12-05 — Message sound synthesized with Web Audio
+Owner's request (sound like Messenger / Business Suite). A two-note chime is generated in the
+browser, so there's no audio file to license and no dependency. Browsers block audio until the
+user interacts with the page, so the first chime after a fresh load needs one click/key press.
+
+## 2026-12-05 — Attachments on local disk now, DigitalOcean Spaces ready behind one interface
+Owner's request: Spaces isn't set up yet, so uploads go to local disk (`STORAGE=disk`,
+`UPLOAD_DIR`), with a Spaces store already written for later (`STORAGE=spaces` + `SPACES_*`).
+`internal/storage.Store` (Put / Open / Delete) has both implementations. The Spaces one is the
+S3 API with AWS Signature V4 on the standard library — no SDK dependency for three calls; the
+signer is tested against AWS's published example and the store against a fake S3 server, but
+**not yet against a real bucket** (do that when the bucket exists).
+Files are never served from storage directly: every download goes through
+`GET /api/attachments/{id}`, authorized by the session cookie, so no signed URLs are needed and
+switching stores changes nothing for clients. This replaces the earlier "signed URLs ≤ 5 min"
+plan in SECURITY.md. Consequences: the API streams file bytes (fine at this scale); in Docker
+`/data` must be a persistent volume while on disk. No thumbnails yet — images are shown scaled.
+
+## 2026-12-05 — The agent inbox no longer closes conversations; Unread tab instead of Closed
+Owner's request. The Close/Reopen button, the `e` shortcut and the Closed tab are removed; the
+tabs are All · Unread · Unassigned · Mine. Every view now lists open and closed conversations
+(older closed ones would otherwise be unreachable). The close/reopen endpoints stay in the API
+for compatibility but nothing calls them. In Unread, the conversation being read stays listed
+until the agent moves on, so it doesn't vanish under the cursor.
+
 ## 2026-12-05 — Agent inbox signs in with email + password (one shared agent login, for now)
 Owner's request: the agent inbox should not use Google for now. The API gets one agent login
 from `AGENT_LOGIN_EMAIL` / `AGENT_LOGIN_PASSWORD` (`POST /api/auth/password`); the inbox shows

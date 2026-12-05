@@ -38,8 +38,9 @@ export const Route = createRootRouteWithContext<{
 
 function RootDocument({ children }: { children: ReactNode }) {
 	const pathname = useRouterState({ select: (s) => s.location.pathname });
-	// The chat is full-screen on mobile; the footer only shows from md up there.
-	const isChat = pathname === "/chat";
+	// The chat has its own full-viewport layout (rail like the agent inbox):
+	// no site header or footer there.
+	const isChat = pathname === "/chat" || pathname.startsWith("/chat/");
 	return (
 		<html lang="en">
 			<head>
@@ -52,9 +53,9 @@ function RootDocument({ children }: { children: ReactNode }) {
 				>
 					Skip to content
 				</a>
-				<SiteHeader />
+				{!isChat && <SiteHeader />}
 				<main id="main">{children}</main>
-				<SiteFooter className={isChat ? "hidden md:block" : undefined} />
+				{!isChat && <SiteFooter />}
 				<ChatLauncher />
 				<Scripts />
 			</body>

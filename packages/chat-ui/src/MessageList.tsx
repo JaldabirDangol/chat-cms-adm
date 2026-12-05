@@ -1,4 +1,4 @@
-import type { Message } from "@lqz/chat-core/api/schemas";
+import type { Attachment, Message } from "@lqz/chat-core/api/schemas";
 import type { ThreadMessage } from "@lqz/chat-core/chat/outbox";
 import {
 	buildTimeline,
@@ -15,7 +15,13 @@ import {
 	useRef,
 	useState,
 } from "react";
-import { ArrowDownIcon, CheckDoubleIcon } from "./icons";
+import { fitImage, formatBytes } from "./attachments";
+import {
+	ArrowDownIcon,
+	CheckDoubleIcon,
+	DownloadIcon,
+	FileIcon,
+} from "./icons";
 import { TypingIndicator } from "./TypingIndicator";
 
 const NEAR_BOTTOM_PX = 120;
@@ -394,12 +400,22 @@ function Bubble({
 		<li
 			className={`flex max-w-full flex-col ${mine ? "items-end" : "items-start"} ${animate ? "msg-in" : ""}`}
 		>
-			<div
-				title={created.toLocaleString()}
-				className={`max-w-full rounded-[14px] border px-3.5 py-2 text-[0.9375rem] leading-relaxed whitespace-pre-wrap text-ink [overflow-wrap:anywhere] ${tone} ${corners(mine, position)} ${local?.status === "pending" ? "opacity-70" : ""}`}
-			>
-				{message.body}
-			</div>
+			{message.attachments.length > 0 && (
+				<Attachments
+					items={message.attachments}
+					mine={mine}
+					dim={local?.status === "pending"}
+					title={created.toLocaleString()}
+				/>
+			)}
+			{message.body && (
+				<div
+					title={created.toLocaleString()}
+					className={`max-w-full rounded-[14px] border px-3.5 py-2 text-[0.9375rem] leading-relaxed whitespace-pre-wrap text-ink [overflow-wrap:anywhere] ${tone} ${corners(mine, position)} ${local?.status === "pending" ? "opacity-70" : ""} ${message.attachments.length > 0 ? "mt-0.5" : ""}`}
+				>
+					{message.body}
+				</div>
+			)}
 			{seen && (
 				<p className="mt-1 mr-1 font-mono text-[0.6875rem]">
 					<SeenMark />
@@ -418,6 +434,91 @@ function Bubble({
 				/>
 			)}
 		</li>
+	);
+}
+
+/** Images inline (open full size in a new tab), other files as download cards. */
+function Attachments({
+	items,
+	mine,
+	dim,
+	title,
+}: {
+	items: readonly Attachment[];
+	mine: boolean;
+	dim: boolean;
+	title: string;
+}) {
+	const images = items.filter((a) => a.kind === "image");
+	const files = items.filter((a) => a.kind !== "image");
+	return (
+		<div
+			title={title}
+			className={`flex max-w-full flex-col gap-0.5 ${mine ? "items-end" : "items-start"} ${dim ? "opacity-70" : ""}`}
+		>
+			{images.length > 0 && (
+				<div
+					className={`flex max-w-[min(100%,30rem)] flex-wrap gap-0.5 ${mine ? "justify-end" : ""}`}
+				>
+					{images.map((a) => {
+						const box = fitImage(
+							a.width,
+							a.height,
+							images.length > 1 ? 150 : 260,
+						);
+						return (
+							<a
+								key={a.id}
+								href={a.url}
+								target="_blank"
+								rel="noopener noreferrer"
+								aria-label={`Open image ${a.name}`}
+								className="block overflow-hidden rounded-[14px] border border-line bg-bg-2"
+							>
+								<img
+									src={a.url}
+									alt={a.name}
+									loading="lazy"
+									decoding="async"
+									width={box?.width}
+									height={box?.height}
+									className={`block h-auto max-w-full object-cover ${box ? "" : "max-h-64 w-auto"}`}
+									style={
+										box
+											? { aspectRatio: `${box.width} / ${box.height}` }
+											: undefined
+									}
+								/>
+							</a>
+						);
+					})}
+				</div>
+			)}
+			{files.map((a) => (
+				<a
+					key={a.id}
+					href={a.url}
+					download={a.name}
+					className="group flex max-w-72 min-w-0 items-center gap-3 rounded-[14px] border border-line bg-surface py-2 pr-3 pl-2 transition-colors hover:border-line-strong"
+				>
+					<span className="grid size-10 shrink-0 place-items-center rounded-lg bg-bg-2 text-ink-2">
+						<FileIcon />
+					</span>
+					<span className="min-w-0 flex-1">
+						<span className="block truncate text-[0.875rem] text-ink">
+							{a.name}
+						</span>
+						<span className="block font-mono text-[0.6875rem] text-ink-2">
+							{formatBytes(a.size)}
+						</span>
+					</span>
+					<span className="text-ink-2 transition-colors group-hover:text-ink">
+						<DownloadIcon />
+						<span className="sr-only">Download</span>
+					</span>
+				</a>
+			))}
+		</div>
 	);
 }
 

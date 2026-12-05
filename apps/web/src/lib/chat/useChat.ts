@@ -3,13 +3,14 @@ import {
 	markConversationRead,
 } from "@lqz/chat-core/api/endpoints";
 import type {
+	Attachment,
 	ChatStatus,
 	Conversation,
 	Message,
 	SocketEvent,
 	User,
 } from "@lqz/chat-core/api/schemas";
-import { threadView } from "@lqz/chat-core/chat/outbox";
+import { sendInput, threadView } from "@lqz/chat-core/chat/outbox";
 import {
 	chatKeys,
 	chatStatusQuery,
@@ -23,6 +24,7 @@ import {
 } from "@lqz/chat-core/chat/useMarkRead";
 import { useNotifications } from "@lqz/chat-core/chat/useNotifications";
 import { useOutbox } from "@lqz/chat-core/chat/useOutbox";
+import { useSound } from "@lqz/chat-core/chat/useSound";
 import { useThread } from "@lqz/chat-core/chat/useThread";
 import {
 	useTypingIndicators,
@@ -31,6 +33,7 @@ import {
 import { useRealtime } from "@lqz/chat-core/realtime";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useMemo, useState } from "react";
+import { useSupportName } from "./useSupportName";
 
 /**
  * Everything the customer's thread needs: confirmed messages (React Query
@@ -45,7 +48,12 @@ export function useChat(user: User, conversationId: string) {
 		[user.id],
 	);
 	const threadKey = useMemo(() => chatKeys.thread(user.id), [user.id]);
-	const notifications = useNotifications(conversationId);
+	const supportName = useSupportName();
+	const notifications = useNotifications(conversationId, {
+		senderTitle: supportName,
+	});
+	const sound = useSound();
+	const { chime } = sound;
 	const { notify } = notifications;
 	const typing = useTypingIndicators();
 	const conversation = useQuery(conversationQuery(user.id));
@@ -59,8 +67,7 @@ export function useChat(user: User, conversationId: string) {
 	// --- Messages + outbox ---------------------------------------------------
 	const outbox = useOutbox({
 		userId: user.id,
-		send: (item) =>
-			customerMessages.send({ body: item.body, clientId: item.clientId }),
+		send: (item) => customerMessages.send(sendInput(item)),
 		onAck: (message) => thread.ingest([message]),
 		onReauth: () => void qc.invalidateQueries({ queryKey: chatKeys.me }),
 	});
@@ -83,6 +90,10 @@ export function useChat(user: User, conversationId: string) {
 					if (ev.message.conversationId !== conversationId) return;
 					typing.clear(conversationId, ev.message.sender.id);
 					thread.ingest([ev.message]);
+					chime({
+						fromOther: ev.message.sender.id !== user.id,
+						inOpenConversation: true,
+					});
 					return;
 				case "conversation.updated":
 					if (ev.conversation.id !== conversationId) return;
@@ -100,7 +111,15 @@ export function useChat(user: User, conversationId: string) {
 					return;
 			}
 		},
-		[conversationId, conversationKey, qc, thread.ingest, typing, user.id],
+		[
+			conversationId,
+			conversationKey,
+			qc,
+			thread.ingest,
+			typing,
+			user.id,
+			chime,
+		],
 	);
 
 	const connection = useRealtime(thread.thread.isSuccess, {
@@ -126,9 +145,9 @@ export function useChat(user: User, conversationId: string) {
 	);
 
 	const send = useCallback(
-		(text: string) => {
+		(text: string, attachments: Attachment[] = []) => {
 			typingSender.stop();
-			return outbox.enqueue(text);
+			return outbox.enqueue(text, undefined, attachments);
 		},
 		[outbox.enqueue, typingSender],
 	);
@@ -164,9 +183,11 @@ export function useChat(user: User, conversationId: string) {
 		[thread.confirmed, outbox.outbox, user, conversationId],
 	);
 
-	const typingNames = typing
-		.inConversation(conversationId, user.id)
-		.map((t) => t.name);
+	// One "Lucy Queen Zone is typing", however many agents type (names stay private).
+	const typingNames =
+		typing.inConversation(conversationId, user.id).length > 0
+			? [supportName]
+			: [];
 
 	return {
 		thread: thread.thread,
@@ -186,5 +207,6 @@ export function useChat(user: User, conversationId: string) {
 		agentsOnline: status.data?.agentsOnline ?? null,
 		connection,
 		notifications,
+		sound,
 	};
 }

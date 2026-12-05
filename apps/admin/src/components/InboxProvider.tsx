@@ -1,9 +1,11 @@
 import { ApiError } from "@lqz/chat-core/api/client";
 import { agentMessages } from "@lqz/chat-core/api/endpoints";
 import type { SocketEvent, User } from "@lqz/chat-core/api/schemas";
+import { sendInput } from "@lqz/chat-core/chat/outbox";
 import { chatKeys } from "@lqz/chat-core/chat/queries";
 import { useNotifications } from "@lqz/chat-core/chat/useNotifications";
 import { useOutbox } from "@lqz/chat-core/chat/useOutbox";
+import { useSound } from "@lqz/chat-core/chat/useSound";
 import { useTypingIndicators } from "@lqz/chat-core/chat/useTyping";
 import { type Realtime, useRealtime } from "@lqz/chat-core/realtime";
 import type { ComposerHandle } from "@lqz/chat-ui/Composer";
@@ -22,9 +24,16 @@ import {
 import {
 	applyAgentPresence,
 	applyConversation,
+	applyCustomerPresence,
 	applyMessage,
+	getOpenConversation,
 } from "#/lib/inboxCache";
-import { countsQuery, INBOX_TITLE, inboxKeys } from "#/lib/inboxQueries";
+import {
+	countsQuery,
+	INBOX_TITLE,
+	inboxKeys,
+	onlineCustomersQuery,
+} from "#/lib/inboxQueries";
 
 type Inbox = {
 	user: User;
@@ -32,6 +41,7 @@ type Inbox = {
 	typing: ReturnType<typeof useTypingIndicators>;
 	outbox: ReturnType<typeof useOutbox>;
 	notifications: ReturnType<typeof useNotifications>;
+	sound: ReturnType<typeof useSound>;
 	/** Run `fn` after every socket (re)connect; returns an unsubscribe. */
 	onReconnect: (fn: () => void) => () => void;
 	composer: RefObject<ComposerHandle | null>;
@@ -79,6 +89,8 @@ export function InboxProvider({
 		count: counts.data?.unread ?? 0,
 		fallbackTitle: "Customer",
 	});
+	const sound = useSound();
+	const { chime } = sound;
 	const reconnectListeners = useRef(new Set<() => void>());
 	const notified = useRef(new Set<string>());
 	const composer = useRef<ComposerHandle | null>(null);
@@ -87,10 +99,7 @@ export function InboxProvider({
 		userId: uid,
 		send: (item) =>
 			item.conversationId
-				? agentMessages(item.conversationId).send({
-						body: item.body,
-						clientId: item.clientId,
-					})
+				? agentMessages(item.conversationId).send(sendInput(item))
 				: Promise.reject(
 						new ApiError(
 							422,
@@ -117,6 +126,10 @@ export function InboxProvider({
 					applyMessage(qc, uid, m);
 					reconcile([m]);
 					typing.clear(m.conversationId, m.sender.id);
+					chime({
+						fromOther: m.sender.role === "customer",
+						inOpenConversation: getOpenConversation() === m.conversationId,
+					});
 					void qc.invalidateQueries({
 						queryKey: ["inbox", uid, "customer"],
 					});
@@ -146,11 +159,19 @@ export function InboxProvider({
 				case "agent.presence":
 					applyAgentPresence(qc, uid, ev.agentId, ev.online);
 					return;
+				case "customer.updated":
+					void qc.invalidateQueries({
+						queryKey: inboxKeys.customer(uid, ev.customerId),
+					});
+					return;
+				case "customer.presence":
+					applyCustomerPresence(qc, uid, ev.customerId, ev.online);
+					return;
 				case "presence":
 					return; // customer-side event
 			}
 		},
-		[qc, uid, reconcile, typing, notify, navigate, refreshCounts],
+		[qc, uid, reconcile, typing, notify, navigate, refreshCounts, chime],
 	);
 
 	const realtime = useRealtime(true, {
@@ -162,6 +183,7 @@ export function InboxProvider({
 			void qc.invalidateQueries({ queryKey: inboxKeys.lists(uid) });
 			void qc.invalidateQueries({ queryKey: inboxKeys.counts(uid) });
 			void qc.invalidateQueries({ queryKey: inboxKeys.agents(uid) });
+			void qc.invalidateQueries({ queryKey: inboxKeys.onlineCustomers(uid) });
 			void qc.invalidateQueries({ queryKey: inboxKeys.conversations(uid) });
 			qc.removeQueries({ queryKey: inboxKeys.threads(uid), type: "inactive" });
 			for (const fn of reconnectListeners.current) fn();
@@ -184,13 +206,24 @@ export function InboxProvider({
 			typing,
 			outbox,
 			notifications,
+			sound,
 			onReconnect,
 			composer,
 		}),
-		[user, realtime, typing, outbox, notifications, onReconnect],
+		[user, realtime, typing, outbox, notifications, sound, onReconnect],
 	);
 
 	return (
 		<InboxContext.Provider value={value}>{children}</InboxContext.Provider>
 	);
+}
+
+/** Whether a customer has the website chat open right now (green dot). */
+export function useCustomerOnline(customerId: string): boolean {
+	const { user } = useInbox();
+	const online = useQuery({
+		...onlineCustomersQuery(user.id),
+		select: (ids) => ids.includes(customerId),
+	});
+	return online.data ?? false;
 }

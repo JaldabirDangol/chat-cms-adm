@@ -11,6 +11,8 @@ import (
 	"slices"
 	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
 )
 
 // Config is the runtime configuration. See docs/api/chat-v1.md ("Environment") and
@@ -29,6 +31,25 @@ type Config struct {
 	SessionTTL         time.Duration
 	LogFormat          string // text | json
 	TrustProxy         bool   // take the client IP from X-Forwarded-For (behind one reverse proxy)
+
+	// SupportName is what customers see for every agent (header, reply labels, typing,
+	// notifications). Agents' own names are never sent to customers.
+	SupportName string
+
+	// Attachment storage (docs/api/attachments-v1.md): "disk" (default) or "spaces".
+	Storage   string
+	UploadDir string // disk
+	Spaces    SpacesConfig
+}
+
+// SpacesConfig is a DigitalOcean Spaces (S3-compatible) bucket. The bucket must be private.
+type SpacesConfig struct {
+	Endpoint string // https://<region>.digitaloceanspaces.com
+	Region   string // e.g. sgp1
+	Bucket   string
+	Key      string
+	Secret   string
+	Prefix   string // object key prefix, default "attachments/"
 }
 
 // PublicOrigin returns scheme://host of PublicURL.
@@ -72,6 +93,17 @@ func parse(get func(string) string) (*Config, error) {
 		AgentLoginEmail:    strings.ToLower(strings.TrimSpace(get("AGENT_LOGIN_EMAIL"))),
 		AgentLoginPassword: get("AGENT_LOGIN_PASSWORD"),
 		LogFormat:          orDefault(get("LOG_FORMAT"), "text"),
+		SupportName:        orDefault(get("SUPPORT_NAME"), "Lucy Queen Zone"),
+		Storage:            strings.ToLower(orDefault(get("STORAGE"), "disk")),
+		UploadDir:          orDefault(get("UPLOAD_DIR"), "./data/uploads"),
+		Spaces: SpacesConfig{
+			Endpoint: strings.TrimRight(strings.TrimSpace(get("SPACES_ENDPOINT")), "/"),
+			Region:   strings.TrimSpace(get("SPACES_REGION")),
+			Bucket:   strings.TrimSpace(get("SPACES_BUCKET")),
+			Key:      strings.TrimSpace(get("SPACES_KEY")),
+			Secret:   strings.TrimSpace(get("SPACES_SECRET")),
+			Prefix:   orDefault(get("SPACES_PREFIX"), "attachments/"),
+		},
 	}
 	if c.DatabaseURL == "" {
 		return nil, errors.New("DATABASE_URL is required")
@@ -105,6 +137,22 @@ func parse(get func(string) string) (*Config, error) {
 	}
 	if (c.AgentLoginEmail == "") != (c.AgentLoginPassword == "") {
 		return nil, errors.New("set both AGENT_LOGIN_EMAIL and AGENT_LOGIN_PASSWORD, or neither")
+	}
+	if n := utf8.RuneCountInString(c.SupportName); n > 60 || strings.ContainsFunc(c.SupportName, unicode.IsControl) {
+		return nil, errors.New("SUPPORT_NAME must be at most 60 characters of plain text")
+	}
+	switch c.Storage {
+	case "disk":
+	case "spaces":
+		sp := c.Spaces
+		if sp.Endpoint == "" || sp.Region == "" || sp.Bucket == "" || sp.Key == "" || sp.Secret == "" {
+			return nil, errors.New("STORAGE=spaces needs SPACES_ENDPOINT, SPACES_REGION, SPACES_BUCKET, SPACES_KEY and SPACES_SECRET")
+		}
+		if !strings.HasPrefix(sp.Endpoint, "https://") || Origin(sp.Endpoint) != sp.Endpoint {
+			return nil, fmt.Errorf("SPACES_ENDPOINT %q must be an https origin such as https://sgp1.digitaloceanspaces.com", sp.Endpoint)
+		}
+	default:
+		return nil, fmt.Errorf("STORAGE must be disk or spaces, got %q", c.Storage)
 	}
 	if c.PasswordLoginEnabled() {
 		if addr, err := mail.ParseAddress(c.AgentLoginEmail); err != nil || addr.Address != c.AgentLoginEmail {

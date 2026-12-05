@@ -1,8 +1,8 @@
-import { XIcon } from "@lqz/chat-ui/icons";
 import { type ReactNode, useEffect, useRef } from "react";
+import { XIcon } from "./icons";
 
 /**
- * Right-side slide-over (customer details below 1280 px). Modal: focus moves
+ * Right-side slide-over (details panels below 1280 px). Modal: focus moves
  * in on open and back to the opener on close; Escape and the backdrop close.
  */
 export function Drawer({

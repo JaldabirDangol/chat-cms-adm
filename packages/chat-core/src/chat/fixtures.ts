@@ -22,6 +22,7 @@ export function msg(
 			role: from === ME ? "customer" : "agent",
 		},
 		body: opts.body ?? `body ${id}`,
+		attachments: [],
 		createdAt: new Date(at).toISOString(),
 	};
 }
@@ -41,6 +42,8 @@ export function conv(
 			name: `Customer ${id}`,
 			email: `${id}@example.com`,
 			avatarUrl: null,
+			nickname: null,
+			scamAlert: false,
 		},
 		status: "open",
 		assignedAgent: null,

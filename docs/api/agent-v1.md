@@ -18,7 +18,8 @@ Extends [chat-v1.md](chat-v1.md). Everything there still applies (errors, CSRF, 
 - **Auto-reopen:** a customer message in a closed conversation reopens it (unassigned stays
   unassigned; assignee kept).
 - **Typing and presence are ephemeral** — never stored, never replayed.
-- Attachments and image upload: next round (needs storage). Emoji: client-side picker, emoji are
+- Dashboard numbers: see [stats-v1.md](stats-v1.md).
+- Attachments and image upload: see [attachments-v1.md](attachments-v1.md). Emoji: client-side picker, emoji are
   plain text in `body`.
 
 ## Configuration (new)
@@ -83,14 +84,15 @@ All existing endpoints returning `Conversation` return the new shape.
 
 | Method | Path | Notes |
 |---|---|---|
-| GET | `/api/agent/conversations?view=all\|unassigned\|mine\|closed&q=&limit=30&cursor=` | `all`/`unassigned`/`mine` = open only; `closed` = closed. `q` matches customer name/email (case-insensitive, contains). Order: `last_message_at desc nulls last, id desc`. Returns `{ conversations, nextCursor: string \| null }`; `cursor` is opaque. Conversations without any message are excluded. |
+| GET | `/api/agent/conversations?view=all\|unassigned\|mine\|unread&q=&limit=30&cursor=` | Every view covers open **and** closed conversations (the inbox no longer closes conversations, owner's request 2026-12-05). `unread` = the team has unread customer messages (`unreadCount > 0`). `closed` is no longer a view (422). `q` matches customer name/email (case-insensitive, contains). Order: `last_message_at desc nulls last, id desc`. Returns `{ conversations, nextCursor: string \| null }`; `cursor` is opaque. Conversations without any message are excluded. |
 | GET | `/api/agent/conversations/{id}` | `{ conversation }` |
-| GET | `/api/agent/conversations/counts` | `{ "all": n, "unassigned": n, "mine": n, "unread": n }` — open conversations; `unread` = open conversations with `unreadCount > 0`. |
+| GET | `/api/agent/conversations/counts` | `{ "all": n, "unassigned": n, "mine": n, "unread": n }` — same membership as the views (conversations with at least one message). |
 | POST | `/api/agent/conversations/{id}/assign` | Body `{ "agentId": uuid \| null }`. Target must be an agent (422 otherwise). Returns `{ conversation }`. |
-| POST | `/api/agent/conversations/{id}/close` | Returns `{ conversation }`. Idempotent. |
-| POST | `/api/agent/conversations/{id}/reopen` | Returns `{ conversation }`. Idempotent. |
+| POST | `/api/agent/conversations/{id}/close` | Returns `{ conversation }`. Idempotent. **Not used by the inbox UI** since 2026-12-05 (kept for API compatibility; a customer message still reopens). |
+| POST | `/api/agent/conversations/{id}/reopen` | Returns `{ conversation }`. Idempotent. Not used by the inbox UI. |
 | POST | `/api/agent/conversations/{id}/read` | Body `{ "messageId" }`, same rules as the customer version, moves `agentLastReadMessageId`. 204. |
 | GET | `/api/agent/customers/{id}` | `{ customer: CustomerProfile }`; 404 if not a customer. |
+| GET | `/api/agent/customers/online` | `{ "customerIds": string[] }` — customers with a live socket right now (same debounce as the events below). Agents refetch it on every (re)connect. |
 | GET | `/api/agent/agents` | `{ agents: AgentSummary[] }` — users with role agent (have signed in at least once), with live online status. |
 
 Sending (`POST /api/agent/conversations/{id}/messages`) additionally: auto-assigns if unassigned;
@@ -111,6 +113,9 @@ Server → client:
 
 { "type": "presence", "agentsOnline": boolean }          // to customers, when it flips (debounced 5 s on going offline)
 { "type": "agent.presence", "agentId": string, "online": boolean }   // to agents
+{ "type": "customer.presence", "customerId": string, "online": boolean }  // to agents: a customer's
+// first socket opened / last socket closed (offline debounced 5 s so a page reload doesn't flicker).
+// The inbox shows a green dot on online customers ("player online", added 2026-12-05).
 ```
 
 Client → server:
@@ -144,8 +149,8 @@ viewer's marker; all of them if the marker is null).
 
 ## Admin UI (apps/admin) — Business Suite layout
 
-Desktop (≥ 1280): icon rail · conversation list (tabs All / Unassigned / Mine / Closed with
-counts, search) · thread (header: customer, assignee picker, close/reopen; messages; typing;
-Seen; composer with emoji) · customer panel (profile, status, assignee, conversation facts).
+Desktop (≥ 1280): icon rail · conversation list (tabs All / Unread / Unassigned / Mine with
+counts, search) · thread (header: customer, assignee picker; messages with attachments; typing;
+Seen; composer with emoji and attach) · customer panel (profile, status, assignee, conversation facts).
 Tablet: rail + list + thread, customer panel as drawer. Mobile: list → thread → details drawer.
 Spec: [../design/UI_SPECS.md](../design/UI_SPECS.md#agent-dashboard-appsadmin--phase-3).

@@ -12,7 +12,8 @@ Phases are defined in [PLAN.md](PLAN.md) and detailed in [phases/](phases/).
 | Home page (hero, intro, how it works, updates, closing CTA) | 1 | ✅ | Draft copy in `apps/web/src/content/site.ts` |
 | About page | 1 | ✅ | |
 | Contact page | 1 | ➖ | Replaced by the Chat page — support happens in chat |
-| Chat page (`/chat`) | 2 | ✅ | |
+| Chat page (`/chat`) | 2 | ✅ | Full page under the site header (no side column, no footer), like the inbox |
+| Team name instead of agent names for customers | 4 | ✅ | `SUPPORT_NAME` (API env, default “Lucy Queen Zone”): chat header, reply labels, typing, notifications; enforced by the API |
 | Responsive navigation (desktop + full-screen mobile menu) | 1 | ✅ | |
 | Logo / brand mark | 1 | ✅ | Crown mark, designed by us (no existing assets) |
 | Footer | 1 | ✅ | |
@@ -39,6 +40,8 @@ Phases are defined in [PLAN.md](PLAN.md) and detailed in [phases/](phases/).
 | Feature | Phase | Status | Notes |
 |---|---|---|---|
 | One ongoing conversation per customer (Messenger style) | 2 | ✅ | |
+| Gallery (photos by category) for signed-in customers | 3 | ✅ | `/chat/gallery`, chat sidebar only; tabs, grid, viewer. [gallery-v1](api/gallery-v1.md) |
+| Chat layout like the agent inbox (rail · thread · details panel) | 3 | ✅ | Details panel: support status, account, alerts, notes, sign out; drawer below 1280, back buttons on phones |
 | Send / receive text messages | 2 | ✅ | |
 | Instant delivery (WebSocket) | 2 | ✅ | |
 | Optimistic send, "sending…" / failed + retry | 2 | ✅ | |
@@ -49,17 +52,18 @@ Phases are defined in [PLAN.md](PLAN.md) and detailed in [phases/](phases/).
 | Message timestamps, day separators, grouping | 2 | ✅ | |
 | Connection status (online / reconnecting / offline) | 2 | ✅ | Connection, not agent presence |
 | Unread count in tab title | 2 | ✅ | |
+| New-message sound (Messenger style) | 4 | ✅ | Soft two-note chime (Web Audio, no file). Plays for the other side's messages unless you're looking at that conversation; max one per 1.2 s; on/off switch remembered per browser (header speaker on the website, account menu in the inbox) |
 | Browser notifications while tab is open but hidden | 2 | 🟡 | Logic unit-tested; not yet checked in a real browser |
 | Full-screen mobile chat, safe-area + keyboard handling | 2 | ✅ | |
 | Typing indicators | 3 | ✅ | Both directions, ephemeral |
 | Online/offline presence of agents | 3 | ✅ | “Support online / away” in the chat header |
 | Read receipts (delivered / seen) | 3 | ✅ | “Seen” both sides; forward-only markers |
 | Unread counts (server-side) | 3 | ✅ | |
-| Image uploads + previews | 4 | ⬜ | DigitalOcean Spaces, private |
-| File attachments | 4 | ⬜ | |
+| Image uploads + previews | 4 | ✅ | Paperclip, paste or drag & drop; upload progress; inline images (scaled, no thumbnails yet). Local disk now; Spaces store written, not yet tried on a real bucket |
+| File attachments | 4 | ✅ | PDF, text, ZIP (docx/xlsx); download cards. 10 MiB, 10 per message |
 | Emoji picker | 3 | ✅ | Custom, curated, keyboard accessible, no library |
-| Secure attachment access (signed, short-lived URLs) | 4 | ⬜ | |
-| Message types (text, image, file, system) | 4 | ⬜ | |
+| Secure attachment access | 4 | ✅ | Every download authorized by session through the API (no public or signed URLs); sniffed types, metadata stripped |
+| Message types (text, image, file, system) | 4 | 🟡 | Text + attachments done; `system` messages not built |
 | Web push (notifications with site closed) | 6 | ⬜ | Service worker + VAPID |
 | Email notification when offline | 6 | ⬜ | |
 | Notification preferences | 6 | ⬜ | |
@@ -73,16 +77,21 @@ Phases are defined in [PLAN.md](PLAN.md) and detailed in [phases/](phases/).
 | Agent inbox sign-in: email + password | 3 | ✅ | One shared login from `AGENT_LOGIN_EMAIL` / `AGENT_LOGIN_PASSWORD`; constant-time compare, 10 / min per IP; tested. Per-agent passwords later |
 | Admin app (`apps/admin`) | 3 | ✅ | “LQZ Inbox”, `127.0.0.1:3001` in dev |
 | Inbox: conversation list · thread · customer panel | 3 | ✅ | Rail + 3 panes ≥1280, drawer on tablet, stacked mobile |
-| Filters: All / Unassigned / Assigned to me | 3 | ✅ | + Closed, counts, search, infinite scroll |
-| Reply with minimal interaction (keyboard-first) | 3 | ✅ | j/k, Enter, e, a, Esc |
+| Filters: All / Unread / Unassigned / Assigned to me | 3 | ✅ | Counts, search, infinite scroll. Closed tab removed (owner's request) |
+| Reply with minimal interaction (keyboard-first) | 3 | ✅ | j/k, Enter, a, Esc |
 | Conversation assignment | 3 | ✅ | Picker + auto-assign on reply |
-| Open / closed conversation status | 3 | ✅ | Customer message reopens |
+| Open / closed conversation status | 3 | ➖ | Owner's request: the inbox no longer closes conversations (API endpoints kept, unused) |
+| Customer online indicator (green dot) | 3 | ✅ | List, thread header and customer panel; `customer.presence` + `GET /api/agent/customers/online`; offline debounced 5 s |
 | Multiple support agents | 3 | 🟡 | Shared inbox, presence, other agents’ names; two-agent browser E2E pending |
+| Labelled navigation rail (inbox + customer chat share it) | 3 | ✅ | Icon + label per item; `@lqz/chat-ui/Rail` |
+| Gallery management (categories + photo upload) | 3 | ✅ | Inbox rail item; create/rename/reorder/delete categories, upload/move/delete photos, **text under each photo** (“Add text”, ≤ 500 chars; shown in the customers’ grid and viewer, migration 0008), confirm dialogs |
+| Dashboard (stats) | 3 | ✅ | Rail item → `/dashboard`: people who texted us today / this week / this month vs the same point of the previous period, new customers, messages in/out, waiting now, 30-day daily chart, busiest hours, median first reply, team this week. `GET /api/agent/stats` ([stats-v1](api/stats-v1.md)); viewer's time zone |
 | Customer list + profiles | 5 | ⬜ | |
-| Internal notes on customers | 5 | ⬜ | Never visible to customers |
+| Internal notes on customers | 5 | ✅ | “Team note” in the customer panel and the **Note** button in the conversation header (dot when a note exists); never sent to customers. Shows who edited it and when ([api/notes-v1.md](api/notes-v1.md)) |
+| Scam alert on customers | 5 | ✅ | Agents mark a customer as a scammer (optional reason) in the panel or the header **Note** button; name turns red with a SCAM badge in the list, header and panel, plus a red strip in the thread. Agents only; migration 0007 |
+| Customer nicknames | 5 | ✅ | Team only; shown in the list, thread header and panel with the real name beside it; searchable |
+| Customer's own note (visible to the team) | 5 | ✅ | “Note for the team” from the **Note** button in the website chat header (and the details panel); read-only in the inbox |
 | Labels / tags on conversations | 5 | ⬜ | |
-| Saved replies | 5 | ⬜ | |
-| Team management + roles/permissions | 5 | ⬜ | owner · admin · agent |
 | Customer suspension | 5 | ⬜ | |
 | Session revocation | 5 | ⬜ | |
 | Audit logs | 5 | ⬜ | |

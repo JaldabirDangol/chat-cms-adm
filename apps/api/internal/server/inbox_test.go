@@ -1,6 +1,7 @@
 package server
 
 import (
+	"bytes"
 	"context"
 	"encoding/base64"
 	"encoding/json"
@@ -104,15 +105,23 @@ func TestInboxViewsSearchAndPagination(t *testing.T) {
 
 	agent.act(convs["Cust1"], "assign", map[string]any{"agentId": agent.user.ID})
 	agent.act(convs["Cust2"], "assign", map[string]any{"agentId": agent2.user.ID})
+	// A closed conversation still appears in every view (the inbox no longer filters by status).
 	agent.act(convs["Cust3"], "close", nil)
+	// The team has read Cust5: it leaves the unread view.
+	c5 := agent.agentConv(convs["Cust5"])
+	agent.read(convPath(c5.ID, "read"), c5.LastMessage.ID)
 
-	if got := names(agent.inbox("").Conversations); got != "Percent Guy,Cust6,Cust5,Cust4,Cust2,Cust1,Cust0" {
+	const everyone = "Percent Guy,Cust6,Cust5,Cust4,Cust3,Cust2,Cust1,Cust0"
+	if got := names(agent.inbox("").Conversations); got != everyone {
 		t.Fatalf("all: %s", got)
 	}
-	if got := names(agent.inbox("?view=all").Conversations); got != "Percent Guy,Cust6,Cust5,Cust4,Cust2,Cust1,Cust0" {
+	if got := names(agent.inbox("?view=all").Conversations); got != everyone {
 		t.Fatalf("view=all: %s", got)
 	}
-	if got := names(agent.inbox("?view=unassigned").Conversations); got != "Percent Guy,Cust6,Cust5,Cust4,Cust0" {
+	if got := names(agent.inbox("?view=unread").Conversations); got != "Percent Guy,Cust6,Cust4,Cust3,Cust2,Cust1,Cust0" {
+		t.Fatalf("unread: %s", got)
+	}
+	if got := names(agent.inbox("?view=unassigned").Conversations); got != "Percent Guy,Cust6,Cust5,Cust4,Cust3,Cust0" {
 		t.Fatalf("unassigned: %s", got)
 	}
 	if got := names(agent.inbox("?view=mine").Conversations); got != "Cust1" {
@@ -121,9 +130,6 @@ func TestInboxViewsSearchAndPagination(t *testing.T) {
 	if got := names(agent2.inbox("?view=mine").Conversations); got != "Cust2" {
 		t.Fatalf("agent2 mine: %s", got)
 	}
-	if got := names(agent.inbox("?view=closed").Conversations); got != "Cust3" {
-		t.Fatalf("closed: %s", got)
-	}
 	// Search: name or email, case-insensitive, contains; LIKE wildcards are literal.
 	for q, want := range map[string]string{
 		"cust5":            "Cust5",
@@ -131,17 +137,17 @@ func TestInboxViewsSearchAndPagination(t *testing.T) {
 		"%":                "Percent Guy",
 		"_":                "Percent Guy",
 		"nobody":           "",
-		"example.com":      "Percent Guy,Cust6,Cust5,Cust4,Cust2,Cust1,Cust0",
+		"example.com":      everyone,
 		"  cust6  ":        "Cust6",
-		"c3@example.com":   "",
+		"c3@example.com":   "Cust3",
 		"odd_100%@example": "Percent Guy",
 	} {
 		if got := names(agent.inbox("?q=" + url.QueryEscape(q)).Conversations); got != want {
 			t.Errorf("q=%q: %q, want %q", q, got, want)
 		}
 	}
-	if got := names(agent.inbox("?view=closed&q=c3").Conversations); got != "Cust3" {
-		t.Errorf("closed + q: %s", got)
+	if got := names(agent.inbox("?view=unread&q=c5").Conversations); got != "" {
+		t.Errorf("unread + q: %s", got)
 	}
 
 	// Keyset pagination: every page is ordered, no duplicates or gaps.
@@ -170,15 +176,15 @@ func TestInboxViewsSearchAndPagination(t *testing.T) {
 		}
 	}
 	full := strings.Split(names(agent.inbox("").Conversations), ",")
-	for _, limit := range []int{1, 2, 3, 7} {
+	for _, limit := range []int{1, 2, 3, 8} {
 		if got := collect("", limit); !slices.Equal(got, full) {
 			t.Errorf("limit %d pages: %v, want %v", limit, got, full)
 		}
 	}
-	if got := collect("&view=unassigned&q=cust", 2); strings.Join(got, ",") != "Cust6,Cust5,Cust4,Cust0" {
+	if got := collect("&view=unassigned&q=cust", 2); strings.Join(got, ",") != "Cust6,Cust5,Cust4,Cust3,Cust0" {
 		t.Errorf("filtered pages: %v", got)
 	}
-	if p := agent.inbox("?limit=7"); p.NextCursor != nil {
+	if p := agent.inbox("?limit=8"); p.NextCursor != nil {
 		t.Error("exact last page has a next cursor")
 	}
 
@@ -200,23 +206,23 @@ func TestInboxViewsSearchAndPagination(t *testing.T) {
 		}
 		cursor = p.NextCursor
 	}
-	if len(seen) != 7 {
+	if len(seen) != 8 {
 		t.Fatalf("gap: saw %d conversations", len(seen))
 	}
 
-	for _, bad := range []string{"?view=open", "?limit=0", "?limit=101", "?cursor=nope", "?cursor=" + url.QueryEscape("MTIz"),
+	for _, bad := range []string{"?view=open", "?view=closed", "?limit=0", "?limit=101", "?cursor=nope", "?cursor=" + url.QueryEscape("MTIz"),
 		"?q=" + strings.Repeat("x", 201)} {
 		if st, code := agent.errCode("GET", "/api/agent/conversations"+bad, nil); st != 422 || code != "validation" {
 			t.Errorf("%s: %d %s", bad, st, code)
 		}
 	}
 
-	// Counts: open conversations with messages.
+	// Counts: conversations with messages, open or closed.
 	var counts chat.InboxCounts
 	if st := agent.call("GET", "/api/agent/conversations/counts", nil, &counts); st != 200 {
 		t.Fatalf("counts: %d", st)
 	}
-	if counts != (chat.InboxCounts{All: 7, Unassigned: 5, Mine: 1, Unread: 7}) {
+	if counts != (chat.InboxCounts{All: 8, Unassigned: 6, Mine: 1, Unread: 7}) {
 		t.Fatalf("counts: %+v", counts)
 	}
 	// Reading one and replying to another lowers unread.
@@ -224,7 +230,7 @@ func TestInboxViewsSearchAndPagination(t *testing.T) {
 	agent.read(convPath(c0.ID, "read"), c0.LastMessage.ID)
 	agent.send(agentMsgs(convs["Cust4"]), "hello") // auto-assigns to agent and reads
 	agent2.call("GET", "/api/agent/conversations/counts", nil, &counts)
-	if counts != (chat.InboxCounts{All: 7, Unassigned: 4, Mine: 1, Unread: 5}) {
+	if counts != (chat.InboxCounts{All: 8, Unassigned: 5, Mine: 1, Unread: 5}) {
 		t.Fatalf("counts after read/reply (agent2): %+v", counts)
 	}
 
@@ -816,5 +822,85 @@ func TestGoogleSignInAdminApp(t *testing.T) {
 	resp, _ = c.request("GET", "/api/auth/google/callback?state=wrong&code=good-code", nil, nil)
 	if resp.Header.Get("Location") != auth.AuthErrorRedirect(auth.AppAdmin) || resp.Header.Get("Location") != "/?auth_error=1" {
 		t.Fatalf("admin failure: %s", resp.Header.Get("Location"))
+	}
+}
+
+func TestCustomerPresenceForAgents(t *testing.T) {
+	e := newEnv(t)
+	e.app.Hub.PresenceDebounce = 50 * time.Millisecond
+	agent := e.login("agent@lqz.test", "Agent")
+	cust := e.login("ann@example.com", "Ann")
+	agentWS := agent.listen()
+
+	onlineIDs := func() []string {
+		var out struct{ CustomerIDs []string }
+		if st := agent.call("GET", "/api/agent/customers/online", nil, &out); st != 200 {
+			t.Fatalf("online: %d", st)
+		}
+		return out.CustomerIDs
+	}
+	if got := onlineIDs(); len(got) != 0 {
+		t.Fatalf("nobody connected: %v", got)
+	}
+	custWS := cust.mustDial()
+	if ev := readType(t, agentWS, "customer.presence"); ev.CustomerID != cust.user.ID || !*ev.Online {
+		t.Fatalf("online event: %+v", ev)
+	}
+	if got := onlineIDs(); len(got) != 1 || got[0] != cust.user.ID {
+		t.Fatalf("online list: %v", got)
+	}
+	custWS.Close(websocket.StatusNormalClosure, "")
+	if ev := readType(t, agentWS, "customer.presence"); ev.CustomerID != cust.user.ID || *ev.Online {
+		t.Fatalf("offline event: %+v", ev)
+	}
+	if st, code := cust.errCode("GET", "/api/agent/customers/online", nil); st != 403 || code != "forbidden" {
+		t.Fatalf("customer: %d %s", st, code)
+	}
+}
+
+func TestCustomersSeeSupportNameNotAgents(t *testing.T) {
+	e := newEnv(t, func(c *config.Config) { c.SupportName = "Lucy Queen Zone" })
+	agent := e.login("agent@lqz.test", "Secret Agent Name")
+	cust := e.login("ann@example.com", "Ann")
+	conv := cust.conversation()
+	custWS := cust.listen()
+	agentWS := agent.listen()
+
+	agent.send(agentMsgs(conv.ID), "hello")
+	ev := readType(t, custWS, "message.created")
+	if ev.Message.Sender.Name != "Lucy Queen Zone" || ev.Message.Sender.AvatarURL != nil {
+		t.Fatalf("customer event sender: %+v", ev.Message.Sender)
+	}
+	if ev := readType(t, agentWS, "message.created"); ev.Message.Sender.Name != "Secret Agent Name" {
+		t.Fatalf("agents must see the real name: %+v", ev.Message.Sender)
+	}
+	if up := readType(t, custWS, "conversation.updated"); up.Conversation.LastMessage.Sender.Name != "Lucy Queen Zone" ||
+		up.Conversation.AssignedAgent.Name != "Lucy Queen Zone" {
+		t.Fatalf("customer conversation.updated: %+v", up.Conversation)
+	}
+	p := cust.page(customerMsgs)
+	if p.Messages[0].Sender.Name != "Lucy Queen Zone" {
+		t.Fatalf("customer page: %+v", p.Messages[0].Sender)
+	}
+	c := cust.conversation()
+	if c.LastMessage.Sender.Name != "Lucy Queen Zone" || c.AssignedAgent.Name != "Lucy Queen Zone" {
+		t.Fatalf("customer conversation: %+v", c)
+	}
+	if ap := agent.page(agentMsgs(conv.ID)); ap.Messages[0].Sender.Name != "Secret Agent Name" {
+		t.Fatalf("agent page: %+v", ap.Messages[0].Sender)
+	}
+	typingFrame(t, agentWS, `{"type":"typing","conversationId":"`+conv.ID+`","isTyping":true}`)
+	if ty := readType(t, custWS, "typing"); ty.User.Name != "Lucy Queen Zone" {
+		t.Fatalf("customer typing: %+v", ty.User)
+	}
+	_, raw := cust.request("GET", "/api/chat/conversation", nil, nil)
+	_, rawMsgs := cust.request("GET", customerMsgs, nil, nil)
+	if bytes.Contains(raw, []byte("Secret Agent")) || bytes.Contains(rawMsgs, []byte("Secret Agent")) {
+		t.Fatal("agent name leaked to the customer")
+	}
+	var cfg struct{ SupportName string }
+	e.anon().call("GET", "/api/auth/config", nil, &cfg)
+	if cfg.SupportName != "Lucy Queen Zone" {
+		t.Fatalf("auth config supportName: %q", cfg.SupportName)
 	}
 }

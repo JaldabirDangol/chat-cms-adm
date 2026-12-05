@@ -133,3 +133,46 @@ func TestConversationUpdatedPerSide(t *testing.T) {
 		t.Fatalf("alice=%d agent=%d bob=%d", len(alice.send), len(agent.send), len(bob.send))
 	}
 }
+
+func TestCustomerPresence(t *testing.T) {
+	h := NewHub(testutil.Logger())
+	h.PresenceDebounce = 150 * time.Millisecond
+	agent := newClient("agent", "s0", true, 16)
+	h.register(agent)
+	other := newClient("cust-b", "sb", false, 16)
+	h.register(other)
+	frames(agent) // cust-b online
+	frames(other)
+
+	c1 := newClient("cust", "s1", false, 16)
+	h.register(c1)
+	c2 := newClient("cust", "s2", false, 16) // second tab: no second event
+	h.register(c2)
+	if got := frames(agent); len(got) != 1 || got[0] != `{"type":"customer.presence","customerId":"cust","online":true}` {
+		t.Fatalf("online: %v", got)
+	}
+	if got := frames(other); len(got) != 0 {
+		t.Fatalf("customers must not see other customers: %v", got)
+	}
+	if got := h.OnlineCustomers(); len(got) != 2 || got[0] != "cust" || got[1] != "cust-b" {
+		t.Fatalf("online list: %v", got)
+	}
+	h.unregister(c1)
+	h.unregister(c2)
+	// A reload inside the debounce window: no offline/online flicker.
+	time.Sleep(50 * time.Millisecond)
+	c3 := newClient("cust", "s3", false, 16)
+	h.register(c3)
+	time.Sleep(200 * time.Millisecond)
+	if got := frames(agent); len(got) != 0 {
+		t.Fatalf("reload flickered: %v", got)
+	}
+	h.unregister(c3)
+	time.Sleep(250 * time.Millisecond)
+	if got := frames(agent); len(got) != 1 || got[0] != `{"type":"customer.presence","customerId":"cust","online":false}` {
+		t.Fatalf("offline: %v", got)
+	}
+	if got := h.OnlineCustomers(); len(got) != 1 || got[0] != "cust-b" {
+		t.Fatalf("online list after: %v", got)
+	}
+}

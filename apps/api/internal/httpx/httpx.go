@@ -26,6 +26,7 @@ const (
 	CodeValidation   = "validation"
 	CodeBadRequest   = "bad_request"
 	CodeRateLimited  = "rate_limited"
+	CodeConflict     = "conflict"
 	CodeInternal     = "internal"
 )
 

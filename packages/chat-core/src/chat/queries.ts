@@ -4,6 +4,7 @@ import {
 	getChatStatus,
 	getConversation,
 	getMe,
+	getMyNote,
 } from "../api/endpoints";
 
 export const chatKeys = {
@@ -11,6 +12,7 @@ export const chatKeys = {
 	me: ["auth", "me"] as const,
 	conversation: (userId: string) => ["chat", userId, "conversation"] as const,
 	thread: (userId: string) => ["chat", userId, "thread"] as const,
+	note: (userId: string) => ["chat", userId, "note"] as const,
 	status: ["chat-status"] as const,
 	all: ["chat"] as const,
 };
@@ -40,3 +42,11 @@ export const chatStatusQuery = queryOptions({
 	queryFn: ({ signal }) => getChatStatus(signal),
 	staleTime: 60_000,
 });
+
+/** The customer's own note for the team (docs/api/notes-v1.md). */
+export const myNoteQuery = (userId: string) =>
+	queryOptions({
+		queryKey: chatKeys.note(userId),
+		queryFn: ({ signal }) => getMyNote(signal),
+		staleTime: 5 * 60_000,
+	});

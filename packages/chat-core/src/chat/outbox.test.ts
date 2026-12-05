@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { ApiError } from "../api/client";
+import type { Attachment } from "../api/schemas";
 import { CONV, ME, msg } from "./fixtures";
 import {
 	classifySendError,
@@ -14,9 +15,21 @@ import {
 	parseOutbox,
 	reconcile,
 	removeItem,
+	sendInput,
 	serializeOutbox,
 	threadView,
 } from "./outbox";
+
+const photo: Attachment = {
+	id: "f0000000-0000-4000-8000-000000000001",
+	kind: "image",
+	name: "a.png",
+	contentType: "image/png",
+	size: 10,
+	width: 2,
+	height: 2,
+	url: "/api/attachments/f0000000-0000-4000-8000-000000000001",
+};
 
 const now = new Date("2026-12-05T10:00:00Z");
 const me = {
@@ -164,5 +177,23 @@ describe("agent outbox (one store, many conversations)", () => {
 		expect(nextPending(items)?.body).toBe("A1");
 		items = removeItem(items, "c1");
 		expect(nextPending(items)?.body).toBe("B1");
+	});
+
+	test("attachments: persisted, rendered locally, sent as ids", () => {
+		const item = createOutboxItem("", "c-att", now, undefined, [photo]);
+		const restored = parseOutbox(serializeOutbox([item]));
+		expect(restored[0]?.attachments).toEqual([photo]);
+		expect(sendInput(item)).toEqual({
+			body: "",
+			clientId: "c-att",
+			attachmentIds: [photo.id],
+		});
+		const plain = createOutboxItem("hi", "c-plain", now);
+		expect(sendInput(plain)).toEqual({ body: "hi", clientId: "c-plain" });
+		expect("attachments" in plain).toBe(false);
+		const [local] = threadView([], [item], me, CONV);
+		expect(local?.attachments).toEqual([photo]);
+		const [plainLocal] = threadView([], [plain], me, CONV);
+		expect(plainLocal?.attachments).toEqual([]);
 	});
 });

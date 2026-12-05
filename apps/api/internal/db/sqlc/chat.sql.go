@@ -77,7 +77,7 @@ func (q *Queries) ConversationIDByCustomer(ctx context.Context, customerID strin
 }
 
 const countInbox = `-- name: CountInbox :one
-SELECT count(*)::int AS all_open,
+SELECT count(*)::int AS all_conversations,
        count(*) FILTER (WHERE c.assigned_agent_id IS NULL)::int AS unassigned,
        count(*) FILTER (WHERE c.assigned_agent_id = $1::uuid)::int AS mine,
        count(*) FILTER (WHERE EXISTS (
@@ -86,23 +86,23 @@ SELECT count(*)::int AS all_open,
              AND (ar.id IS NULL OR (m.created_at, m.id) > (ar.created_at, ar.id))))::int AS unread
 FROM conversations c
 LEFT JOIN messages ar ON ar.id = c.agent_last_read_message_id
-WHERE c.status = 'open' AND c.last_message_at IS NOT NULL
+WHERE c.last_message_at IS NOT NULL
 `
 
 type CountInboxRow struct {
-	AllOpen    int32
-	Unassigned int32
-	Mine       int32
-	Unread     int32
+	AllConversations int32
+	Unassigned       int32
+	Mine             int32
+	Unread           int32
 }
 
-// Open conversations with messages, as in the list views; unread = the team has unread
-// customer messages.
+// Conversations with messages (open and closed), as in the list views; unread = the team has
+// unread customer messages.
 func (q *Queries) CountInbox(ctx context.Context, agentID string) (CountInboxRow, error) {
 	row := q.db.QueryRow(ctx, countInbox, agentID)
 	var i CountInboxRow
 	err := row.Scan(
-		&i.AllOpen,
+		&i.AllConversations,
 		&i.Unassigned,
 		&i.Mine,
 		&i.Unread,
@@ -142,6 +142,7 @@ const getConversationView = `-- name: GetConversationView :one
 SELECT c.id, c.customer_id, c.status, c.last_message_at, c.created_at, c.closed_at,
        c.customer_last_read_message_id, c.agent_last_read_message_id,
        u.email AS customer_email, u.name AS customer_name, u.avatar_url AS customer_avatar_url,
+       cn.nickname AS customer_nickname, (cn.scam_flagged_at IS NOT NULL)::boolean AS customer_scam_alert,
        ag.id AS agent_id, ag.name AS agent_name, ag.avatar_url AS agent_avatar_url,
        lm.id AS last_id, lm.client_id AS last_client_id, lm.body AS last_body, lm.created_at AS last_created_at,
        ls.id AS last_sender_id, ls.name AS last_sender_name, ls.avatar_url AS last_sender_avatar_url,
@@ -154,6 +155,7 @@ SELECT c.id, c.customer_id, c.status, c.last_message_at, c.created_at, c.closed_
           AND (ar.id IS NULL OR (m.created_at, m.id) > (ar.created_at, ar.id)))::int AS agent_unread
 FROM conversations c
 JOIN users u ON u.id = c.customer_id
+LEFT JOIN customer_notes cn ON cn.customer_id = c.customer_id
 LEFT JOIN users ag ON ag.id = c.assigned_agent_id
 LEFT JOIN messages lm ON lm.id = (SELECT m.id FROM messages m WHERE m.conversation_id = c.id
                                   ORDER BY m.created_at DESC, m.id DESC LIMIT 1)
@@ -175,6 +177,8 @@ type GetConversationViewRow struct {
 	CustomerEmail             string
 	CustomerName              string
 	CustomerAvatarUrl         *string
+	CustomerNickname          *string
+	CustomerScamAlert         bool
 	AgentID                   *string
 	AgentName                 *string
 	AgentAvatarUrl            *string
@@ -210,6 +214,8 @@ func (q *Queries) GetConversationView(ctx context.Context, id string) (GetConver
 		&i.CustomerEmail,
 		&i.CustomerName,
 		&i.CustomerAvatarUrl,
+		&i.CustomerNickname,
+		&i.CustomerScamAlert,
 		&i.AgentID,
 		&i.AgentName,
 		&i.AgentAvatarUrl,
@@ -372,6 +378,7 @@ const listConversationViews = `-- name: ListConversationViews :many
 SELECT c.id, c.customer_id, c.status, c.last_message_at, c.created_at, c.closed_at,
        c.customer_last_read_message_id, c.agent_last_read_message_id,
        u.email AS customer_email, u.name AS customer_name, u.avatar_url AS customer_avatar_url,
+       cn.nickname AS customer_nickname, (cn.scam_flagged_at IS NOT NULL)::boolean AS customer_scam_alert,
        ag.id AS agent_id, ag.name AS agent_name, ag.avatar_url AS agent_avatar_url,
        lm.id AS last_id, lm.client_id AS last_client_id, lm.body AS last_body, lm.created_at AS last_created_at,
        ls.id AS last_sender_id, ls.name AS last_sender_name, ls.avatar_url AS last_sender_avatar_url,
@@ -384,6 +391,7 @@ SELECT c.id, c.customer_id, c.status, c.last_message_at, c.created_at, c.closed_
           AND (ar.id IS NULL OR (m.created_at, m.id) > (ar.created_at, ar.id)))::int AS agent_unread
 FROM conversations c
 JOIN users u ON u.id = c.customer_id
+LEFT JOIN customer_notes cn ON cn.customer_id = c.customer_id
 LEFT JOIN users ag ON ag.id = c.assigned_agent_id
 LEFT JOIN messages lm ON lm.id = (SELECT m.id FROM messages m WHERE m.conversation_id = c.id
                                   ORDER BY m.created_at DESC, m.id DESC LIMIT 1)
@@ -391,10 +399,14 @@ LEFT JOIN users ls ON ls.id = lm.sender_id
 LEFT JOIN messages cr ON cr.id = c.customer_last_read_message_id
 LEFT JOIN messages ar ON ar.id = c.agent_last_read_message_id
 WHERE c.last_message_at IS NOT NULL
-  AND c.status = $1
+  AND (NOT $1::bool OR EXISTS (
+       SELECT 1 FROM messages m
+       WHERE m.conversation_id = c.id AND m.sender_id = c.customer_id
+         AND (ar.id IS NULL OR (m.created_at, m.id) > (ar.created_at, ar.id))))
   AND (NOT $2::bool OR c.assigned_agent_id IS NULL)
   AND ($3::uuid IS NULL OR c.assigned_agent_id = $3::uuid)
-  AND ($4::text IS NULL OR u.name ILIKE $4::text OR u.email ILIKE $4::text)
+  AND ($4::text IS NULL OR u.name ILIKE $4::text OR u.email ILIKE $4::text
+       OR cn.nickname ILIKE $4::text)
   AND ($5::timestamptz IS NULL
        OR (c.last_message_at, c.id) < ($5::timestamptz, $6::uuid))
 ORDER BY c.last_message_at DESC, c.id DESC
@@ -402,7 +414,7 @@ LIMIT $7
 `
 
 type ListConversationViewsParams struct {
-	Status         string
+	UnreadOnly     bool
 	UnassignedOnly bool
 	Assignee       *string
 	Pattern        *string
@@ -423,6 +435,8 @@ type ListConversationViewsRow struct {
 	CustomerEmail             string
 	CustomerName              string
 	CustomerAvatarUrl         *string
+	CustomerNickname          *string
+	CustomerScamAlert         bool
 	AgentID                   *string
 	AgentName                 *string
 	AgentAvatarUrl            *string
@@ -442,7 +456,7 @@ type ListConversationViewsRow struct {
 // (last_message_at, id) descending; last_message_at only grows, so pages never repeat a row.
 func (q *Queries) ListConversationViews(ctx context.Context, arg ListConversationViewsParams) ([]ListConversationViewsRow, error) {
 	rows, err := q.db.Query(ctx, listConversationViews,
-		arg.Status,
+		arg.UnreadOnly,
 		arg.UnassignedOnly,
 		arg.Assignee,
 		arg.Pattern,
@@ -469,6 +483,8 @@ func (q *Queries) ListConversationViews(ctx context.Context, arg ListConversatio
 			&i.CustomerEmail,
 			&i.CustomerName,
 			&i.CustomerAvatarUrl,
+			&i.CustomerNickname,
+			&i.CustomerScamAlert,
 			&i.AgentID,
 			&i.AgentName,
 			&i.AgentAvatarUrl,

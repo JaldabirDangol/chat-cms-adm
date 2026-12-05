@@ -5,7 +5,11 @@ import {
 	useRef,
 	useSyncExternalStore,
 } from "react";
-import { type Message, sendMessageInputSchema } from "../api/schemas";
+import {
+	type Attachment,
+	type Message,
+	sendMessageInputSchema,
+} from "../api/schemas";
 import {
 	classifySendError,
 	createOutboxItem,
@@ -87,9 +91,17 @@ export function useOutbox({
 
 	/** Validate, persist, show instantly, then send. Returns a validation message or null. */
 	const enqueue = useCallback(
-		(text: string, conversationId?: string): string | null => {
+		(
+			text: string,
+			conversationId?: string,
+			attachments: readonly Attachment[] = [],
+		): string | null => {
 			const clientId = uuid();
-			const parsed = sendMessageInputSchema.safeParse({ body: text, clientId });
+			const parsed = sendMessageInputSchema.safeParse({
+				body: text,
+				clientId,
+				attachmentIds: attachments.map((a) => a.id),
+			});
 			if (!parsed.success) {
 				return parsed.error.issues[0]?.message ?? "Invalid message.";
 			}
@@ -99,6 +111,7 @@ export function useOutbox({
 					clientId,
 					new Date(),
 					conversationId,
+					attachments,
 				),
 			);
 			void flush();

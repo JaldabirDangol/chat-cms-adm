@@ -127,6 +127,81 @@ export function InboxIcon({ className = "size-5" }: IconProps) {
 	);
 }
 
+export function HomeIcon({ className = "size-5" }: IconProps) {
+	return (
+		<svg {...base} className={className} aria-hidden="true">
+			<path d="M4 10.5L12 4l8 6.5V19a1 1 0 0 1-1 1h-4.5v-5.5h-5V20H5a1 1 0 0 1-1-1z" />
+		</svg>
+	);
+}
+
+export function InfoIcon({ className = "size-5" }: IconProps) {
+	return (
+		<svg {...base} className={className} aria-hidden="true">
+			<circle cx="12" cy="12" r="8" />
+			<path d="M12 11v5M12 8h.01" />
+		</svg>
+	);
+}
+
+export function ImageIcon({ className = "size-5" }: IconProps) {
+	return (
+		<svg {...base} className={className} aria-hidden="true">
+			<rect x="3.5" y="4.5" width="17" height="15" rx="2" />
+			<circle cx="9" cy="10" r="1.75" />
+			<path d="M20.5 15.5l-5-5-9 9" />
+		</svg>
+	);
+}
+
+export function PlusIcon({ className = "size-4" }: IconProps) {
+	return (
+		<svg {...base} className={className} aria-hidden="true">
+			<path d="M12 5v14M5 12h14" />
+		</svg>
+	);
+}
+
+export function TrashIcon({ className = "size-4" }: IconProps) {
+	return (
+		<svg {...base} className={className} aria-hidden="true">
+			<path d="M4.5 7h15M10 7V4.5h4V7M6.5 7l1 12.5h9l1-12.5M10 11v5M14 11v5" />
+		</svg>
+	);
+}
+
+export function PencilIcon({ className = "size-4" }: IconProps) {
+	return (
+		<svg {...base} className={className} aria-hidden="true">
+			<path d="M15 5l4 4L8.5 19.5H4.5v-4z" />
+		</svg>
+	);
+}
+
+export function UploadIcon({ className = "size-4" }: IconProps) {
+	return (
+		<svg {...base} className={className} aria-hidden="true">
+			<path d="M12 15V4M7.5 8.5L12 4l4.5 4.5M4.5 15v3.5a1.5 1.5 0 0 0 1.5 1.5h12a1.5 1.5 0 0 0 1.5-1.5V15" />
+		</svg>
+	);
+}
+
+export function ChevronRightIcon({ className = "size-5" }: IconProps) {
+	return (
+		<svg {...base} className={className} aria-hidden="true">
+			<path d="M9.5 5.5L16 12l-6.5 6.5" />
+		</svg>
+	);
+}
+
+export function ChartIcon({ className = "size-5" }: IconProps) {
+	return (
+		<svg {...base} className={className} aria-hidden="true">
+			<path d="M4 20h16M7 16v-4M12 16V6M17 16v-7" />
+		</svg>
+	);
+}
+
 export function SearchIcon({ className = "size-4" }: IconProps) {
 	return (
 		<svg {...base} className={className} aria-hidden="true">
@@ -183,6 +258,58 @@ export function RotateIcon({ className = "size-4" }: IconProps) {
 	return (
 		<svg {...base} className={className} aria-hidden="true">
 			<path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3M4.5 4.5v3.7h3.7" />
+		</svg>
+	);
+}
+
+export function PaperclipIcon({ className = "size-5" }: IconProps) {
+	return (
+		<svg {...base} className={className} aria-hidden="true">
+			<path d="M20 11.5l-7.8 7.8a5 5 0 0 1-7.1-7.1l8.5-8.5a3.3 3.3 0 0 1 4.7 4.7l-8.5 8.5a1.7 1.7 0 0 1-2.4-2.4l7.8-7.8" />
+		</svg>
+	);
+}
+
+export function FileIcon({ className = "size-5" }: IconProps) {
+	return (
+		<svg {...base} className={className} aria-hidden="true">
+			<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" />
+			<path d="M14 3v5h5M9 13h6M9 17h4" />
+		</svg>
+	);
+}
+
+export function DownloadIcon({ className = "size-4" }: IconProps) {
+	return (
+		<svg {...base} className={className} aria-hidden="true">
+			<path d="M12 4v11M7 10l5 5 5-5M5 20h14" />
+		</svg>
+	);
+}
+
+export function VolumeIcon({ className = "size-5" }: IconProps) {
+	return (
+		<svg {...base} className={className} aria-hidden="true">
+			<path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" />
+			<path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11" />
+		</svg>
+	);
+}
+
+export function VolumeOffIcon({ className = "size-5" }: IconProps) {
+	return (
+		<svg {...base} className={className} aria-hidden="true">
+			<path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" />
+			<path d="M16 10l4 4M20 10l-4 4" />
+		</svg>
+	);
+}
+
+export function NoteIcon({ className = "size-5" }: IconProps) {
+	return (
+		<svg {...base} className={className} aria-hidden="true">
+			<path d="M5 4h14v11l-5 5H5z" />
+			<path d="M14 20v-5h5M8.5 9h7M8.5 12.5h4" />
 		</svg>
 	);
 }

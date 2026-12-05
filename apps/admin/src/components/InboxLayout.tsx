@@ -1,14 +1,17 @@
-import type { InboxView } from "@lqz/chat-core/api/schemas";
+import type { InboxCounts, InboxView } from "@lqz/chat-core/api/schemas";
 import { flattenPages } from "@lqz/chat-core/chat/inbox";
-import { LogoMark } from "@lqz/chat-ui/icons";
+import { ChartIcon, ImageIcon, InboxIcon, LogoMark } from "@lqz/chat-ui/icons";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import {
+	Link,
 	Outlet,
+	useMatch,
 	useNavigate,
 	useParams,
 	useSearch,
 } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { setOpenConversation, visibleInView } from "#/lib/inboxCache";
 import { countsQuery, listQuery } from "#/lib/inboxQueries";
 import { adjacentId, shortcutFor } from "#/lib/shortcuts";
 import { AccountMenu } from "./AccountMenu";
@@ -17,7 +20,8 @@ import { useInbox } from "./InboxProvider";
 import { Rail } from "./Rail";
 
 /**
- * Business Suite layout. ≥1280: rail · list · thread · customer panel.
+ * Business Suite layout. /dashboard: rail · dashboard (full width).
+ * Inbox: ≥1280: rail · list · thread · customer panel.
  * 768–1279: rail · list · thread (panel as drawer). <768: list, or the
  * thread full-screen when one is open.
  */
@@ -25,6 +29,98 @@ export function InboxLayout({
 	onSignOut,
 	signingOut,
 }: {
+	onSignOut: () => void;
+	signingOut: boolean;
+}) {
+	const { user } = useInbox();
+	const counts = useQuery(countsQuery(user.id));
+	const onDashboard = useMatch({
+		from: "/_inbox/dashboard",
+		shouldThrow: false,
+	});
+	const onGallery = useMatch({ from: "/_inbox/gallery", shouldThrow: false });
+	const page = onDashboard ? "dashboard" : onGallery ? "gallery" : null;
+	const unread = counts.data?.unread ?? 0;
+	const mobileLink =
+		"relative grid size-11 place-items-center rounded-md text-ink-2 hover:bg-surface hover:text-ink";
+
+	return (
+		<div className="flex h-dvh w-full overflow-hidden">
+			<Rail
+				section={page ?? "inbox"}
+				unread={unread}
+				onSignOut={onSignOut}
+				signingOut={signingOut}
+			/>
+			{page ? (
+				<main className="flex min-h-0 min-w-0 flex-1 flex-col">
+					<header className="flex h-14 shrink-0 items-center gap-2 border-b border-line px-3 md:hidden">
+						<span className="grid size-9 place-items-center rounded-[6px] border border-line bg-surface text-accent">
+							<LogoMark className="size-5" />
+						</span>
+						<p className="flex-1 font-display text-lg font-semibold tracking-tight">
+							{page === "dashboard" ? "Dashboard" : "Gallery"}
+						</p>
+						{page !== "dashboard" && (
+							<Link
+								to="/dashboard"
+								search={(prev) => ({ view: prev.view ?? "all" })}
+								aria-label="Dashboard"
+								className={mobileLink}
+							>
+								<ChartIcon />
+							</Link>
+						)}
+						{page !== "gallery" && (
+							<Link
+								to="/gallery"
+								search={(prev) => ({ view: prev.view ?? "all" })}
+								aria-label="Gallery"
+								className={mobileLink}
+							>
+								<ImageIcon />
+							</Link>
+						)}
+						<Link
+							to="/"
+							search={(prev) => ({ view: prev.view ?? "all" })}
+							aria-label={unread > 0 ? `Inbox, ${unread} unread` : "Inbox"}
+							className={mobileLink}
+						>
+							<InboxIcon />
+							{unread > 0 && (
+								<span
+									aria-hidden="true"
+									className="absolute top-1 right-1 size-2 rounded-full bg-accent"
+								/>
+							)}
+						</Link>
+						<AccountMenu
+							onSignOut={onSignOut}
+							signingOut={signingOut}
+							placement="header"
+						/>
+					</header>
+					<Outlet />
+				</main>
+			) : (
+				<InboxPanes
+					counts={counts.data}
+					onSignOut={onSignOut}
+					signingOut={signingOut}
+				/>
+			)}
+		</div>
+	);
+}
+
+/** Conversation list + thread (the Outlet). */
+function InboxPanes({
+	counts,
+	onSignOut,
+	signingOut,
+}: {
+	counts: InboxCounts | undefined;
 	onSignOut: () => void;
 	signingOut: boolean;
 }) {
@@ -36,12 +132,21 @@ export function InboxLayout({
 	const navigate = useNavigate();
 	const [q, setQ] = useState("");
 
-	const counts = useQuery(countsQuery(user.id));
 	const list = useInfiniteQuery(listQuery(user.id, view, q));
 	const conversations = useMemo(() => flattenPages(list.data), [list.data]);
-	const ids = useMemo(() => conversations.map((c) => c.id), [conversations]);
+	const ids = useMemo(
+		() =>
+			conversations
+				.filter((c) => visibleInView(c, view, selectedId))
+				.map((c) => c.id),
+		[conversations, view, selectedId],
+	);
+	useEffect(() => {
+		setOpenConversation(selectedId);
+		return () => setOpenConversation(null);
+	}, [selectedId]);
 
-	// j / k / Esc. (Enter, e and a live in the open conversation.)
+	// j / k / Esc. (Enter and a live in the open conversation.)
 	const nav = useRef({ ids, selectedId, view });
 	nav.current = { ids, selectedId, view };
 	useEffect(() => {
@@ -83,12 +188,7 @@ export function InboxLayout({
 		) : null;
 
 	return (
-		<div className="flex h-dvh w-full overflow-hidden">
-			<Rail
-				unread={counts.data?.unread ?? 0}
-				onSignOut={onSignOut}
-				signingOut={signingOut}
-			/>
+		<>
 			<section
 				aria-label="Conversations"
 				className={`min-h-0 w-full shrink-0 flex-col border-r border-line md:flex md:w-[300px] lg:w-[340px] ${selectedId ? "hidden" : "flex"}`}
@@ -97,7 +197,7 @@ export function InboxLayout({
 					view={view}
 					query={q}
 					onQueryChange={onQueryChange}
-					counts={counts.data}
+					counts={counts}
 					selectedId={selectedId}
 					banner={banner}
 					header={
@@ -107,12 +207,28 @@ export function InboxLayout({
 							</span>
 							<h1 className="flex-1 font-display text-lg font-semibold tracking-tight">
 								Inbox
-								{(counts.data?.unread ?? 0) > 0 && (
+								{(counts?.unread ?? 0) > 0 && (
 									<span className="ml-2 font-mono text-xs font-normal text-accent">
-										{counts.data?.unread} unread
+										{counts?.unread} unread
 									</span>
 								)}
 							</h1>
+							<Link
+								to="/dashboard"
+								search={{ view }}
+								aria-label="Dashboard"
+								className="grid size-11 place-items-center rounded-md text-ink-2 hover:bg-surface hover:text-ink md:hidden"
+							>
+								<ChartIcon />
+							</Link>
+							<Link
+								to="/gallery"
+								search={{ view }}
+								aria-label="Gallery"
+								className="grid size-11 place-items-center rounded-md text-ink-2 hover:bg-surface hover:text-ink md:hidden"
+							>
+								<ImageIcon />
+							</Link>
 							<div className="md:hidden">
 								<AccountMenu
 									onSignOut={onSignOut}
@@ -140,6 +256,6 @@ export function InboxLayout({
 			>
 				<Outlet />
 			</main>
-		</div>
+		</>
 	);
 }

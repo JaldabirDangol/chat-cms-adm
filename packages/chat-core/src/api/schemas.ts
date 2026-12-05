@@ -6,6 +6,12 @@ import { z } from "zod";
  */
 
 export const MAX_MESSAGE_LENGTH = 4000;
+/** docs/api/attachments-v1.md */
+export const MAX_ATTACHMENTS = 10;
+export const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
+/** What the file picker offers; the server sniffs the real type either way. */
+export const ATTACHMENT_ACCEPT =
+	"image/jpeg,image/png,image/gif,image/webp,application/pdf,text/plain,application/zip,.docx,.xlsx,.zip,.txt,.pdf";
 
 const role = z.enum(["customer", "agent"]);
 const timestamp = z.string().refine((s) => !Number.isNaN(Date.parse(s)), {
@@ -20,6 +26,18 @@ export const userSchema = z.object({
 	role,
 });
 
+export const attachmentSchema = z.object({
+	id: z.string(),
+	kind: z.enum(["image", "file"]),
+	name: z.string(),
+	contentType: z.string(),
+	size: z.number().int().nonnegative(),
+	width: z.number().int().positive().nullable(),
+	height: z.number().int().positive().nullable(),
+	/** Same-origin, cookie-authorized ("/api/attachments/{id}"). */
+	url: z.string().startsWith("/api/attachments/"),
+});
+
 export const messageSchema = z.object({
 	id: z.string(),
 	conversationId: z.string(),
@@ -31,6 +49,7 @@ export const messageSchema = z.object({
 		role,
 	}),
 	body: z.string(),
+	attachments: z.array(attachmentSchema).default([]),
 	createdAt: timestamp,
 });
 
@@ -49,6 +68,10 @@ export const conversationSchema = z.object({
 		name: z.string(),
 		email: z.string(),
 		avatarUrl: z.string().nullable(),
+		/** Agents only (docs/api/notes-v1.md); always null for customers. */
+		nickname: z.string().nullable().default(null),
+		/** Agents only: flagged as a scammer. Always false for customers. */
+		scamAlert: z.boolean().default(false),
 	}),
 	status: conversationStatusSchema,
 	assignedAgent: agentRefSchema.nullable(),
@@ -65,6 +88,43 @@ export const conversationSchema = z.object({
 	createdAt: timestamp,
 });
 
+export const MAX_NICKNAME_LENGTH = 60;
+export const MAX_NOTE_LENGTH = 2000;
+export const MAX_SCAM_REASON_LENGTH = 500;
+
+export const scamAlertSchema = z.object({
+	reason: z.string().nullable(),
+	flaggedAt: timestamp,
+	flaggedBy: agentRefSchema.nullable(),
+});
+
+export const customerNotesSchema = z.object({
+	nickname: z.string().nullable(),
+	agentNote: z.string().nullable(),
+	agentNoteUpdatedAt: timestamp.nullable(),
+	agentNoteUpdatedBy: agentRefSchema.nullable(),
+	customerNote: z.string().nullable(),
+	customerNoteUpdatedAt: timestamp.nullable(),
+	scamAlert: scamAlertSchema.nullable().default(null),
+});
+
+const emptyNotes = {
+	nickname: null,
+	agentNote: null,
+	agentNoteUpdatedAt: null,
+	agentNoteUpdatedBy: null,
+	customerNote: null,
+	customerNoteUpdatedAt: null,
+	scamAlert: null,
+};
+
+/** The customer's own note (GET/POST /api/chat/note). */
+export const customerNoteSchema = z.object({
+	note: z.string().nullable(),
+	updatedAt: timestamp.nullable(),
+});
+export const notesResponseSchema = z.object({ notes: customerNotesSchema });
+
 export const customerProfileSchema = z.object({
 	id: z.string(),
 	name: z.string(),
@@ -74,6 +134,7 @@ export const customerProfileSchema = z.object({
 	conversationId: z.string().nullable(),
 	messageCount: z.number().int().nonnegative(),
 	firstMessageAt: timestamp.nullable(),
+	notes: customerNotesSchema.default(emptyNotes),
 });
 
 export const agentSummarySchema = agentRefSchema.extend({
@@ -85,6 +146,8 @@ export const authConfigSchema = z.object({
 	google: z.boolean(),
 	devLogin: z.boolean(),
 	passwordLogin: z.boolean(),
+	/** What customers see for every agent (SUPPORT_NAME). */
+	supportName: z.string().min(1).default("Lucy Queen Zone"),
 });
 
 export const errorBodySchema = z.object({
@@ -115,11 +178,85 @@ export const chatStatusSchema = z.object({ agentsOnline: z.boolean() });
 export const customerResponseSchema = z.object({
 	customer: customerProfileSchema,
 });
+export const onlineCustomersSchema = z.object({
+	customerIds: z.array(z.string()),
+});
 export const agentsResponseSchema = z.object({
 	agents: z.array(agentSummarySchema),
 });
 
-export const inboxViews = ["all", "unassigned", "mine", "closed"] as const;
+/** docs/api/stats-v1.md */
+const count = z.number().int().nonnegative();
+export const statsPeriodSchema = z.object({
+	from: timestamp,
+	customers: count,
+	previousCustomers: count,
+	newCustomers: count,
+	customerMessages: count,
+	teamMessages: count,
+	waits: count,
+	answered: count,
+	medianFirstReplySeconds: z.number().nonnegative().nullable(),
+});
+export const statsSchema = z.object({
+	timezone: z.string(),
+	generatedAt: timestamp,
+	today: statsPeriodSchema,
+	week: statsPeriodSchema,
+	month: statsPeriodSchema,
+	totalCustomers: count,
+	waiting: z.object({
+		conversations: count,
+		oldestSince: timestamp.nullable(),
+	}),
+	daily: z.array(
+		z.object({
+			date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+			customers: count,
+			messages: count,
+		}),
+	),
+	hourly: z.array(count).length(24),
+	agents: z.array(
+		agentRefSchema.extend({ messages: count, conversations: count }),
+	),
+});
+
+/** docs/api/gallery-v1.md */
+export const GALLERY_CATEGORY_MAX = 40;
+export const GALLERY_ACCEPT = "image/jpeg,image/png,image/gif,image/webp";
+export const galleryCategorySchema = z.object({
+	id: z.string(),
+	name: z.string().min(1).max(GALLERY_CATEGORY_MAX),
+	photoCount: count,
+});
+export const galleryPhotoSchema = z.object({
+	id: z.string(),
+	categoryId: z.string(),
+	url: z.string().startsWith("/api/gallery/photos/"),
+	contentType: z.string(),
+	width: z.number().int().positive().nullable(),
+	height: z.number().int().positive().nullable(),
+	/** Optional text under the photo (≤ MAX_GALLERY_CAPTION). */
+	caption: z.string().nullable().default(null),
+	createdAt: timestamp,
+});
+export const MAX_GALLERY_CAPTION = 500;
+export const galleryCategoriesResponseSchema = z.object({
+	categories: z.array(galleryCategorySchema),
+});
+export const galleryCategoryResponseSchema = z.object({
+	category: galleryCategorySchema,
+});
+export const galleryPhotoResponseSchema = z.object({
+	photo: galleryPhotoSchema,
+});
+export const galleryPhotoPageSchema = z.object({
+	photos: z.array(galleryPhotoSchema),
+	nextCursor: z.string().nullable(),
+});
+
+export const inboxViews = ["all", "unread", "unassigned", "mine"] as const;
 export const inboxViewSchema = z.enum(inboxViews);
 
 /** Server → client WebSocket frames. Unknown types are ignored by the client. */
@@ -136,6 +273,15 @@ export const socketEventSchema = z.discriminatedUnion("type", [
 		isTyping: z.boolean(),
 	}),
 	z.object({ type: z.literal("presence"), agentsOnline: z.boolean() }),
+	z.object({
+		type: z.literal("customer.updated"),
+		customerId: z.string(),
+	}),
+	z.object({
+		type: z.literal("customer.presence"),
+		customerId: z.string(),
+		online: z.boolean(),
+	}),
 	z.object({
 		type: z.literal("agent.presence"),
 		agentId: z.string(),
@@ -159,10 +305,33 @@ export const messageBodySchema = z
 		`Messages can be up to ${MAX_MESSAGE_LENGTH} characters.`,
 	);
 
-export const sendMessageInputSchema = z.object({
-	body: messageBodySchema,
-	clientId: z.uuid(),
+export const attachmentResponseSchema = z.object({
+	attachment: attachmentSchema,
 });
+
+/** Body may be empty only when the message carries attachments (server rule). */
+export const sendMessageInputSchema = z
+	.object({
+		body: z
+			.string()
+			.trim()
+			.max(
+				MAX_MESSAGE_LENGTH,
+				`Messages can be up to ${MAX_MESSAGE_LENGTH} characters.`,
+			),
+		clientId: z.uuid(),
+		attachmentIds: z
+			.array(z.uuid())
+			.max(
+				MAX_ATTACHMENTS,
+				`You can send up to ${MAX_ATTACHMENTS} files at once.`,
+			)
+			.optional(),
+	})
+	.refine((v) => v.body.length > 0 || (v.attachmentIds?.length ?? 0) > 0, {
+		message: "Write a message first.",
+		path: ["body"],
+	});
 
 export const devLoginInputSchema = z.object({
 	email: z.email("Enter a valid email address.").trim(),
@@ -177,6 +346,10 @@ export const passwordLoginInputSchema = z.object({
 
 export type User = z.infer<typeof userSchema>;
 export type Message = z.infer<typeof messageSchema>;
+export type Attachment = z.infer<typeof attachmentSchema>;
+export type CustomerNotes = z.infer<typeof customerNotesSchema>;
+export type CustomerNote = z.infer<typeof customerNoteSchema>;
+export type ScamAlert = z.infer<typeof scamAlertSchema>;
 export type Conversation = z.infer<typeof conversationSchema>;
 export type ConversationStatus = z.infer<typeof conversationStatusSchema>;
 export type AgentRef = z.infer<typeof agentRefSchema>;
@@ -184,6 +357,11 @@ export type AgentSummary = z.infer<typeof agentSummarySchema>;
 export type CustomerProfile = z.infer<typeof customerProfileSchema>;
 export type ConversationPage = z.infer<typeof conversationPageSchema>;
 export type InboxCounts = z.infer<typeof inboxCountsSchema>;
+export type Stats = z.infer<typeof statsSchema>;
+export type GalleryCategory = z.infer<typeof galleryCategorySchema>;
+export type GalleryPhoto = z.infer<typeof galleryPhotoSchema>;
+export type GalleryPhotoPage = z.infer<typeof galleryPhotoPageSchema>;
+export type StatsPeriod = z.infer<typeof statsPeriodSchema>;
 export type InboxView = z.infer<typeof inboxViewSchema>;
 export type ChatStatus = z.infer<typeof chatStatusSchema>;
 export type AuthConfig = z.infer<typeof authConfigSchema>;

@@ -1,4 +1,7 @@
-export type NavItem = { to: "/" | "/about" | "/chat"; label: string };
+export type NavItem = {
+	to: "/" | "/about" | "/chat";
+	label: string;
+};
 
 export const navItems: NavItem[] = [
 	{ to: "/", label: "Home" },

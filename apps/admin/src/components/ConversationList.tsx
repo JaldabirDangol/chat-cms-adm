@@ -4,19 +4,21 @@ import type {
 	InboxView,
 } from "@lqz/chat-core/api/schemas";
 import { previewPrefix, relativeTime } from "@lqz/chat-core/chat/inbox";
-import { previewText } from "@lqz/chat-core/chat/unread";
+import { messageSummary, previewText } from "@lqz/chat-core/chat/unread";
 import { Avatar } from "@lqz/chat-ui/Avatar";
 import { SearchIcon, XIcon } from "@lqz/chat-ui/icons";
 import { Link } from "@tanstack/react-router";
 import { type ReactNode, useEffect, useRef, useState } from "react";
+import { visibleInView } from "#/lib/inboxCache";
 import { ListSkeleton } from "./AuthScreens";
-import { useInbox } from "./InboxProvider";
+import { useCustomerOnline, useInbox } from "./InboxProvider";
+import { ScamBadge } from "./ScamAlert";
 
 const TABS: { view: InboxView; label: string }[] = [
 	{ view: "all", label: "All" },
+	{ view: "unread", label: "Unread" },
 	{ view: "unassigned", label: "Unassigned" },
 	{ view: "mine", label: "Mine" },
-	{ view: "closed", label: "Closed" },
 ];
 
 type ListState = {
@@ -99,8 +101,10 @@ export function ConversationList({
 			?.scrollIntoView({ block: "nearest" });
 	}, [selectedId]);
 
-	const count = (v: InboxView) =>
-		v === "closed" || !counts ? null : counts[v];
+	const count = (v: InboxView) => (counts ? counts[v] : null);
+	const rows = list.conversations.filter((c) =>
+		visibleInView(c, view, selectedId),
+	);
 
 	return (
 		<>
@@ -189,11 +193,11 @@ export function ConversationList({
 							busy: list.isRefetching,
 						}}
 					/>
-				) : list.conversations.length === 0 ? (
+				) : rows.length === 0 ? (
 					<EmptyList view={view} query={query} />
 				) : (
 					<ul aria-label="Conversations" className="divide-y divide-line">
-						{list.conversations.map((c) => (
+						{rows.map((c) => (
 							<Row
 								key={c.id}
 								c={c}
@@ -244,9 +248,10 @@ function Row({
 	typing: boolean;
 }) {
 	const unread = c.unreadCount > 0;
+	const online = useCustomerOnline(c.customer.id);
 	const last = c.lastMessage;
 	const preview = last
-		? `${previewPrefix(last, myId)}${previewText(last.body, 90)}`
+		? `${previewPrefix(last, myId)}${previewText(messageSummary(last), 90)}`
 		: "No messages yet";
 	return (
 		<li data-id={c.id}>
@@ -261,13 +266,22 @@ function Row({
 					name={c.customer.name}
 					src={c.customer.avatarUrl}
 					className="size-10"
+					online={online || undefined}
 				/>
 				<div className="min-w-0 flex-1">
 					<div className="flex items-baseline gap-2">
 						<p
-							className={`min-w-0 flex-1 truncate text-[0.9375rem] ${unread ? "font-semibold text-ink" : "text-ink"}`}
+							className={`min-w-0 flex-1 truncate text-[0.9375rem] ${unread ? "font-semibold" : ""} ${c.customer.scamAlert ? "text-error" : "text-ink"}`}
 						>
-							{c.customer.name}
+							{c.customer.nickname ?? c.customer.name}
+							{c.customer.nickname && (
+								<span className="font-normal text-ink-2">
+									{" "}
+									· {c.customer.name}
+								</span>
+							)}
+							{c.customer.scamAlert && <ScamBadge />}
+							{online && <span className="sr-only"> (online)</span>}
 						</p>
 						<time
 							dateTime={c.lastMessageAt ?? undefined}
@@ -313,26 +327,26 @@ function EmptyList({ view, query }: { view: InboxView; query: string }) {
 		return (
 			<ListMessage
 				title="No matches"
-				text={`No ${view === "closed" ? "closed" : "open"} conversation matches “${query.trim()}”. Search looks at customer names and emails.`}
+				text={`No ${view === "unread" ? "unread " : ""}conversation matches “${query.trim()}”. Search looks at customer names and emails.`}
 			/>
 		);
 	}
 	const copy: Record<InboxView, { title: string; text: string }> = {
 		all: {
-			title: "No open conversations",
+			title: "No conversations yet",
 			text: "When a customer sends a message from the website chat, it appears here instantly.",
 		},
 		unassigned: {
 			title: "Nothing unassigned",
-			text: "Every open conversation has an owner. New ones land here until someone replies or takes them.",
+			text: "Every conversation has an owner. New ones land here until someone replies or takes them.",
 		},
 		mine: {
 			title: "Nothing assigned to you",
 			text: "Conversations you reply to or take with “Assign to me” show up here.",
 		},
-		closed: {
-			title: "No closed conversations",
-			text: "Close a conversation when it’s done. A new customer message reopens it.",
+		unread: {
+			title: "All caught up",
+			text: "Conversations with customer messages nobody on the team has read yet show up here.",
 		},
 	};
 	return <ListMessage {...copy[view]} />;

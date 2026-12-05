@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import {
+	type Attachment,
 	agentSummarySchema,
 	authConfigSchema,
 	chatStatusSchema,
@@ -7,24 +8,41 @@ import {
 	conversationSchema,
 	customerProfileSchema,
 	devLoginInputSchema,
+	galleryCategoriesResponseSchema,
+	galleryPhotoPageSchema,
+	galleryPhotoSchema,
 	inboxCountsSchema,
 	MAX_MESSAGE_LENGTH,
+	type Message,
 	messagePageSchema,
 	messageSchema,
 	passwordLoginInputSchema,
 	sendMessageInputSchema,
 	socketEventSchema,
+	statsSchema,
 	userSchema,
 } from "./schemas";
 
-const message = {
+const message: Message = {
 	id: "a0000000-0000-4000-8000-000000000001",
 	conversationId: "c0000000-0000-4000-8000-000000000001",
 	clientId: null,
 	sender: { id: "u1", name: "Sam", avatarUrl: null, role: "agent" },
 	body: "Hello",
+	attachments: [],
 	createdAt: "2026-12-05T10:00:00Z",
-} as const;
+};
+
+const image: Attachment = {
+	id: "f0000000-0000-4000-8000-000000000001",
+	kind: "image",
+	name: "receipt.png",
+	contentType: "image/png",
+	size: 1200,
+	width: 640,
+	height: 480,
+	url: "/api/attachments/f0000000-0000-4000-8000-000000000001",
+};
 
 describe("schemas", () => {
 	test("user: valid and invalid role", () => {
@@ -53,6 +71,25 @@ describe("schemas", () => {
 		expect(messageSchema.safeParse(noSender).success).toBe(false);
 	});
 
+	test("message attachments: default [], shape, same-origin url only", () => {
+		const { attachments: _a, ...older } = message;
+		expect(messageSchema.parse(older).attachments).toEqual([]);
+		const withImage = { ...message, body: "", attachments: [image] };
+		expect(messageSchema.parse(withImage)).toEqual(withImage);
+		expect(
+			messageSchema.safeParse({
+				...message,
+				attachments: [{ ...image, url: "https://evil.example/x.png" }],
+			}).success,
+		).toBe(false);
+		expect(
+			messageSchema.safeParse({
+				...message,
+				attachments: [{ ...image, kind: "video" }],
+			}).success,
+		).toBe(false);
+	});
+
 	test("message page", () => {
 		expect(
 			messagePageSchema.parse({ messages: [message], hasMore: true }).hasMore,
@@ -64,7 +101,14 @@ describe("schemas", () => {
 
 	const conversation = {
 		id: "c1",
-		customer: { id: "u1", name: "A", email: "a@b.co", avatarUrl: null },
+		customer: {
+			id: "u1",
+			name: "A",
+			email: "a@b.co",
+			avatarUrl: null,
+			nickname: "VIP",
+			scamAlert: true,
+		},
 		status: "open",
 		assignedAgent: { id: "u2", name: "Sam", avatarUrl: null },
 		lastMessage: message,
@@ -132,8 +176,36 @@ describe("schemas", () => {
 			conversationId: "c1",
 			messageCount: 12,
 			firstMessageAt: "2026-12-01T10:05:00Z",
+			notes: {
+				nickname: "VIP",
+				agentNote: "Team only",
+				agentNoteUpdatedAt: "2026-12-05T10:00:00Z",
+				agentNoteUpdatedBy: { id: "u2", name: "Sam", avatarUrl: null },
+				customerNote: "Game ID 1",
+				customerNoteUpdatedAt: "2026-12-05T10:00:00Z",
+				scamAlert: {
+					reason: "Chargeback",
+					flaggedAt: "2026-12-05T10:00:00Z",
+					flaggedBy: { id: "u2", name: "Sam", avatarUrl: null },
+				},
+			},
 		};
 		expect(customerProfileSchema.parse(profile)).toEqual(profile);
+		// Older API without notes/nickname: defaults to empty.
+		const { notes: _n, ...older } = profile;
+		expect(customerProfileSchema.parse(older).notes.agentNote).toBeNull();
+		expect(
+			conversationSchema.parse({
+				...conversation,
+				customer: { id: "u1", name: "A", email: "a@b.co", avatarUrl: null },
+			}).customer.nickname,
+		).toBeNull();
+		expect(
+			conversationSchema.parse({
+				...conversation,
+				customer: { id: "u1", name: "A", email: "a@b.co", avatarUrl: null },
+			}).customer.scamAlert,
+		).toBe(false);
 		expect(
 			customerProfileSchema.safeParse({ ...profile, messageCount: "12" })
 				.success,
@@ -158,7 +230,20 @@ describe("schemas", () => {
 				devLogin: true,
 				passwordLogin: true,
 			}),
-		).toEqual({ google: false, devLogin: true, passwordLogin: true });
+		).toEqual({
+			google: false,
+			devLogin: true,
+			passwordLogin: true,
+			supportName: "Lucy Queen Zone", // default for an older API
+		});
+		expect(
+			authConfigSchema.parse({
+				google: false,
+				devLogin: false,
+				passwordLogin: false,
+				supportName: "LQZ Team",
+			}).supportName,
+		).toBe("LQZ Team");
 		expect(authConfigSchema.safeParse({ google: "yes" }).success).toBe(false);
 		expect(
 			authConfigSchema.safeParse({ google: false, devLogin: false }).success,
@@ -223,6 +308,31 @@ describe("schemas", () => {
 		).toBe(false);
 	});
 
+	test("send input: empty body allowed only with attachments (max 10)", () => {
+		const clientId = "0f8fad5b-d9cb-469f-a165-70867728950e";
+		expect(
+			sendMessageInputSchema.safeParse({
+				body: "  ",
+				clientId,
+				attachmentIds: [image.id],
+			}).success,
+		).toBe(true);
+		expect(
+			sendMessageInputSchema.safeParse({
+				body: "",
+				clientId,
+				attachmentIds: [],
+			}).success,
+		).toBe(false);
+		expect(
+			sendMessageInputSchema.safeParse({
+				body: "x",
+				clientId,
+				attachmentIds: Array.from({ length: 11 }, () => image.id),
+			}).success,
+		).toBe(false);
+	});
+
 	test("password login input", () => {
 		expect(
 			passwordLoginInputSchema.safeParse({ email: " a@b.co ", password: "p w" })
@@ -256,5 +366,105 @@ describe("schemas", () => {
 		expect(
 			devLoginInputSchema.safeParse({ email: "a@b.co", name: "  " }).success,
 		).toBe(false);
+	});
+});
+
+describe("statsSchema", () => {
+	const period = {
+		from: "2026-03-18T00:00:00Z",
+		customers: 2,
+		previousCustomers: 1,
+		newCustomers: 1,
+		customerMessages: 3,
+		teamMessages: 1,
+		waits: 2,
+		answered: 1,
+		medianFirstReplySeconds: 600,
+	};
+	const stats = {
+		timezone: "Asia/Kathmandu",
+		generatedAt: "2026-03-18T09:15:00Z",
+		today: period,
+		week: { ...period, medianFirstReplySeconds: null },
+		month: period,
+		totalCustomers: 3,
+		waiting: { conversations: 1, oldestSince: "2026-03-18T06:15:00Z" },
+		daily: [{ date: "2026-03-18", customers: 2, messages: 3 }],
+		hourly: Array.from({ length: 24 }, () => 0),
+		agents: [
+			{ id: "a1", name: "Sam", avatarUrl: null, messages: 3, conversations: 2 },
+		],
+	};
+
+	test("accepts the contract shape", () => {
+		expect(statsSchema.parse(stats).week.medianFirstReplySeconds).toBeNull();
+	});
+
+	test("rejects a short hourly series, bad dates and negative counts", () => {
+		expect(statsSchema.safeParse({ ...stats, hourly: [1, 2] }).success).toBe(
+			false,
+		);
+		expect(
+			statsSchema.safeParse({
+				...stats,
+				daily: [{ date: "18/03/2026", customers: 0, messages: 0 }],
+			}).success,
+		).toBe(false);
+		expect(
+			statsSchema.safeParse({ ...stats, today: { ...period, customers: -1 } })
+				.success,
+		).toBe(false);
+	});
+});
+
+describe("gallery schemas", () => {
+	const photo = {
+		id: "p1",
+		categoryId: "c1",
+		url: "/api/gallery/photos/p1",
+		contentType: "image/jpeg",
+		width: 800,
+		height: null,
+		createdAt: "2026-12-05T10:00:00Z",
+	};
+	test("accept the contract shapes", () => {
+		expect(
+			galleryCategoriesResponseSchema.parse({
+				categories: [{ id: "c1", name: "CA", photoCount: 3 }],
+			}).categories[0].name,
+		).toBe("CA");
+		expect(
+			galleryPhotoPageSchema.parse({ photos: [photo], nextCursor: null })
+				.photos,
+		).toHaveLength(1);
+	});
+	test("reject foreign photo URLs and empty names", () => {
+		expect(
+			galleryPhotoPageSchema.safeParse({
+				photos: [{ ...photo, url: "https://evil.example/x.jpg" }],
+				nextCursor: null,
+			}).success,
+		).toBe(false);
+		expect(
+			galleryCategoriesResponseSchema.safeParse({
+				categories: [{ id: "c1", name: "", photoCount: 0 }],
+			}).success,
+		).toBe(false);
+	});
+
+	test("gallery photo caption (gallery-v1)", () => {
+		const photo = {
+			id: "p1",
+			categoryId: "c1",
+			url: "/api/gallery/photos/p1",
+			contentType: "image/png",
+			width: 10,
+			height: 10,
+			createdAt: "2026-12-06T10:00:00Z",
+		};
+		expect(galleryPhotoSchema.parse(photo).caption).toBeNull(); // older API
+		expect(
+			galleryPhotoSchema.parse({ ...photo, caption: "Top-up done" }).caption,
+		).toBe("Top-up done");
 	});
 });

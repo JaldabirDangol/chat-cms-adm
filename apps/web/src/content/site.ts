@@ -37,6 +37,8 @@ export type SiteContent = {
 	offerings: Offering[];
 	updates: Update[];
 	about: { heading: string; lead: string; body: string[]; values: Offering[] };
+	/** Gallery page copy; the photos and category names come from the team (admin). */
+	gallery: { heading: string; lead: string; empty: string };
 	chat: {
 		label: string;
 		heading: string;
@@ -118,6 +120,12 @@ export const site: SiteContent = {
 					"Your history stays in one place, so you never start from zero.",
 			},
 		],
+	},
+
+	gallery: {
+		heading: "Gallery",
+		lead: "Photos from the Lucy Queen Zone team.",
+		empty: "Photos appear here as soon as the team adds them.",
 	},
 
 	chat: {

@@ -8,6 +8,20 @@ import (
 	"time"
 )
 
+type Attachment struct {
+	ID          string
+	UploaderID  string
+	MessageID   *string
+	Position    *int16
+	Kind        string
+	ContentType string
+	Name        string
+	SizeBytes   int64
+	Width       *int32
+	Height      *int32
+	CreatedAt   time.Time
+}
+
 type Conversation struct {
 	ID                        string
 	CustomerID                string
@@ -19,6 +33,38 @@ type Conversation struct {
 	ClosedBy                  *string
 	CustomerLastReadMessageID *string
 	AgentLastReadMessageID    *string
+}
+
+type CustomerNote struct {
+	CustomerID            string
+	Nickname              *string
+	AgentNote             *string
+	AgentNoteUpdatedAt    *time.Time
+	AgentNoteUpdatedBy    *string
+	CustomerNote          *string
+	CustomerNoteUpdatedAt *time.Time
+	ScamFlaggedAt         *time.Time
+	ScamFlaggedBy         *string
+	ScamReason            *string
+}
+
+type GalleryCategory struct {
+	ID        string
+	Name      string
+	Position  int32
+	CreatedAt time.Time
+}
+
+type GalleryPhoto struct {
+	ID          string
+	CategoryID  string
+	ContentType string
+	SizeBytes   int64
+	Width       *int32
+	Height      *int32
+	UploadedBy  string
+	CreatedAt   time.Time
+	Caption     *string
 }
 
 type Message struct {

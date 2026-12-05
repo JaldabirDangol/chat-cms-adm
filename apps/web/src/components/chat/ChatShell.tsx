@@ -1,30 +1,54 @@
+import { ChevronLeftIcon, LogoMark } from "@lqz/chat-ui/icons";
+import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
+import { site } from "#/content/site";
+import { ChatRail } from "./ChatRail";
 
 /**
- * The chat frame. Mobile: full-screen under the site header (100dvh minus the
- * 64px header and its hairline). From md: a contained panel with HUD ticks.
+ * The chat frame, laid out like the agent inbox: rail · chat (· details panel,
+ * inside the thread). Full viewport; the site header and footer are not shown
+ * on /chat. Below 768 px there is no rail: each screen has its own top bar.
  */
 export function ChatShell({ children }: { children: ReactNode }) {
 	return (
-		<div className="relative mx-auto w-full md:max-w-[720px]">
-			<div
-				aria-hidden="true"
-				className="ticks pointer-events-none absolute -inset-2 hidden md:block"
-			/>
-			<div className="relative flex h-[calc(100dvh-4rem-1px)] min-h-0 flex-col overflow-hidden bg-bg md:h-[min(820px,calc(100dvh-4rem-6rem))] md:min-h-[560px] md:rounded-lg md:border md:border-line md:bg-bg-2">
-				{children}
-			</div>
+		<div className="flex h-dvh w-full overflow-hidden bg-bg">
+			<ChatRail />
+			<div className="flex min-h-0 min-w-0 flex-1 flex-col">{children}</div>
 		</div>
+	);
+}
+
+/** Phone-only top bar for screens without a thread header (sign-in, errors). */
+export function MobileBar() {
+	return (
+		<header className="flex h-14 shrink-0 items-center gap-2 border-b border-line pr-3 pl-1 md:hidden">
+			<Link
+				to="/"
+				aria-label="Back to the website"
+				className="grid size-11 place-items-center rounded-md text-ink-2 hover:bg-surface hover:text-ink"
+			>
+				<ChevronLeftIcon />
+			</Link>
+			<span className="grid size-8 place-items-center rounded-[6px] border border-line bg-surface text-accent">
+				<LogoMark className="size-5" />
+			</span>
+			<p className="font-display text-[0.95rem] font-semibold tracking-tight">
+				{site.name}
+			</p>
+		</header>
 	);
 }
 
 /** Centered, scrollable body for non-thread states (sign-in, errors). */
 export function ShellBody({ children }: { children: ReactNode }) {
 	return (
-		<div className="chat-log flex min-h-0 flex-1 flex-col overflow-y-auto">
-			<div className="dot-grid flex flex-1 flex-col justify-center px-5 py-10 sm:px-10">
-				{children}
+		<>
+			<MobileBar />
+			<div className="chat-log flex min-h-0 flex-1 flex-col overflow-y-auto">
+				<div className="dot-grid flex flex-1 flex-col justify-center px-5 py-10 sm:px-10">
+					{children}
+				</div>
 			</div>
-		</div>
+		</>
 	);
 }

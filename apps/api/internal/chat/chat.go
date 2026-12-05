@@ -19,6 +19,7 @@ import (
 	"lqz/api/internal/auth"
 	"lqz/api/internal/db/sqlc"
 	"lqz/api/internal/httpx"
+	"lqz/api/internal/storage"
 	"lqz/api/internal/users"
 )
 
@@ -41,12 +42,14 @@ type Sender struct {
 
 // Message is the contract type Message.
 type Message struct {
-	ID             string    `json:"id"`
-	ConversationID string    `json:"conversationId"`
-	ClientID       *string   `json:"clientId"`
-	Sender         Sender    `json:"sender"`
-	Body           string    `json:"body"`
-	CreatedAt      time.Time `json:"createdAt"`
+	ID             string  `json:"id"`
+	ConversationID string  `json:"conversationId"`
+	ClientID       *string `json:"clientId"`
+	Sender         Sender  `json:"sender"`
+	Body           string  `json:"body"`
+	// Attachments in send order; never nil (an empty JSON array for text messages).
+	Attachments []Attachment `json:"attachments"`
+	CreatedAt   time.Time    `json:"createdAt"`
 }
 
 // Customer is the conversation owner as shown in Conversation.
@@ -55,6 +58,10 @@ type Customer struct {
 	Name      string  `json:"name"`
 	Email     string  `json:"email"`
 	AvatarURL *string `json:"avatarUrl"`
+	// Nickname is set by agents and only ever sent to agents (docs/api/notes-v1.md).
+	Nickname *string `json:"nickname"`
+	// ScamAlert: agents flagged this customer as a scammer. Agents only.
+	ScamAlert bool `json:"scamAlert"`
 }
 
 // AgentRef is the contract type AgentRef.
@@ -89,10 +96,39 @@ func (c Conversation) ForAgent() Conversation {
 	return c
 }
 
-// ForCustomer returns c with UnreadCount for the customer.
-func (c Conversation) ForCustomer() Conversation {
+// DefaultSupportName is used when no SUPPORT_NAME is configured.
+const DefaultSupportName = "Lucy Queen Zone"
+
+// ForCustomer returns c with UnreadCount for the customer and agents shown as supportName.
+func (c Conversation) ForCustomer(supportName string) Conversation {
 	c.UnreadCount = c.customerUnread
+	c.Customer.Nickname = nil // agents only
+	c.Customer.ScamAlert = false
+	if c.AssignedAgent != nil {
+		c.AssignedAgent = &AgentRef{ID: c.AssignedAgent.ID, Name: orSupport(supportName)}
+	}
+	if c.LastMessage != nil {
+		m := c.LastMessage.ForCustomer(supportName)
+		c.LastMessage = &m
+	}
 	return c
+}
+
+// ForCustomer returns m as a customer sees it: an agent sender is shown as the business
+// (supportName, no photo). Customers' own messages are unchanged.
+func (m Message) ForCustomer(supportName string) Message {
+	if m.Sender.Role == users.RoleAgent {
+		m.Sender.Name = orSupport(supportName)
+		m.Sender.AvatarURL = nil
+	}
+	return m
+}
+
+func orSupport(name string) string {
+	if name == "" {
+		return DefaultSupportName
+	}
+	return name
 }
 
 // Ref identifies a conversation and its owner: enough to authorize and route.
@@ -105,22 +141,31 @@ type Ref struct {
 // transaction that made the change has committed.
 type Publisher interface {
 	MessageCreated(customerID string, m Message)
+	// CustomerUpdated tells agents a customer's nickname or notes changed.
+	CustomerUpdated(customerID string)
 	// ConversationUpdated carries both sides' unread counts; the publisher sends ForAgent()
-	// to agents and ForCustomer() to the customer.
+	// to agents and ForCustomer(supportName) to the customer.
 	ConversationUpdated(c Conversation)
 }
 
 // Service holds chat logic.
 type Service struct {
-	pool    *pgxpool.Pool
-	pub     Publisher
-	log     *slog.Logger
-	limiter *auth.Limiter
+	pool          *pgxpool.Pool
+	pub           Publisher
+	log           *slog.Logger
+	limiter       *auth.Limiter
+	store         storage.Store
+	uploadLimiter *auth.Limiter
+
+	// SupportName replaces agents' names in everything sent to customers.
+	SupportName string
 }
 
-// NewService creates a chat service. pub may be nil.
-func NewService(pool *pgxpool.Pool, pub Publisher, log *slog.Logger) *Service {
-	return &Service{pool: pool, pub: pub, log: log, limiter: auth.NewLimiter(SendLimit, SendWindow)}
+// NewService creates a chat service. pub may be nil; store holds attachment bytes.
+func NewService(pool *pgxpool.Pool, pub Publisher, store storage.Store, log *slog.Logger) *Service {
+	return &Service{pool: pool, pub: pub, log: log, store: store,
+		limiter:       auth.NewLimiter(SendLimit, SendWindow),
+		uploadLimiter: auth.NewLimiter(UploadLimit, UploadWindow)}
 }
 
 // ErrRateLimited is returned when a user sends too many messages.
@@ -130,7 +175,8 @@ var ErrRateLimited = &httpx.Error{Status: http.StatusTooManyRequests, Code: http
 func msgFromRow(r sqlc.GetMessageRow) Message {
 	return Message{
 		ID: r.ID, ConversationID: r.ConversationID, ClientID: r.ClientID, Body: r.Body, CreatedAt: r.CreatedAt.UTC(),
-		Sender: Sender{ID: r.SenderID, Name: r.SenderName, AvatarURL: r.SenderAvatarUrl, Role: r.SenderRole},
+		Attachments: []Attachment{},
+		Sender:      Sender{ID: r.SenderID, Name: r.SenderName, AvatarURL: r.SenderAvatarUrl, Role: r.SenderRole},
 	}
 }
 
@@ -161,7 +207,7 @@ func (s *Service) CustomerConversation(ctx context.Context, u users.User) (Conve
 	if err != nil {
 		return Conversation{}, err
 	}
-	return c.ForCustomer(), nil
+	return c.ForCustomer(s.SupportName), nil
 }
 
 // ConversationRef looks up a conversation by ID (agents). Unknown or malformed IDs → 404.
@@ -252,8 +298,15 @@ func (s *Service) ListMessages(ctx context.Context, conversationID string, p Pag
 		rows = rows[:p.Limit]
 	}
 	out := make([]Message, 0, len(rows))
+	ptrs := make([]*Message, 0, len(rows))
 	for _, r := range rows {
 		out = append(out, msgFromRow(r))
+	}
+	for i := range out {
+		ptrs = append(ptrs, &out[i])
+	}
+	if err := s.withAttachments(ctx, q, ptrs); err != nil {
+		return nil, false, err
 	}
 	if p.After == "" { // queried newest first
 		slices.Reverse(out)
@@ -261,14 +314,15 @@ func (s *Service) ListMessages(ctx context.Context, conversationID string, p Pag
 	return out, hasMore, nil
 }
 
-// ValidateBody trims and checks a message body.
-func ValidateBody(body string) (string, error) {
+// ValidateBody trims and checks a message body. An empty body is allowed only when the
+// message carries attachments (allowEmpty).
+func ValidateBody(body string, allowEmpty bool) (string, error) {
 	body = strings.TrimSpace(body)
 	if !utf8.ValidString(body) {
 		return "", httpx.Validation("Message must be valid text.")
 	}
 	n := utf8.RuneCountInString(body)
-	if n == 0 {
+	if n == 0 && !allowEmpty {
 		return "", httpx.Validation("Message cannot be empty.")
 	}
 	if n > MaxBodyRunes {
@@ -286,8 +340,12 @@ func ValidateBody(body string) (string, error) {
 //
 // In the same transaction the sender's side has read up to its own message; an agent reply
 // auto-assigns an unassigned conversation; a customer message reopens a closed one.
-func (s *Service) Send(ctx context.Context, sender users.User, conv Ref, body, clientID string) (Message, bool, error) {
-	body, err := ValidateBody(body)
+func (s *Service) Send(ctx context.Context, sender users.User, conv Ref, body, clientID string, attachmentIDs []string) (Message, bool, error) {
+	ids, err := validateAttachmentIDs(attachmentIDs)
+	if err != nil {
+		return Message{}, false, err
+	}
+	body, err = ValidateBody(body, len(ids) > 0)
 	if err != nil {
 		return Message{}, false, err
 	}
@@ -317,10 +375,20 @@ func (s *Service) Send(ctx context.Context, sender users.User, conv Ref, body, c
 				return httpx.Validation("clientId was already used for another message.")
 			}
 			msg = msgFromRow(sqlc.GetMessageRow(row))
-			return nil
+			return s.withAttachments(ctx, q, []*Message{&msg})
 		}
 		if err != nil {
 			return err
+		}
+		for i, aid := range ids {
+			n, err := q.LinkAttachment(ctx, sqlc.LinkAttachmentParams{
+				MessageID: &id, Position: ptr(int16(i)), ID: aid, UploaderID: sender.ID})
+			if err != nil {
+				return err
+			}
+			if n != 1 {
+				return errAttachmentUnavailable
+			}
 		}
 		row, err := q.GetMessage(ctx, id)
 		if err != nil {
@@ -344,7 +412,7 @@ func (s *Service) Send(ctx context.Context, sender users.User, conv Ref, body, c
 			return err
 		}
 		msg, created = msgFromRow(row), true
-		return nil
+		return s.withAttachments(ctx, q, []*Message{&msg})
 	})
 	if err != nil {
 		return Message{}, false, err

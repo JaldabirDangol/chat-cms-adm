@@ -1,6 +1,11 @@
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import type { Message } from "../api/schemas";
-import { CHAT_TITLE, previewText, titleWithUnread } from "./unread";
+import {
+	CHAT_TITLE,
+	messageSummary,
+	previewText,
+	titleWithUnread,
+} from "./unread";
 
 export type PermissionState = NotificationPermission | "unsupported";
 
@@ -21,6 +26,8 @@ type Options = {
 	count?: number;
 	/** Notification title when the sender has no name. */
 	fallbackTitle?: string;
+	/** Always use this title instead of the sender's name (customers see the business). */
+	senderTitle?: string;
 	icon?: string;
 };
 
@@ -35,6 +42,7 @@ export function useNotifications(
 		baseTitle = CHAT_TITLE,
 		count,
 		fallbackTitle = "Lucy Queen Zone",
+		senderTitle,
 		icon = "/favicon.svg",
 	}: Options = {},
 ) {
@@ -70,11 +78,14 @@ export function useNotifications(
 			const last = messages[messages.length - 1];
 			if (!last) return;
 			try {
-				const n = new Notification(last.sender.name || fallbackTitle, {
-					body: previewText(last.body),
-					tag: conversationId ?? last.conversationId ?? "lqz-chat",
-					icon,
-				});
+				const n = new Notification(
+					senderTitle || last.sender.name || fallbackTitle,
+					{
+						body: previewText(messageSummary(last)),
+						tag: conversationId ?? last.conversationId ?? "lqz-chat",
+						icon,
+					},
+				);
 				n.onclick = () => {
 					window.focus();
 					onClick?.();
@@ -84,7 +95,7 @@ export function useNotifications(
 				// Some mobile browsers only allow notifications from a service worker.
 			}
 		},
-		[conversationId, fallbackTitle, icon],
+		[conversationId, fallbackTitle, senderTitle, icon],
 	);
 
 	const request = useCallback(async () => {

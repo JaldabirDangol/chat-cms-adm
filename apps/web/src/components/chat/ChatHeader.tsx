@@ -1,49 +1,70 @@
-import type { User } from "@lqz/chat-core/api/schemas";
-import type { PermissionState } from "@lqz/chat-core/chat/useNotifications";
 import type { ConnectionState } from "@lqz/chat-core/realtime";
-import { Avatar, SupportAvatar } from "@lqz/chat-ui/Avatar";
-import { BellIcon, BellOffIcon } from "@lqz/chat-ui/icons";
-import { useOutsideClose } from "@lqz/chat-ui/popover";
-import { useId, useState } from "react";
+import { SupportAvatar } from "@lqz/chat-ui/Avatar";
+import { ChevronLeftIcon, ImageIcon, PanelRightIcon } from "@lqz/chat-ui/icons";
+import { Link } from "@tanstack/react-router";
+import { NoteButton } from "./NoteButton";
 
+/**
+ * Thread header, like the agent inbox's: back to the website (phones), who you
+ * are talking to with their status, and the details panel toggle (below 1280 px).
+ */
 export function ChatHeader({
-	user,
+	userId,
+	supportName,
 	connection,
 	hasConnected,
 	agentsOnline,
-	permission,
-	onEnableNotifications,
-	onSignOut,
-	signingOut,
+	detailsOpen,
+	onOpenDetails,
 }: {
-	user: User;
+	userId: string;
+	/** SUPPORT_NAME from the API. */
+	supportName: string;
 	connection: ConnectionState;
 	hasConnected: boolean;
 	/** Whether any agent is connected; null while unknown. */
 	agentsOnline: boolean | null;
-	permission: PermissionState;
-	onEnableNotifications: () => void;
-	onSignOut: () => void;
-	signingOut: boolean;
+	detailsOpen: boolean;
+	onOpenDetails: () => void;
 }) {
 	return (
-		<header className="flex h-16 shrink-0 items-center gap-3 border-b border-line px-3 sm:px-4">
-			<SupportAvatar className="size-10" />
+		<header className="flex h-16 shrink-0 items-center gap-2 border-b border-line pr-2 pl-1 sm:gap-3 sm:pr-4 sm:pl-4">
+			<Link
+				to="/"
+				aria-label="Back to the website"
+				className="grid size-11 shrink-0 place-items-center rounded-md text-ink-2 hover:bg-surface hover:text-ink md:hidden"
+			>
+				<ChevronLeftIcon />
+			</Link>
+			<SupportAvatar className="size-9" />
 			<div className="min-w-0 flex-1">
-				<h1 className="truncate font-display text-[0.95rem] font-semibold tracking-tight">
-					Lucy Queen Zone Support
-				</h1>
+				<h2 className="truncate font-display text-[0.95rem] font-semibold tracking-tight">
+					{supportName}
+				</h2>
 				<ConnectionStatus
 					state={connection}
 					hasConnected={hasConnected}
 					agentsOnline={agentsOnline}
 				/>
 			</div>
-			<NotificationControl
-				permission={permission}
-				onEnable={onEnableNotifications}
-			/>
-			<UserMenu user={user} onSignOut={onSignOut} signingOut={signingOut} />
+			<NoteButton userId={userId} />
+			<Link
+				to="/chat/gallery"
+				aria-label="Gallery"
+				title="Gallery"
+				className="grid size-11 shrink-0 place-items-center rounded-md text-ink-2 hover:bg-surface hover:text-ink md:hidden"
+			>
+				<ImageIcon />
+			</Link>
+			<button
+				type="button"
+				onClick={onOpenDetails}
+				aria-label="Chat details and settings"
+				aria-expanded={detailsOpen}
+				className="grid size-11 shrink-0 place-items-center rounded-md text-ink-2 hover:bg-surface hover:text-ink xl:hidden"
+			>
+				<PanelRightIcon />
+			</button>
 		</header>
 	);
 }
@@ -54,7 +75,7 @@ export function ChatHeader({
  * the inbox open, not that messages are lost — they wait in the thread).
  * Connection problems take precedence because they affect delivery.
  */
-function ConnectionStatus({
+export function ConnectionStatus({
 	state,
 	hasConnected,
 	agentsOnline,
@@ -108,112 +129,5 @@ function ConnectionStatus({
 			/>
 			<span className="truncate">{view.text}</span>
 		</output>
-	);
-}
-
-function NotificationControl({
-	permission,
-	onEnable,
-}: {
-	permission: PermissionState;
-	onEnable: () => void;
-}) {
-	const [showHelp, setShowHelp] = useState(false);
-	const helpId = useId();
-	const ref = useOutsideClose(showHelp, () => setShowHelp(false));
-
-	if (permission === "unsupported" || permission === "granted") return null;
-
-	if (permission === "default") {
-		return (
-			<button
-				type="button"
-				onClick={onEnable}
-				className="inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-md px-2 text-ink-2 transition-colors hover:bg-surface hover:text-ink sm:px-3"
-				title="Get a notification when the team replies while this tab is in the background"
-			>
-				<BellIcon />
-				<span className="sr-only sm:not-sr-only sm:text-xs">
-					Enable notifications
-				</span>
-			</button>
-		);
-	}
-
-	return (
-		<div ref={ref} className="relative">
-			<button
-				type="button"
-				aria-expanded={showHelp}
-				aria-controls={helpId}
-				onClick={() => setShowHelp((v) => !v)}
-				className="grid min-h-11 min-w-11 place-items-center rounded-md text-ink-2 transition-colors hover:bg-surface hover:text-ink"
-			>
-				<BellOffIcon />
-				<span className="sr-only">Notifications are blocked</span>
-			</button>
-			<div
-				id={helpId}
-				hidden={!showHelp}
-				className="enter absolute top-full right-0 z-10 mt-2 w-64 rounded-md border border-line-strong bg-surface p-4 text-sm leading-relaxed text-ink-2 shadow-2xl shadow-black/40"
-			>
-				<p className="label mb-2 text-ink">Notifications blocked</p>
-				Your browser is blocking notifications for this site. To turn them on,
-				open the site settings (the icon left of the address bar) and allow
-				notifications, then reload.
-			</div>
-		</div>
-	);
-}
-
-function UserMenu({
-	user,
-	onSignOut,
-	signingOut,
-}: {
-	user: User;
-	onSignOut: () => void;
-	signingOut: boolean;
-}) {
-	const [open, setOpen] = useState(false);
-	const menuId = useId();
-	const ref = useOutsideClose(open, () => setOpen(false));
-
-	return (
-		<div ref={ref} className="relative">
-			<button
-				type="button"
-				aria-expanded={open}
-				aria-controls={menuId}
-				onClick={() => setOpen((v) => !v)}
-				className="flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-md px-1 transition-colors hover:bg-surface sm:pr-3 sm:pl-1.5"
-			>
-				<Avatar name={user.name} src={user.avatarUrl} className="size-8" />
-				<span className="hidden max-w-32 truncate text-sm text-ink sm:block">
-					{user.name}
-				</span>
-				<span className="sr-only">Account menu</span>
-			</button>
-			<div
-				id={menuId}
-				hidden={!open}
-				className="enter absolute top-full right-0 z-10 mt-2 w-64 rounded-md border border-line-strong bg-surface p-1.5 shadow-2xl shadow-black/40"
-			>
-				<div className="px-3 py-2.5">
-					<p className="label">Signed in as</p>
-					<p className="mt-1.5 truncate text-sm text-ink">{user.name}</p>
-					<p className="truncate text-xs text-ink-2">{user.email}</p>
-				</div>
-				<div className="my-1 h-px bg-line" />
-				<button
-					type="button"
-					onClick={onSignOut}
-					disabled={signingOut}
-					className="flex min-h-11 w-full items-center rounded-[4px] px-3 text-left text-sm text-ink transition-colors hover:bg-bg-2 disabled:opacity-60"
-				>
-					{signingOut ? "Signing out…" : "Sign out"}
-				</button>
-			</div>
-		</div>
 	);
 }

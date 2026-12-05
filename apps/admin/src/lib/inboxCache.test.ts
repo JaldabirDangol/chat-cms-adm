@@ -6,8 +6,11 @@ import { QueryClient } from "@tanstack/react-query";
 import {
 	applyAgentPresence,
 	applyConversation,
+	applyCustomerPresence,
 	applyMessage,
 	patchConversation,
+	setOpenConversation,
+	visibleInView,
 } from "./inboxCache";
 import { inboxKeys } from "./inboxQueries";
 
@@ -26,6 +29,8 @@ function conv(
 			name: `Cust ${id}`,
 			email: `${id}@x.co`,
 			avatarUrl: null,
+			nickname: null,
+			scamAlert: false,
 		},
 		status: "open",
 		assignedAgent: null,
@@ -73,19 +78,38 @@ describe("applyConversation across cached views", () => {
 		).toBe(ME);
 	});
 
-	test("close moves to Closed; a new conversation appears where it belongs", () => {
+	test("closed conversations stay listed; a new conversation appears where it belongs", () => {
 		const qc = new QueryClient();
 		seed(qc, "all", [conv("a", 10)]);
-		seed(qc, "closed", []);
 		applyConversation(
 			qc,
 			ME,
 			conv("a", 10, { status: "closed", closedAt: at(12) }),
 		);
-		expect(ids(qc, "all")).toEqual([]);
-		expect(ids(qc, "closed")).toEqual(["a"]);
+		expect(ids(qc, "all")).toEqual(["a"]);
 		applyConversation(qc, ME, conv("n", 13));
-		expect(ids(qc, "all")).toEqual(["n"]);
+		expect(ids(qc, "all")).toEqual(["n", "a"]);
+	});
+
+	test("Unread: read conversations leave, except the open one", () => {
+		const qc = new QueryClient();
+		seed(qc, "unread", [
+			conv("a", 10, { unreadCount: 1 }),
+			conv("b", 9, { unreadCount: 2 }),
+		]);
+		setOpenConversation("a");
+		applyConversation(qc, ME, conv("a", 10, { unreadCount: 0 }));
+		applyConversation(qc, ME, conv("b", 9, { unreadCount: 0 }));
+		expect(ids(qc, "unread")).toEqual(["a"]);
+		// New unread conversation arrives; a read one that is not open never joins.
+		applyConversation(qc, ME, conv("c", 11, { unreadCount: 1 }));
+		applyConversation(qc, ME, conv("d", 12));
+		expect(ids(qc, "unread")).toEqual(["c", "a"]);
+		setOpenConversation(null);
+		const a = conv("a", 10, { unreadCount: 0 });
+		expect(visibleInView(a, "unread", null)).toBe(false);
+		expect(visibleInView(a, "unread", "a")).toBe(true);
+		expect(visibleInView(a, "all", null)).toBe(true);
 	});
 
 	test("search lists only take matches", () => {
@@ -95,9 +119,29 @@ describe("applyConversation across cached views", () => {
 		expect(ids(qc, "all", "zed")).toEqual([]);
 		applyConversation(qc, ME, {
 			...conv("z", 10),
-			customer: { id: "u", name: "Zed", email: "z@x.co", avatarUrl: null },
+			customer: {
+				id: "u",
+				name: "Zed",
+				email: "z@x.co",
+				avatarUrl: null,
+				nickname: null,
+				scamAlert: false,
+			},
 		});
 		expect(ids(qc, "all", "zed")).toEqual(["z"]);
+		// Nickname search, like the server.
+		applyConversation(qc, ME, {
+			...conv("n", 11),
+			customer: {
+				id: "n",
+				name: "Ann",
+				email: "a@x.co",
+				avatarUrl: null,
+				nickname: "Zed's friend",
+				scamAlert: false,
+			},
+		});
+		expect(ids(qc, "all", "zed")).toEqual(["n", "z"]);
 	});
 });
 
@@ -120,6 +164,7 @@ describe("applyMessage", () => {
 				role: "customer" as const,
 			},
 			body: "hi",
+			attachments: [],
 			createdAt: at(11),
 		};
 		expect(applyMessage(qc, ME, m).map((x) => x.id)).toEqual(["m1"]);
@@ -144,6 +189,7 @@ describe("applyMessage", () => {
 			clientId: null,
 			sender: { id: "u", name: "U", avatarUrl: null, role: "customer" },
 			body: "x",
+			attachments: [],
 			createdAt: at(1),
 		});
 		expect(ids(qc, "all")).toEqual([]);
@@ -165,4 +211,16 @@ test("patchConversation clears unread locally; agent presence", () => {
 	expect(
 		qc.getQueryData<{ online: boolean }[]>(inboxKeys.agents(ME))?.[0]?.online,
 	).toBe(true);
+});
+
+test("customer presence updates the loaded online list only", () => {
+	const qc = new QueryClient();
+	applyCustomerPresence(qc, ME, "c1", true);
+	expect(qc.getQueryData(inboxKeys.onlineCustomers(ME))).toBeUndefined();
+	qc.setQueryData<string[]>(inboxKeys.onlineCustomers(ME), ["c0"]);
+	applyCustomerPresence(qc, ME, "c1", true);
+	applyCustomerPresence(qc, ME, "c1", true);
+	expect(qc.getQueryData(inboxKeys.onlineCustomers(ME))).toEqual(["c0", "c1"]);
+	applyCustomerPresence(qc, ME, "c0", false);
+	expect(qc.getQueryData(inboxKeys.onlineCustomers(ME))).toEqual(["c1"]);
 });

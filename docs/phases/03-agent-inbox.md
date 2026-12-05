@@ -105,6 +105,20 @@ opening it shows “Seen” to the customer; typing both ways; agent reply live 
 auto-assigned; agent sees “Seen”; close → Closed view, reopen; `e` shortcut; customer message
 auto-reopens; launcher badge; screenshots at 1440/1024/375 (admin) and 1440/375 (customer).
 
+### Dashboard (added 2026-12-05)
+
+Rail item → `/dashboard` (full width, no list). Contract [../api/stats-v1.md](../api/stats-v1.md).
+Sections: who texted us (today hero, week, month; delta vs the same elapsed time of the
+previous period), right now (waiting, unread, unassigned, all-time customers), people per day
+(30 days, today in the accent), busiest hours (peak in the accent), first reply time (median,
+answered of waits), team this week. Charts are single-series HTML columns with hover tooltips
+and a "Show as table" view; loading skeleton, error + retry, empty states.
+
+### Gallery (added 2026-12-05)
+
+Owner's request: photos in team-named categories, managed in the inbox (rail **Gallery**),
+shown to signed-in customers at `/chat/gallery`. Contract [../api/gallery-v1.md](../api/gallery-v1.md).
+
 ### Not done yet
 
 - Two-agent E2E split (assignment between agents was unit-tested, not driven in a browser).

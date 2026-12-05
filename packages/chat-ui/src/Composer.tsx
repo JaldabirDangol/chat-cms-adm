@@ -1,5 +1,11 @@
-import { MAX_MESSAGE_LENGTH } from "@lqz/chat-core/api/schemas";
 import {
+	ATTACHMENT_ACCEPT,
+	type Attachment,
+	MAX_MESSAGE_LENGTH,
+} from "@lqz/chat-core/api/schemas";
+import {
+	type ClipboardEvent,
+	type DragEvent,
 	type FormEvent,
 	type KeyboardEvent,
 	type Ref,
@@ -10,9 +16,10 @@ import {
 	useRef,
 	useState,
 } from "react";
+import { AttachmentTray, useAttachmentDraft } from "./AttachmentTray";
 import { EmojiPicker } from "./EmojiPicker";
 import { insertAtCursor } from "./emoji";
-import { SendIcon, SmileIcon } from "./icons";
+import { PaperclipIcon, SendIcon, SmileIcon } from "./icons";
 import { useOutsideClose } from "./popover";
 
 /** Show the counter once the draft is this close to the limit. */
@@ -27,7 +34,8 @@ export type ComposerHandle = { focus: () => void };
  * Message composer. Enter sends, Shift+Enter adds a line. Sending never
  * blocks: the message is queued in the outbox and appears instantly, and
  * focus stays in the textarea. The emoji button opens a small picker that
- * inserts at the caret.
+ * inserts at the caret. Files (button, paste or drop) upload right away and
+ * are sent with the next message; a message may be files only.
  */
 export function Composer({
 	onSend,
@@ -40,7 +48,7 @@ export function Composer({
 	className = "",
 }: {
 	/** Returns a validation message, or null when the message was queued. */
-	onSend: (text: string) => string | null;
+	onSend: (text: string, attachments: Attachment[]) => string | null;
 	/** Accessible name of the textarea. */
 	label: string;
 	placeholder?: string;
@@ -65,7 +73,11 @@ export function Composer({
 	const pickerId = `${id}-emoji`;
 	const length = text.length;
 	const over = length > MAX_MESSAGE_LENGTH;
-	const empty = text.trim().length === 0;
+	const draft = useAttachmentDraft();
+	const fileInput = useRef<HTMLInputElement>(null);
+	const [dragging, setDragging] = useState(false);
+	const empty = text.trim().length === 0 && draft.ready.length === 0;
+	const blocked = draft.uploading || draft.failed;
 
 	useImperativeHandle(handle, () => ({ focus: () => ref.current?.focus() }));
 
@@ -115,13 +127,14 @@ export function Composer({
 	};
 
 	const submit = () => {
-		if (empty || over) return;
-		const problem = onSend(text);
+		if (empty || over || blocked) return;
+		const problem = onSend(text, draft.ready);
 		if (problem) {
 			setError(problem);
 			return;
 		}
 		setText("");
+		draft.clear();
 		setError(null);
 		selection.current = null;
 		onStopTyping?.();
@@ -135,6 +148,40 @@ export function Composer({
 		pendingCaret.current = next.cursor;
 		update(next.value);
 	};
+
+	const onPaste = (e: ClipboardEvent<HTMLTextAreaElement>) => {
+		const files = [...e.clipboardData.files];
+		if (files.length === 0) return;
+		e.preventDefault();
+		draft.add(files);
+	};
+
+	const hasFiles = (e: DragEvent) => e.dataTransfer.types.includes("Files");
+	const onDragOver = (e: DragEvent<HTMLFormElement>) => {
+		if (!hasFiles(e)) return;
+		e.preventDefault();
+		setDragging(true);
+	};
+	const onDragLeave = (e: DragEvent<HTMLFormElement>) => {
+		if (!e.currentTarget.contains(e.relatedTarget as Node | null))
+			setDragging(false);
+	};
+	const onDrop = (e: DragEvent<HTMLFormElement>) => {
+		if (!hasFiles(e)) return;
+		e.preventDefault();
+		setDragging(false);
+		draft.add(e.dataTransfer.files);
+		ref.current?.focus();
+	};
+
+	const status =
+		error ??
+		draft.notice ??
+		(draft.uploading
+			? "Uploading…"
+			: draft.failed
+				? "Remove or retry the files that failed to send."
+				: null);
 
 	const onSubmit = (e: FormEvent) => {
 		e.preventDefault();
@@ -151,9 +198,49 @@ export function Composer({
 	return (
 		<form
 			onSubmit={onSubmit}
-			className={`shrink-0 border-t border-line px-3 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-4 ${className}`}
+			onDragOver={onDragOver}
+			onDragLeave={onDragLeave}
+			onDrop={onDrop}
+			className={`relative shrink-0 border-t border-line px-3 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-4 ${className}`}
 		>
+			{dragging && (
+				<div
+					aria-hidden="true"
+					className="pointer-events-none absolute inset-1 z-20 grid place-items-center rounded-lg border-2 border-dashed border-accent/70 bg-bg/85 font-mono text-[0.8125rem] text-accent"
+				>
+					Drop files to attach
+				</div>
+			)}
+			<AttachmentTray
+				files={draft.files}
+				onRemove={draft.remove}
+				onRetry={draft.retry}
+			/>
 			<div className="flex items-end gap-2">
+				<input
+					ref={fileInput}
+					type="file"
+					multiple
+					accept={ATTACHMENT_ACCEPT}
+					tabIndex={-1}
+					className="sr-only"
+					aria-hidden="true"
+					onChange={(e) => {
+						if (e.target.files) draft.add(e.target.files);
+						e.target.value = "";
+						ref.current?.focus();
+					}}
+				/>
+				<button
+					type="button"
+					aria-label="Attach photos or files"
+					title="Attach photos or files"
+					onMouseDown={(e) => e.preventDefault()}
+					onClick={() => fileInput.current?.click()}
+					className="grid size-11 shrink-0 place-items-center rounded-lg text-ink-2 transition-colors hover:bg-surface hover:text-ink"
+				>
+					<PaperclipIcon />
+				</button>
 				<div ref={pickerRef} className="relative shrink-0">
 					<button
 						type="button"
@@ -220,6 +307,7 @@ export function Composer({
 						onStopTyping?.();
 					}}
 					onKeyDown={onKeyDown}
+					onPaste={onPaste}
 					placeholder={placeholder}
 					aria-describedby={`${id}-meta`}
 					aria-invalid={over || undefined}
@@ -228,7 +316,7 @@ export function Composer({
 				/>
 				<button
 					type="submit"
-					disabled={empty || over}
+					disabled={empty || over || blocked}
 					// Keep focus (and the mobile keyboard) in the textarea.
 					onMouseDown={(e) => e.preventDefault()}
 					aria-label="Send message"
@@ -241,8 +329,11 @@ export function Composer({
 				id={`${id}-meta`}
 				className="mt-1.5 flex min-h-4 items-center justify-between gap-3 px-1 font-mono text-[0.6875rem] text-ink-2"
 			>
-				<span aria-live="polite" className={error ? "text-error" : ""}>
-					{error ?? (
+				<span
+					aria-live="polite"
+					className={error || draft.notice || draft.failed ? "text-error" : ""}
+				>
+					{status ?? (
 						<span className="hidden md:inline">
 							Enter to send · Shift + Enter for a new line
 						</span>

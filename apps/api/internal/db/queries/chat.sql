@@ -19,6 +19,7 @@ SELECT id, customer_id FROM conversations WHERE id = $1;
 SELECT c.id, c.customer_id, c.status, c.last_message_at, c.created_at, c.closed_at,
        c.customer_last_read_message_id, c.agent_last_read_message_id,
        u.email AS customer_email, u.name AS customer_name, u.avatar_url AS customer_avatar_url,
+       cn.nickname AS customer_nickname, (cn.scam_flagged_at IS NOT NULL)::boolean AS customer_scam_alert,
        ag.id AS agent_id, ag.name AS agent_name, ag.avatar_url AS agent_avatar_url,
        lm.id AS last_id, lm.client_id AS last_client_id, lm.body AS last_body, lm.created_at AS last_created_at,
        ls.id AS last_sender_id, ls.name AS last_sender_name, ls.avatar_url AS last_sender_avatar_url,
@@ -31,6 +32,7 @@ SELECT c.id, c.customer_id, c.status, c.last_message_at, c.created_at, c.closed_
           AND (ar.id IS NULL OR (m.created_at, m.id) > (ar.created_at, ar.id)))::int AS agent_unread
 FROM conversations c
 JOIN users u ON u.id = c.customer_id
+LEFT JOIN customer_notes cn ON cn.customer_id = c.customer_id
 LEFT JOIN users ag ON ag.id = c.assigned_agent_id
 LEFT JOIN messages lm ON lm.id = (SELECT m.id FROM messages m WHERE m.conversation_id = c.id
                                   ORDER BY m.created_at DESC, m.id DESC LIMIT 1)
@@ -45,6 +47,7 @@ WHERE c.id = $1;
 SELECT c.id, c.customer_id, c.status, c.last_message_at, c.created_at, c.closed_at,
        c.customer_last_read_message_id, c.agent_last_read_message_id,
        u.email AS customer_email, u.name AS customer_name, u.avatar_url AS customer_avatar_url,
+       cn.nickname AS customer_nickname, (cn.scam_flagged_at IS NOT NULL)::boolean AS customer_scam_alert,
        ag.id AS agent_id, ag.name AS agent_name, ag.avatar_url AS agent_avatar_url,
        lm.id AS last_id, lm.client_id AS last_client_id, lm.body AS last_body, lm.created_at AS last_created_at,
        ls.id AS last_sender_id, ls.name AS last_sender_name, ls.avatar_url AS last_sender_avatar_url,
@@ -57,6 +60,7 @@ SELECT c.id, c.customer_id, c.status, c.last_message_at, c.created_at, c.closed_
           AND (ar.id IS NULL OR (m.created_at, m.id) > (ar.created_at, ar.id)))::int AS agent_unread
 FROM conversations c
 JOIN users u ON u.id = c.customer_id
+LEFT JOIN customer_notes cn ON cn.customer_id = c.customer_id
 LEFT JOIN users ag ON ag.id = c.assigned_agent_id
 LEFT JOIN messages lm ON lm.id = (SELECT m.id FROM messages m WHERE m.conversation_id = c.id
                                   ORDER BY m.created_at DESC, m.id DESC LIMIT 1)
@@ -64,19 +68,23 @@ LEFT JOIN users ls ON ls.id = lm.sender_id
 LEFT JOIN messages cr ON cr.id = c.customer_last_read_message_id
 LEFT JOIN messages ar ON ar.id = c.agent_last_read_message_id
 WHERE c.last_message_at IS NOT NULL
-  AND c.status = sqlc.arg(status)
+  AND (NOT sqlc.arg(unread_only)::bool OR EXISTS (
+       SELECT 1 FROM messages m
+       WHERE m.conversation_id = c.id AND m.sender_id = c.customer_id
+         AND (ar.id IS NULL OR (m.created_at, m.id) > (ar.created_at, ar.id))))
   AND (NOT sqlc.arg(unassigned_only)::bool OR c.assigned_agent_id IS NULL)
   AND (sqlc.narg(assignee)::uuid IS NULL OR c.assigned_agent_id = sqlc.narg(assignee)::uuid)
-  AND (sqlc.narg(pattern)::text IS NULL OR u.name ILIKE sqlc.narg(pattern)::text OR u.email ILIKE sqlc.narg(pattern)::text)
+  AND (sqlc.narg(pattern)::text IS NULL OR u.name ILIKE sqlc.narg(pattern)::text OR u.email ILIKE sqlc.narg(pattern)::text
+       OR cn.nickname ILIKE sqlc.narg(pattern)::text)
   AND (sqlc.narg(cursor_at)::timestamptz IS NULL
        OR (c.last_message_at, c.id) < (sqlc.narg(cursor_at)::timestamptz, sqlc.narg(cursor_id)::uuid))
 ORDER BY c.last_message_at DESC, c.id DESC
 LIMIT sqlc.arg(row_limit);
 
 -- name: CountInbox :one
--- Open conversations with messages, as in the list views; unread = the team has unread
--- customer messages.
-SELECT count(*)::int AS all_open,
+-- Conversations with messages (open and closed), as in the list views; unread = the team has
+-- unread customer messages.
+SELECT count(*)::int AS all_conversations,
        count(*) FILTER (WHERE c.assigned_agent_id IS NULL)::int AS unassigned,
        count(*) FILTER (WHERE c.assigned_agent_id = sqlc.arg(agent_id)::uuid)::int AS mine,
        count(*) FILTER (WHERE EXISTS (
@@ -85,7 +93,7 @@ SELECT count(*)::int AS all_open,
              AND (ar.id IS NULL OR (m.created_at, m.id) > (ar.created_at, ar.id))))::int AS unread
 FROM conversations c
 LEFT JOIN messages ar ON ar.id = c.agent_last_read_message_id
-WHERE c.status = 'open' AND c.last_message_at IS NOT NULL;
+WHERE c.last_message_at IS NOT NULL;
 
 -- name: AssignConversation :execrows
 UPDATE conversations SET assigned_agent_id = sqlc.narg(agent_id)

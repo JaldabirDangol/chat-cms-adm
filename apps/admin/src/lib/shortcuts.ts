@@ -1,13 +1,12 @@
 /**
  * Inbox keyboard shortcuts (docs/design/UI_SPECS.md): j/k next/previous
- * conversation, Enter focus the composer, e close/reopen, a assign to me,
+ * conversation, Enter focus the composer, a assign to me,
  * Esc back (mobile). Never while typing in a field or with modifiers.
  */
 export type ShortcutAction =
 	| "next"
 	| "prev"
 	| "focusComposer"
-	| "toggleStatus"
 	| "assignToMe"
 	| "back";
 
@@ -76,8 +75,6 @@ export function shortcutFor(e: KeyLike): ShortcutAction | null {
 			const tag = (e.target as ElementLike | null)?.tagName?.toUpperCase();
 			return tag === "BUTTON" || tag === "A" ? null : "focusComposer";
 		}
-		case "e":
-			return "toggleStatus";
 		case "a":
 			return "assignToMe";
 		default:

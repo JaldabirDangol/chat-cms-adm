@@ -33,6 +33,9 @@ func TestParseErrors(t *testing.T) {
 		"agent password only":      {"DATABASE_URL": "x", "AGENT_LOGIN_PASSWORD": "secret"},
 		"bad agent login email":    {"DATABASE_URL": "x", "AGENT_LOGIN_EMAIL": "not an email", "AGENT_LOGIN_PASSWORD": "secret"},
 		"short password on https":  {"DATABASE_URL": "x", "PUBLIC_URL": "https://lqz.example", "AGENT_LOGIN_EMAIL": "a@x.com", "AGENT_LOGIN_PASSWORD": "short"},
+		"bad storage":              {"DATABASE_URL": "x", "STORAGE": "s3"},
+		"spaces without bucket":    {"DATABASE_URL": "x", "STORAGE": "spaces", "SPACES_ENDPOINT": "https://sgp1.digitaloceanspaces.com", "SPACES_REGION": "sgp1", "SPACES_KEY": "k", "SPACES_SECRET": "s"},
+		"spaces on http":           {"DATABASE_URL": "x", "STORAGE": "spaces", "SPACES_ENDPOINT": "http://sgp1.digitaloceanspaces.com", "SPACES_REGION": "sgp1", "SPACES_BUCKET": "b", "SPACES_KEY": "k", "SPACES_SECRET": "s"},
 		"huge agent password":      {"DATABASE_URL": "x", "AGENT_LOGIN_EMAIL": "a@x.com", "AGENT_LOGIN_PASSWORD": strings.Repeat("p", 201)},
 	}
 	for name, m := range cases {
@@ -94,5 +97,34 @@ func TestOriginsAndSecureCookies(t *testing.T) {
 	c, _ = parse(env(map[string]string{"DATABASE_URL": "x"}))
 	if c.SecureCookies() {
 		t.Fatal("http dev must not use Secure cookies")
+	}
+}
+
+func TestParseStorage(t *testing.T) {
+	c, err := parse(env(map[string]string{"DATABASE_URL": "x"}))
+	if err != nil || c.Storage != "disk" || c.UploadDir != "./data/uploads" {
+		t.Fatalf("defaults: %+v %v", c, err)
+	}
+	c, err = parse(env(map[string]string{"DATABASE_URL": "x", "STORAGE": "Spaces",
+		"SPACES_ENDPOINT": "https://sgp1.digitaloceanspaces.com/", "SPACES_REGION": "sgp1",
+		"SPACES_BUCKET": "lqz", "SPACES_KEY": "k", "SPACES_SECRET": "s"}))
+	if err != nil || c.Storage != "spaces" || c.Spaces.Endpoint != "https://sgp1.digitaloceanspaces.com" || c.Spaces.Prefix != "attachments/" {
+		t.Fatalf("spaces: %+v %v", c, err)
+	}
+}
+
+func TestParseSupportName(t *testing.T) {
+	c, err := parse(env(map[string]string{"DATABASE_URL": "x"}))
+	if err != nil || c.SupportName != "Lucy Queen Zone" {
+		t.Fatalf("default: %q %v", c.SupportName, err)
+	}
+	c, _ = parse(env(map[string]string{"DATABASE_URL": "x", "SUPPORT_NAME": "  LQZ Team "}))
+	if c.SupportName != "LQZ Team" {
+		t.Fatalf("trimmed: %q", c.SupportName)
+	}
+	for _, bad := range []string{strings.Repeat("x", 61), "a\nb"} {
+		if _, err := parse(env(map[string]string{"DATABASE_URL": "x", "SUPPORT_NAME": bad})); err == nil {
+			t.Errorf("accepted %q", bad)
+		}
 	}
 }

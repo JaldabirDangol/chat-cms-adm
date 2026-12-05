@@ -15,6 +15,9 @@ import (
 // requestTimeout bounds reading and writing ordinary (non-WebSocket) requests.
 const requestTimeout = 30 * time.Second
 
+// transferTimeout bounds attachment uploads and downloads (10 MiB on a slow connection).
+const transferTimeout = 3 * time.Minute
+
 func securityHeaders(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		h := w.Header()
@@ -33,9 +36,13 @@ func securityHeaders(next http.Handler) http.Handler {
 func deadlines(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != "/api/ws" {
+			d := requestTimeout
+			if strings.HasPrefix(r.URL.Path, "/api/attachments") {
+				d = transferTimeout
+			}
 			rc := http.NewResponseController(w)
-			_ = rc.SetReadDeadline(time.Now().Add(requestTimeout))
-			_ = rc.SetWriteDeadline(time.Now().Add(requestTimeout))
+			_ = rc.SetReadDeadline(time.Now().Add(d))
+			_ = rc.SetWriteDeadline(time.Now().Add(d))
 		}
 		next.ServeHTTP(w, r)
 	})

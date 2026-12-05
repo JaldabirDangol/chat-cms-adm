@@ -34,7 +34,11 @@ export function compareConversations(a: Conversation, b: Conversation): number {
 	return a.id < b.id ? 1 : a.id > b.id ? -1 : 0;
 }
 
-/** Whether a conversation belongs in a view (mirrors the server filter). */
+/**
+ * Whether a conversation belongs in a view (mirrors the server filter). Every
+ * view covers open and closed conversations; `unread` = the team has unread
+ * customer messages.
+ */
 export function matchesView(
 	c: Conversation,
 	view: InboxView,
@@ -43,24 +47,25 @@ export function matchesView(
 	// Conversations without any message are excluded from every list.
 	if (!c.lastMessageAt && !c.lastMessage) return false;
 	switch (view) {
-		case "closed":
-			return c.status === "closed";
 		case "all":
-			return c.status === "open";
+			return true;
+		case "unread":
+			return c.unreadCount > 0;
 		case "unassigned":
-			return c.status === "open" && c.assignedAgent === null;
+			return c.assignedAgent === null;
 		case "mine":
-			return c.status === "open" && c.assignedAgent?.id === myId;
+			return c.assignedAgent?.id === myId;
 	}
 }
 
-/** Case-insensitive "contains" on customer name or email, like the server. */
+/** Case-insensitive "contains" on customer name, email or nickname, like the server. */
 export function matchesQuery(c: Conversation, q: string): boolean {
 	const needle = q.trim().toLowerCase();
 	if (!needle) return true;
 	return (
 		c.customer.name.toLowerCase().includes(needle) ||
-		c.customer.email.toLowerCase().includes(needle)
+		c.customer.email.toLowerCase().includes(needle) ||
+		(c.customer.nickname?.toLowerCase().includes(needle) ?? false)
 	);
 }
 

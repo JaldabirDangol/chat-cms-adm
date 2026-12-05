@@ -9,6 +9,7 @@ import (
 	"context"
 	"encoding/json"
 	"log/slog"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -50,6 +51,8 @@ type Hub struct {
 	IdleTimeout      time.Duration
 	PresenceDebounce time.Duration
 	Directory        Directory // typing frames are ignored while nil
+	// SupportName replaces agents' names in frames sent to customers.
+	SupportName string
 
 	log     *slog.Logger
 	mu      sync.Mutex
@@ -59,10 +62,14 @@ type Hub struct {
 
 	// Presence (guarded by mu): live sockets per agent, the agentsOnline value customers were
 	// last told, and the pending debounced "offline" notification.
-	agentConns    map[string]int
-	customersSee  bool
-	offlineTimer  *time.Timer
-	offlineSeqNum uint64
+	agentConns map[string]int
+	// Customers: live sockets, who agents were told is online, pending offline notices.
+	customerConns  map[string]int
+	customerShown  map[string]bool
+	customerTimers map[string]*time.Timer
+	customersSee   bool
+	offlineTimer   *time.Timer
+	offlineSeqNum  uint64
 }
 
 // NewHub creates a hub with default settings.
@@ -72,6 +79,7 @@ func NewHub(log *slog.Logger) *Hub {
 		PingInterval: DefaultPingInterval, IdleTimeout: DefaultIdleTimeout,
 		PresenceDebounce: DefaultPresenceDebounce,
 		log:              log, clients: map[*client]struct{}{}, agentConns: map[string]int{},
+		customerConns: map[string]int{}, customerShown: map[string]bool{}, customerTimers: map[string]*time.Timer{},
 	}
 }
 
@@ -150,6 +158,16 @@ func (h *Hub) register(c *client) bool {
 		if h.agentConns[c.userID] == 1 {
 			h.agentPresenceLocked(c.userID, true)
 		}
+	} else {
+		h.customerConns[c.userID]++
+		if t := h.customerTimers[c.userID]; t != nil {
+			t.Stop()
+			delete(h.customerTimers, c.userID)
+		}
+		if !h.customerShown[c.userID] {
+			h.customerShown[c.userID] = true
+			h.customerPresenceLocked(c.userID, true)
+		}
 	}
 	return true
 }
@@ -169,7 +187,53 @@ func (h *Hub) unregister(c *client) {
 			delete(h.agentConns, c.userID)
 			h.agentPresenceLocked(c.userID, false)
 		}
+	} else {
+		h.customerConns[c.userID]--
+		if h.customerConns[c.userID] <= 0 {
+			delete(h.customerConns, c.userID)
+			if h.customerShown[c.userID] && h.customerTimers[c.userID] == nil && !h.closed {
+				id := c.userID
+				h.customerTimers[id] = time.AfterFunc(h.PresenceDebounce, func() { h.customerOfflineElapsed(id) })
+			}
+		}
 	}
+}
+
+// customerOfflineElapsed tells agents a customer went offline, unless they reconnected.
+func (h *Hub) customerOfflineElapsed(id string) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	delete(h.customerTimers, id)
+	if h.closed || h.customerConns[id] > 0 || !h.customerShown[id] {
+		return
+	}
+	delete(h.customerShown, id)
+	h.customerPresenceLocked(id, false)
+}
+
+// customerPresenceLocked tells agents a customer came online or went offline. Caller holds h.mu.
+func (h *Hub) customerPresenceLocked(customerID string, online bool) {
+	b := h.marshal(customerPresenceEvent{Type: "customer.presence", CustomerID: customerID, Online: online})
+	if b == nil {
+		return
+	}
+	for c := range h.clients {
+		if c.agent {
+			c.enqueue(b)
+		}
+	}
+}
+
+// OnlineCustomers returns the customers agents currently see as online, sorted.
+func (h *Hub) OnlineCustomers() []string {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	out := make([]string, 0, len(h.customerShown))
+	for id := range h.customerShown {
+		out = append(out, id)
+	}
+	slices.Sort(out)
+	return out
 }
 
 // Event is a server → client frame for message.created.
@@ -186,6 +250,12 @@ type conversationEvent struct {
 type presenceEvent struct {
 	Type         string `json:"type"`
 	AgentsOnline bool   `json:"agentsOnline"`
+}
+
+type customerPresenceEvent struct {
+	Type       string `json:"type"`
+	CustomerID string `json:"customerId"`
+	Online     bool   `json:"online"`
 }
 
 type agentPresenceEvent struct {
@@ -219,7 +289,7 @@ func (h *Hub) marshal(v any) []byte {
 // the conversation's customer gets theirs.
 func (h *Hub) ConversationUpdated(conv chat.Conversation) {
 	forAgents := h.marshal(conversationEvent{Type: "conversation.updated", Conversation: conv.ForAgent()})
-	forCustomer := h.marshal(conversationEvent{Type: "conversation.updated", Conversation: conv.ForCustomer()})
+	forCustomer := h.marshal(conversationEvent{Type: "conversation.updated", Conversation: conv.ForCustomer(h.SupportName)})
 	if forAgents == nil || forCustomer == nil {
 		return
 	}
@@ -359,14 +429,29 @@ func (h *Hub) typing(ctx context.Context, from *client, data []byte) {
 	}
 	b := h.marshal(typingEvent{Type: "typing", ConversationID: convID, IsTyping: *in.IsTyping,
 		User: typingUser{ID: from.userID, Name: from.name, Role: from.role()}})
-	if b == nil {
+	forCustomer := b
+	if from.agent { // the customer sees the business, not the agent
+		name := h.SupportName
+		if name == "" {
+			name = chat.DefaultSupportName
+		}
+		forCustomer = h.marshal(typingEvent{Type: "typing", ConversationID: convID, IsTyping: *in.IsTyping,
+			User: typingUser{ID: from.userID, Name: name, Role: from.role()}})
+	}
+	if b == nil || forCustomer == nil {
 		return
 	}
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	for c := range h.clients {
-		if c.userID != from.userID && (c.agent || c.userID == customerID) {
+		if c.userID == from.userID {
+			continue
+		}
+		switch {
+		case c.agent:
 			c.enqueue(b)
+		case c.userID == customerID:
+			c.enqueue(forCustomer)
 		}
 	}
 }
@@ -374,15 +459,39 @@ func (h *Hub) typing(ctx context.Context, from *client, data []byte) {
 // MessageCreated implements chat.Publisher: agents get every message, customers only those
 // in their own conversation.
 func (h *Hub) MessageCreated(customerID string, m chat.Message) {
-	b, err := json.Marshal(Event{Type: "message.created", Message: &m})
-	if err != nil {
-		h.log.Error("marshal event", "err", err)
+	forAgents := h.marshal(Event{Type: "message.created", Message: &m})
+	cm := m.ForCustomer(h.SupportName)
+	forCustomer := h.marshal(Event{Type: "message.created", Message: &cm})
+	if forAgents == nil || forCustomer == nil {
 		return
 	}
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	for c := range h.clients {
-		if c.agent || c.userID == customerID {
+		switch {
+		case c.agent:
+			c.enqueue(forAgents)
+		case c.userID == customerID:
+			c.enqueue(forCustomer)
+		}
+	}
+}
+
+type customerUpdatedEvent struct {
+	Type       string `json:"type"`
+	CustomerID string `json:"customerId"`
+}
+
+// CustomerUpdated implements chat.Publisher: agents refetch that customer's profile/notes.
+func (h *Hub) CustomerUpdated(customerID string) {
+	b := h.marshal(customerUpdatedEvent{Type: "customer.updated", CustomerID: customerID})
+	if b == nil {
+		return
+	}
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	for c := range h.clients {
+		if c.agent {
 			c.enqueue(b)
 		}
 	}
@@ -404,6 +513,10 @@ func (h *Hub) Close() {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	h.closed = true
+	for id, t := range h.customerTimers {
+		t.Stop()
+		delete(h.customerTimers, id)
+	}
 	if h.offlineTimer != nil {
 		h.offlineTimer.Stop()
 		h.offlineTimer = nil

@@ -23,6 +23,28 @@ function listParams(key: QueryKey): { view: InboxView; q: string } | null {
 }
 
 /**
+ * The conversation open in the thread pane. In the Unread view it stays in
+ * the list while it is open, even after reading it marks it read (it would
+ * otherwise vanish under the agent's cursor); the list drops it on leave.
+ */
+let openConversationId: string | null = null;
+export function setOpenConversation(id: string | null) {
+	openConversationId = id;
+}
+export function getOpenConversation(): string | null {
+	return openConversationId;
+}
+
+/** Whether a list row should be shown: Unread hides read rows except the open one. */
+export function visibleInView(
+	c: Conversation,
+	view: InboxView,
+	openId: string | null,
+): boolean {
+	return view !== "unread" || c.unreadCount > 0 || c.id === openId;
+}
+
+/**
  * An authoritative conversation (from `conversation.updated` or an action
  * response): store it and move it into / out of / within every cached list.
  */
@@ -37,11 +59,17 @@ export function applyConversation(
 	})) {
 		const params = listParams(key);
 		if (!params) continue;
-		const belongs =
-			matchesView(conv, params.view, uid) && matchesQuery(conv, params.q);
-		qc.setQueryData<InboxPages>(key, (data) =>
-			data ? upsertConversation(data, conv, belongs) : data,
-		);
+		qc.setQueryData<InboxPages>(key, (data) => {
+			if (!data) return data;
+			const keepOpen =
+				params.view === "unread" &&
+				conv.id === openConversationId &&
+				data.pages.some((p) => p.conversations.some((x) => x.id === conv.id));
+			const belongs =
+				(matchesView(conv, params.view, uid) || keepOpen) &&
+				matchesQuery(conv, params.q);
+			return upsertConversation(data, conv, belongs);
+		});
 	}
 }
 
@@ -110,4 +138,21 @@ export function applyAgentPresence(
 	qc.setQueryData<AgentSummary[]>(inboxKeys.agents(uid), (list) =>
 		list?.map((a) => (a.id === agentId ? { ...a, online } : a)),
 	);
+}
+
+/** A customer came online / went offline (`customer.presence`). */
+export function applyCustomerPresence(
+	qc: QueryClient,
+	uid: string,
+	customerId: string,
+	online: boolean,
+) {
+	qc.setQueryData<string[]>(inboxKeys.onlineCustomers(uid), (ids) => {
+		if (!ids) return ids; // not loaded yet: the fetch will include it
+		const has = ids.includes(customerId);
+		if (online === has) return ids;
+		return online
+			? [...ids, customerId]
+			: ids.filter((id) => id !== customerId);
+	});
 }

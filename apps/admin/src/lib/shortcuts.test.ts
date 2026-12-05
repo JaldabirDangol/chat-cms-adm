@@ -15,7 +15,8 @@ describe("shortcutFor", () => {
 	test("maps keys outside fields", () => {
 		expect(shortcutFor({ key: "j", target: body })).toBe("next");
 		expect(shortcutFor({ key: "k", target: body })).toBe("prev");
-		expect(shortcutFor({ key: "e", target: body })).toBe("toggleStatus");
+		// Conversations are no longer closed from the inbox: "e" does nothing.
+		expect(shortcutFor({ key: "e", target: body })).toBeNull();
 		expect(shortcutFor({ key: "a", target: body })).toBe("assignToMe");
 		expect(shortcutFor({ key: "Enter", target: body })).toBe("focusComposer");
 		expect(shortcutFor({ key: "Escape", target: body })).toBe("back");

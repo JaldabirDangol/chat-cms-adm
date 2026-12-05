@@ -57,12 +57,12 @@ func TestHealthAndHeaders(t *testing.T) {
 
 func TestAuthConfig(t *testing.T) {
 	e := newEnv(t)
-	var out map[string]bool
+	var out flags
 	e.anon().call("GET", "/api/auth/config", nil, &out)
 	if out["google"] || !out["devLogin"] || out["passwordLogin"] {
 		t.Fatalf("config: %v", out)
 	}
-	var withPw map[string]bool
+	var withPw flags
 	newEnv(t, withPasswordLogin).anon().call("GET", "/api/auth/config", nil, &withPw)
 	if !withPw["passwordLogin"] {
 		t.Fatalf("config with password login: %v", withPw)
@@ -630,7 +630,7 @@ func TestWebSocketIdleTimeout(t *testing.T) {
 func TestGracefulShutdown(t *testing.T) {
 	e := newEnv(t)
 	c := e.login("shut@example.com", "S")
-	app := NewApp(e.app.Cfg, e.app.Pool, e.app.Log)
+	app := NewApp(e.app.Cfg, e.app.Pool, e.app.Store, e.app.Log)
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
@@ -695,7 +695,7 @@ func TestGoogleSignIn(t *testing.T) {
 	})
 	e.app.Google.TokenURL = tokenSrv.URL
 
-	var cfg map[string]bool
+	var cfg flags
 	e.anon().call("GET", "/api/auth/config", nil, &cfg)
 	if !cfg["google"] {
 		t.Fatal("google not advertised")
@@ -778,4 +778,21 @@ func TestGoogleSignIn(t *testing.T) {
 	if st, _ := off.anon().errCode("GET", "/api/auth/google/start", nil); st != 404 {
 		t.Errorf("disabled google start: %d", st)
 	}
+}
+
+// flags decodes the boolean fields of /api/auth/config (supportName is checked separately).
+type flags map[string]bool
+
+func (f *flags) UnmarshalJSON(b []byte) error {
+	var raw map[string]any
+	if err := json.Unmarshal(b, &raw); err != nil {
+		return err
+	}
+	*f = flags{}
+	for k, v := range raw {
+		if bv, ok := v.(bool); ok {
+			(*f)[k] = bv
+		}
+	}
+	return nil
 }

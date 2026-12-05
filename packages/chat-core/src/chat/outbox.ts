@@ -1,6 +1,11 @@
 import { z } from "zod";
 import { type ApiError, isApiError } from "../api/client";
-import type { Message, User } from "../api/schemas";
+import {
+	type Attachment,
+	attachmentSchema,
+	type Message,
+	type User,
+} from "../api/schemas";
 
 /**
  * Persistent outbox. Every outgoing message is written here (and to
@@ -18,6 +23,8 @@ export type OutboxItem = {
 	 */
 	conversationId?: string;
 	body: string;
+	/** Already uploaded files (ids are sent; the rest renders the pending message). */
+	attachments?: Attachment[];
 	/** When the user pressed send (ISO). Used for ordering and display. */
 	createdAt: string;
 	status: "pending" | "failed";
@@ -31,6 +38,7 @@ const outboxItemSchema = z.object({
 	clientId: z.string().min(1),
 	conversationId: z.string().min(1).optional(),
 	body: z.string(),
+	attachments: z.array(attachmentSchema).optional(),
 	createdAt: z.string(),
 	status: z.enum(["pending", "failed"]),
 	attempts: z.number().int().nonnegative(),
@@ -74,11 +82,13 @@ export function createOutboxItem(
 	clientId: string,
 	now: Date,
 	conversationId?: string,
+	attachments: readonly Attachment[] = [],
 ): OutboxItem {
 	return {
 		clientId,
 		...(conversationId ? { conversationId } : {}),
 		body,
+		...(attachments.length > 0 ? { attachments: [...attachments] } : {}),
 		createdAt: now.toISOString(),
 		status: "pending",
 		attempts: 0,
@@ -171,6 +181,20 @@ export function nextPending(items: readonly OutboxItem[]): OutboxItem | null {
 	return items.find((i) => i.status === "pending") ?? null;
 }
 
+/** The request body for an outbox item. */
+export function sendInput(item: OutboxItem): {
+	body: string;
+	clientId: string;
+	attachmentIds?: string[];
+} {
+	const ids = item.attachments?.map((a) => a.id) ?? [];
+	return {
+		body: item.body,
+		clientId: item.clientId,
+		...(ids.length > 0 ? { attachmentIds: ids } : {}),
+	};
+}
+
 export type SendErrorKind = "retry" | "fail" | "reauth";
 
 /**
@@ -219,6 +243,7 @@ export function toLocalMessage(
 			role: user.role,
 		},
 		body: item.body,
+		attachments: item.attachments ?? [],
 		createdAt: item.createdAt,
 		local: { status: item.status, error: item.error, attempts: item.attempts },
 	};

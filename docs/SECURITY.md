@@ -47,11 +47,19 @@ Baseline that every phase must meet. Review this file when adding endpoints, sto
 
 ## Attachments (phase 4)
 
-- Private Spaces bucket; objects never public. Access via short-lived signed URLs (≤ 5 min)
-  issued only after an authorization check.
-- Content type detected from bytes, allowlist (images, PDF, common docs); SVG/HTML/JS rejected.
-- Size limits; images re-encoded/stripped of EXIF for previews.
-- Storage keys are random; filenames never used as keys.
+Contract: [api/attachments-v1.md](api/attachments-v1.md). Implemented 2026-12-05.
+
+- Storage is private (local disk 0700, or a private Spaces bucket with `x-amz-acl: private`).
+  Files are only served by `GET /api/attachments/{id}` after an authorization check per request
+  (uploader before sending; agents and the conversation's customer after). Everyone else → 404.
+- Content type sniffed from bytes, allowlist (JPEG/PNG/GIF/WebP, PDF, plain text, ZIP);
+  SVG/HTML/XML rejected, including SVG that sniffs as text.
+- 10 MiB per file, 10 per message, 30 uploads / min per user.
+- JPEG EXIF removed except orientation; PNG text/eXIf and WebP EXIF/XMP chunks removed.
+- Downloads: `nosniff`, `Content-Security-Policy: default-src 'none'; sandbox`; non-images as
+  `Content-Disposition: attachment`.
+- Storage keys are the attachment UUID; filenames are display-only (path stripped, control
+  characters removed). Unsent uploads are deleted after 24 h.
 
 ## Secrets
 

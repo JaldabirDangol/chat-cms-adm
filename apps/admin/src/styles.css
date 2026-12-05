@@ -17,9 +17,3 @@
 	}
 }
 
-/* Thin scrollbars in the dense panes. */
-.pane-scroll {
-	scrollbar-width: thin;
-	scrollbar-color: var(--color-line-strong) transparent;
-	overscroll-behavior: contain;
-}

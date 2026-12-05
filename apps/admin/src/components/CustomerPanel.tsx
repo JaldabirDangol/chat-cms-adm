@@ -3,7 +3,9 @@ import { Avatar } from "@lqz/chat-ui/Avatar";
 import { useQuery } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { customerQuery } from "#/lib/inboxQueries";
-import { useInbox } from "./InboxProvider";
+import { CustomerNotes } from "./CustomerNotes";
+import { useCustomerOnline, useInbox } from "./InboxProvider";
+import { ScamBadge } from "./ScamAlert";
 
 const dateFmt = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
 const dateTimeFmt = new Intl.DateTimeFormat(undefined, {
@@ -23,14 +25,28 @@ export function CustomerPanel({
 	const customer = useQuery(customerQuery(user.id, conversation.customer.id));
 	const c = conversation.customer;
 	const a = conversation.assignedAgent;
+	const online = useCustomerOnline(c.id);
 
 	return (
 		<div className="p-5">
 			<div className="flex flex-col items-center text-center">
-				<Avatar name={c.name} src={c.avatarUrl} className="size-16 text-base" />
-				<p className="mt-3 font-display text-lg font-semibold tracking-tight [overflow-wrap:anywhere]">
-					{c.name}
+				<Avatar
+					name={c.name}
+					src={c.avatarUrl}
+					className="size-16 text-base"
+					online={online || undefined}
+				/>
+				<p
+					className={`mt-3 font-display text-lg font-semibold tracking-tight [overflow-wrap:anywhere] ${c.scamAlert ? "text-error" : ""}`}
+				>
+					{c.nickname ?? c.name}
+					{c.scamAlert && <ScamBadge />}
 				</p>
+				{c.nickname && (
+					<p className="text-sm text-ink-2 [overflow-wrap:anywhere]">
+						{c.name}
+					</p>
+				)}
 				<a
 					href={`mailto:${c.email}`}
 					className="mt-0.5 text-sm text-accent-2 [overflow-wrap:anywhere] hover:underline"
@@ -40,18 +56,13 @@ export function CustomerPanel({
 			</div>
 
 			<Section title="Conversation">
-				<Fact label="Status">
+				<Fact label="Customer">
 					<span className="inline-flex items-center gap-1.5">
 						<span
-							className={`size-1.5 rounded-full ${conversation.status === "open" ? "bg-success" : "bg-ink-2"}`}
+							className={`size-1.5 rounded-full ${online ? "bg-success" : "bg-ink-2"}`}
 						/>
-						{conversation.status === "open" ? "Open" : "Closed"}
+						{online ? "Online — chat open" : "Offline"}
 					</span>
-					{conversation.status === "closed" && conversation.closedAt && (
-						<span className="block text-xs text-ink-2">
-							{fmt(conversation.closedAt, true)}
-						</span>
-					)}
 				</Fact>
 				<Fact label="Assignee">
 					{a ? (
@@ -102,6 +113,17 @@ export function CustomerPanel({
 					</>
 				)}
 			</Section>
+
+			{customer.data && (
+				<section className="mt-7 border-t border-line pt-5">
+					<h2 className="label mb-3">Notes</h2>
+					<CustomerNotes
+						customerId={c.id}
+						conversationId={conversation.id}
+						notes={customer.data.notes}
+					/>
+				</section>
+			)}
 		</div>
 	);
 }

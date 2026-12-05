@@ -15,6 +15,7 @@ import (
 	"lqz/api/internal/config"
 	"lqz/api/internal/db"
 	"lqz/api/internal/server"
+	"lqz/api/internal/storage"
 )
 
 // version is set at build time with -ldflags "-X main.version=...".
@@ -63,14 +64,19 @@ func run() error {
 		return err
 	}
 
-	app := server.NewApp(cfg, pool, log)
+	store, err := storage.FromConfig(cfg)
+	if err != nil {
+		return err
+	}
+	app := server.NewApp(cfg, pool, store, log)
+	go app.Chat.RunSweeper(ctx, time.Hour)
 	ln, err := net.Listen("tcp", cfg.Addr)
 	if err != nil {
 		return err
 	}
 	log.Info("listening", "addr", ln.Addr().String(), "public_url", cfg.PublicURL, "admin_url", cfg.AdminURL, "version", version,
 		"google", app.Google != nil, "dev_login", cfg.DevLogin,
-		"password_login", cfg.PasswordLoginEnabled(), "agents", len(cfg.AgentEmails))
+		"password_login", cfg.PasswordLoginEnabled(), "agents", len(cfg.AgentEmails), "storage", cfg.Storage)
 	if cfg.DevLogin {
 		log.Warn("DEV_LOGIN is enabled: anyone can sign in as any email. Never enable it in production.")
 	}

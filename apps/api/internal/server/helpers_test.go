@@ -44,7 +44,7 @@ func newEnv(t *testing.T, mutate ...func(*config.Config)) *env {
 	for _, m := range mutate {
 		m(cfg)
 	}
-	app := NewApp(cfg, pool, testutil.Logger())
+	app := NewApp(cfg, pool, testStore(t), testutil.Logger())
 	srv := httptest.NewServer(app.Handler())
 	t.Cleanup(func() {
 		app.Hub.Close()
@@ -214,6 +214,7 @@ type wsEvent struct {
 	IsTyping       bool
 	AgentsOnline   *bool
 	AgentID        string
+	CustomerID     string
 	Online         *bool
 }
 

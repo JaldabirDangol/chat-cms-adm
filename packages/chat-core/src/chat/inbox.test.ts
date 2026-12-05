@@ -48,15 +48,18 @@ describe("ordering and filters", () => {
 			assignedAgent: { id: AGENT_2, name: "Kim", avatarUrl: null },
 		});
 		const closed = withMsg("x", t(1), { status: "closed" as const });
+		const unread = withMsg("u", t(1), { unreadCount: 2 });
 		const empty = conv("e", null);
 		const v = (c: Conversation) =>
-			(["all", "unassigned", "mine", "closed"] as const).filter((view) =>
+			(["all", "unread", "unassigned", "mine"] as const).filter((view) =>
 				matchesView(c, view, AGENT),
 			);
 		expect(v(open)).toEqual(["all", "unassigned"]);
 		expect(v(mine)).toEqual(["all", "mine"]);
 		expect(v(theirs)).toEqual(["all"]);
-		expect(v(closed)).toEqual(["closed"]);
+		// Closed conversations stay in the views (the inbox no longer closes them).
+		expect(v(closed)).toEqual(["all", "unassigned"]);
+		expect(v(unread)).toEqual(["all", "unread", "unassigned"]);
 		expect(v(empty)).toEqual([]);
 	});
 
