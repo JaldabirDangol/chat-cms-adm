@@ -24,6 +24,7 @@ const purgeBatch = 500
 // Settings are the team-wide settings.
 type Settings struct {
 	ChatRetentionMonths *int       `json:"chatRetentionMonths"`
+	LiveWinsBanner      bool       `json:"liveWinsBanner"`
 	UpdatedAt           *time.Time `json:"updatedAt"`
 	UpdatedBy           *Person    `json:"updatedBy"`
 }
@@ -52,7 +53,7 @@ func (s *Service) Get(ctx context.Context) (Settings, error) {
 	if err != nil {
 		return Settings{}, err
 	}
-	out := Settings{}
+	out := Settings{LiveWinsBanner: r.LiveWinsBanner}
 	if r.ChatRetentionMonths != nil {
 		m := int(*r.ChatRetentionMonths)
 		out.ChatRetentionMonths = &m
@@ -85,6 +86,15 @@ func (s *Service) SetChatRetention(ctx context.Context, by users.User, months *i
 		return Settings{}, err
 	}
 	s.log.Info("chat retention changed", "agent", by.ID, "months", months)
+	return s.Get(ctx)
+}
+
+// SetLiveWinsBanner turns the website's live wins banner on or off (docs/api/live-wins-v1.md).
+func (s *Service) SetLiveWinsBanner(ctx context.Context, by users.User, enabled bool) (Settings, error) {
+	if err := sqlc.New(s.pool).SetLiveWinsBanner(ctx, sqlc.SetLiveWinsBannerParams{Enabled: enabled, UpdatedBy: &by.ID}); err != nil {
+		return Settings{}, err
+	}
+	s.log.Info("live wins banner changed", "agent", by.ID, "enabled", enabled)
 	return s.Get(ctx)
 }
 

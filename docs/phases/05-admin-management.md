@@ -19,6 +19,8 @@ Status: ⬜ planned. Depends on phase 3.
   ✅ 2026-12-06 (early, owner's request): Settings page with **chat history retention**
   ([api/settings-v1.md](../api/settings-v1.md)). Any agent can change it until roles exist;
   restrict it to owner/admin when the roles above are built.
+  ✅ 2026-12-06 (early, owner's request): **Live wins banner** switch + **Live** page where
+  agents add/delete wins ([api/live-wins-v1.md](../api/live-wins-v1.md)). Same role note.
 - Confirmation dialogs for every destructive action.
 
 Original brief items "password recovery" and "admin-initiated password reset" are **dropped**:

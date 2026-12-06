@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import {
 	type Attachment,
+	agentLiveWinSchema,
 	agentSummarySchema,
 	authConfigSchema,
 	chatStatusSchema,
@@ -13,11 +14,13 @@ import {
 	galleryPhotoSchema,
 	inboxCountsSchema,
 	isWebUrl,
+	liveWinSchema,
 	MAX_MESSAGE_LENGTH,
 	type Message,
 	messagePageSchema,
 	messageSchema,
 	passwordLoginInputSchema,
+	publicLiveWinsSchema,
 	sendMessageInputSchema,
 	settingsSchema,
 	socketEventSchema,
@@ -537,6 +540,7 @@ describe("gallery schemas", () => {
 	test("settings (settings-v1)", () => {
 		const s = {
 			chatRetentionMonths: 12,
+			liveWinsBanner: false,
 			updatedAt: "2026-12-06T10:00:00Z",
 			updatedBy: { id: "a1", name: "Agent" },
 		};
@@ -547,6 +551,33 @@ describe("gallery schemas", () => {
 		).toBeNull();
 		expect(
 			settingsSchema.safeParse({ ...s, chatRetentionMonths: 5 }).success,
+		).toBe(false);
+	});
+
+	test("live wins (live-wins-v1)", () => {
+		const win = {
+			id: "w1",
+			player: "R***a",
+			game: "Royal Ace",
+			amount: "Rs 5,000",
+			createdAt: "2026-12-06T10:00:00Z",
+		};
+		expect(
+			publicLiveWinsSchema.parse({ enabled: true, wins: [win] }).wins,
+		).toHaveLength(1);
+		expect(
+			agentLiveWinSchema.parse({ ...win, createdBy: null }).createdBy,
+		).toBeNull();
+		expect(liveWinSchema.safeParse({ ...win, player: "" }).success).toBe(false);
+		expect(
+			liveWinSchema.safeParse({ ...win, amount: "9".repeat(31) }).success,
+		).toBe(false);
+		expect(
+			settingsSchema.safeParse({
+				chatRetentionMonths: null,
+				updatedAt: null,
+				updatedBy: null,
+			}).success,
 		).toBe(false);
 	});
 

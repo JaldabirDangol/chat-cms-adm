@@ -43,6 +43,27 @@ Current focus (owner's request): **the website**.
 5. Decide Enter-to-send on mobile (currently sends).
 6. Then **phase 3 — agent inbox** ([phases/03-agent-inbox.md](phases/03-agent-inbox.md)).
 
+## Changed 2026-12-06 — live wins banner (owner's request)
+
+- Inbox: new rail item **Live** (phones: account menu): add a win (player, game, amount, free
+  text; the Player field suggests matching customer names; the Game field suggests the website's games from Mino, then games used before), list of the newest 100, delete
+  with confirmation. **Settings → Live wins banner** switch, off by default.
+- Website: when on and there is at least one win, a scrolling "Live wins" strip above the
+  header on every page except /chat (newest 20, pauses on hover/focus, still + scrollable with
+  reduced motion). Refreshes every minute.
+- Contract [api/live-wins-v1.md](api/live-wins-v1.md); migration **0013**
+  (`live_wins`, `app_settings.live_wins_banner`). Public `GET /api/live-wins` never includes
+  who added a win.
+- Tests: `apps/api/internal/server/livewins_test.go` (off by default, add/clean, public
+  payload, validation, 401/403, delete/404), chat-core schema test, web ticker helper test.
+  Typecheck, lint, tests and builds pass for chat-core, chat-ui, admin and web; `go vet` passes.
+- **Not yet run**: the Go integration tests (5434 does not answer here; run with
+  `TEST_DATABASE_URL=<native db url> make test`). **Restart the API** to apply 0013.
+- **Admin needs `apps/admin/.env`** with the same `MINO_URL` / `MINO_SITE` / `MINO_TOKEN` as
+  the website for game suggestions (see `apps/admin/.env.example`); restart `dev:admin`.
+- Not checked in a browser yet. No real wins are entered by us (owner/agents add them).
+- Also today: home steps have a dotted wave connecting the reel numbers (lg screens).
+
 ## Changed 2026-12-06 — motion on every page, admin included
 
 - Website: `<PageMotion>` (root layout) + `usePageMotion()` per page runs the GSAP reveals on

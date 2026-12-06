@@ -244,11 +244,37 @@ export const settingsSchema = z.object({
 	chatRetentionMonths: z
 		.union([z.literal(3), z.literal(6), z.literal(12), z.literal(24)])
 		.nullable(),
+	liveWinsBanner: z.boolean(),
 	updatedAt: timestamp.nullable(),
 	updatedBy: z.object({ id: z.string(), name: z.string() }).nullable(),
 });
 export type Settings = z.infer<typeof settingsSchema>;
 export const settingsResponseSchema = z.object({ settings: settingsSchema });
+
+/** docs/api/live-wins-v1.md */
+export const LIVE_WIN_LIMITS = { player: 40, game: 60, amount: 30 } as const;
+export const liveWinSchema = z.object({
+	id: z.string(),
+	player: z.string().min(1).max(LIVE_WIN_LIMITS.player),
+	game: z.string().min(1).max(LIVE_WIN_LIMITS.game),
+	amount: z.string().min(1).max(LIVE_WIN_LIMITS.amount),
+	createdAt: timestamp,
+});
+export type LiveWin = z.infer<typeof liveWinSchema>;
+export const agentLiveWinSchema = liveWinSchema.extend({
+	createdBy: z.object({ id: z.string(), name: z.string() }).nullable(),
+});
+export type AgentLiveWin = z.infer<typeof agentLiveWinSchema>;
+export type LiveWinInput = Pick<LiveWin, "player" | "game" | "amount">;
+export const publicLiveWinsSchema = z.object({
+	enabled: z.boolean(),
+	wins: z.array(liveWinSchema),
+});
+export type PublicLiveWins = z.infer<typeof publicLiveWinsSchema>;
+export const agentLiveWinsResponseSchema = z.object({
+	wins: z.array(agentLiveWinSchema),
+});
+export const agentLiveWinResponseSchema = z.object({ win: agentLiveWinSchema });
 
 /** docs/api/gallery-v1.md */
 export const GALLERY_CATEGORY_MAX = 40;

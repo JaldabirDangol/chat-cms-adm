@@ -181,3 +181,41 @@ html.lenis body {
 		translate: none;
 	}
 }
+
+/* Live wins banner (components/LiveWinsBanner.tsx): one loop of two copies. */
+.live-wins-track {
+	animation: live-wins-scroll var(--ticker-duration, 40s) linear infinite;
+}
+
+.live-wins:hover .live-wins-track,
+.live-wins:focus-within .live-wins-track {
+	animation-play-state: paused;
+}
+
+@keyframes live-wins-scroll {
+	to {
+		translate: -50% 0;
+	}
+}
+
+.live-dot {
+	animation: live-dot 1.6s ease-in-out infinite;
+}
+
+@keyframes live-dot {
+	50% {
+		opacity: 0.35;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	/* Still, and scrollable by hand instead. */
+	.live-wins-track,
+	.live-dot {
+		animation: none;
+	}
+
+	.live-wins > div {
+		overflow-x: auto;
+	}
+}

@@ -25,7 +25,7 @@ func (q *Queries) DeleteMessages(ctx context.Context, ids []string) (int64, erro
 
 const getSettings = `-- name: GetSettings :one
 
-SELECT s.chat_retention_months, s.updated_at, s.updated_by, u.name AS updated_by_name
+SELECT s.chat_retention_months, s.live_wins_banner, s.updated_at, s.updated_by, u.name AS updated_by_name
 FROM app_settings s
 LEFT JOIN users u ON u.id = s.updated_by
 WHERE s.id
@@ -33,6 +33,7 @@ WHERE s.id
 
 type GetSettingsRow struct {
 	ChatRetentionMonths *int32
+	LiveWinsBanner      bool
 	UpdatedAt           *time.Time
 	UpdatedBy           *string
 	UpdatedByName       *string
@@ -44,6 +45,7 @@ func (q *Queries) GetSettings(ctx context.Context) (GetSettingsRow, error) {
 	var i GetSettingsRow
 	err := row.Scan(
 		&i.ChatRetentionMonths,
+		&i.LiveWinsBanner,
 		&i.UpdatedAt,
 		&i.UpdatedBy,
 		&i.UpdatedByName,
@@ -121,5 +123,21 @@ type SetChatRetentionParams struct {
 
 func (q *Queries) SetChatRetention(ctx context.Context, arg SetChatRetentionParams) error {
 	_, err := q.db.Exec(ctx, setChatRetention, arg.Months, arg.UpdatedBy)
+	return err
+}
+
+const setLiveWinsBanner = `-- name: SetLiveWinsBanner :exec
+UPDATE app_settings SET live_wins_banner = $1, updated_at = now(),
+       updated_by = $2
+WHERE id
+`
+
+type SetLiveWinsBannerParams struct {
+	Enabled   bool
+	UpdatedBy *string
+}
+
+func (q *Queries) SetLiveWinsBanner(ctx context.Context, arg SetLiveWinsBannerParams) error {
+	_, err := q.db.Exec(ctx, setLiveWinsBanner, arg.Enabled, arg.UpdatedBy)
 	return err
 }

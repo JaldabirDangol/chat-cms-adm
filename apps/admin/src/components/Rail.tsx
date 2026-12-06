@@ -3,6 +3,7 @@ import {
 	ChartIcon,
 	ImageIcon,
 	InboxIcon,
+	LiveIcon,
 	SettingsIcon,
 } from "@lqz/chat-ui/icons";
 import { RailItemBody, railItemClass, railNavClass } from "@lqz/chat-ui/Rail";
@@ -16,7 +17,7 @@ export function Rail({
 	onSignOut,
 	signingOut,
 }: {
-	section: "inbox" | "dashboard" | "gallery" | "settings";
+	section: "inbox" | "dashboard" | "gallery" | "live" | "settings";
 	unread: number;
 	onSignOut: () => void;
 	signingOut: boolean;
@@ -59,6 +60,16 @@ export function Rail({
 						className={railItemClass(section === "gallery")}
 					>
 						<RailItemBody icon={<ImageIcon />} label="Gallery" />
+					</Link>
+				</li>
+				<li>
+					<Link
+						to="/live"
+						search={(prev) => ({ view: prev.view ?? "all" })}
+						aria-current={section === "live" ? "page" : undefined}
+						className={railItemClass(section === "live")}
+					>
+						<RailItemBody icon={<LiveIcon />} label="Live" />
 					</Link>
 				</li>
 				<li>

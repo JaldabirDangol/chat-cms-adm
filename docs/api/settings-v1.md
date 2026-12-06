@@ -26,6 +26,7 @@ Team-wide settings, changed from the agent inbox (**Settings** page). Same conve
 ```ts
 type Settings = {
   chatRetentionMonths: 3 | 6 | 12 | 24 | null;   // null = keep forever
+  liveWinsBanner: boolean;                        // live-wins-v1.md, default false
   updatedAt: string | null;
   updatedBy: { id: string; name: string } | null;
 };
@@ -36,6 +37,7 @@ type Settings = {
 | Method | Path | Notes |
 |---|---|---|
 | GET | `/api/agent/settings` | `{ settings: Settings }` |
+| POST | `/api/agent/settings/live-wins-banner` | `{ enabled: boolean }` → `{ settings }`. See [live-wins-v1.md](live-wins-v1.md). |
 | POST | `/api/agent/settings/chat-retention` | `{ months: 3 \| 6 \| 12 \| 24 \| null }` → `{ settings }`. Other values → 422. |
 
 ## Database — migration 0012

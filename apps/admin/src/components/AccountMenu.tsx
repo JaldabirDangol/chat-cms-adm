@@ -2,6 +2,7 @@ import { Avatar } from "@lqz/chat-ui/Avatar";
 import {
 	BellIcon,
 	BellOffIcon,
+	LiveIcon,
 	LogOutIcon,
 	SettingsIcon,
 	VolumeIcon,
@@ -117,7 +118,18 @@ export function AccountMenu({
 					</p>
 				)}
 				{placement === "header" && (
-					// Phones have no rail: Settings lives here.
+					// Phones have no rail: Live and Settings live here.
+					<Link
+						to="/live"
+						search={(prev) => ({ view: prev.view ?? "all" })}
+						onClick={() => setOpen(false)}
+						className="flex min-h-11 w-full items-center gap-2.5 rounded-[4px] px-3 text-left text-sm text-ink transition-colors hover:bg-bg-2"
+					>
+						<LiveIcon className="size-4" />
+						Live
+					</Link>
+				)}
+				{placement === "header" && (
 					<Link
 						to="/settings"
 						search={(prev) => ({ view: prev.view ?? "all" })}

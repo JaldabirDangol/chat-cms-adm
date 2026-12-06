@@ -13,6 +13,7 @@ type AppSetting struct {
 	ChatRetentionMonths *int32
 	UpdatedAt           *time.Time
 	UpdatedBy           *string
+	LiveWinsBanner      bool
 }
 
 type Attachment struct {
@@ -80,6 +81,15 @@ type GalleryPhoto struct {
 type GalleryPhotoViewer struct {
 	PhotoID    string
 	CustomerID string
+}
+
+type LiveWin struct {
+	ID        string
+	Player    string
+	Game      string
+	Amount    string
+	CreatedAt time.Time
+	CreatedBy *string
 }
 
 type Message struct {

@@ -20,6 +20,7 @@ import (
 	"lqz/api/internal/config"
 	"lqz/api/internal/gallery"
 	"lqz/api/internal/httpx"
+	"lqz/api/internal/livewins"
 	"lqz/api/internal/realtime"
 	"lqz/api/internal/settings"
 	"lqz/api/internal/storage"
@@ -36,6 +37,7 @@ type App struct {
 	Chat     *chat.Service
 	Gallery  *gallery.Service
 	Settings *settings.Service
+	LiveWins *livewins.Service
 	Avatars  *avatars.Service
 	Hub      *realtime.Hub
 	Google   *auth.Google // nil when Google sign-in is not configured
@@ -54,6 +56,7 @@ func NewApp(cfg *config.Config, pool *pgxpool.Pool, store storage.Store, log *sl
 		Chat:      chat.NewService(pool, hub, store, log),
 		Gallery:   gallery.NewService(pool, store, log),
 		Settings:  settings.NewService(pool, store, log),
+		LiveWins:  livewins.NewService(pool, log),
 		Avatars:   avatars.NewService(pool, store, log),
 		ipLimiter: auth.NewLimiter(10, time.Minute),
 	}
@@ -103,6 +106,7 @@ func (a *App) Handler() http.Handler {
 		r.Post("/auth/password", a.passwordLogin)
 		r.Post("/auth/logout", a.logout)
 		r.With(a.requireUser).Get("/me", a.me)
+		r.Get("/live-wins", a.publicLiveWins) // public (docs/api/live-wins-v1.md)
 
 		r.Method(http.MethodGet, "/ws", &realtime.Handler{Hub: a.Hub, Sessions: a.Sessions,
 			AllowedOrigins: a.Cfg.AllowedOrigins(), LogErr: a.logErr})
@@ -163,6 +167,10 @@ func (a *App) Handler() http.Handler {
 			r.Post("/gallery/photos/{id}/delete", a.galleryDeletePhoto)
 			r.Get("/settings", a.agentSettings)
 			r.Post("/settings/chat-retention", a.agentSetChatRetention)
+			r.Post("/settings/live-wins-banner", a.agentSetLiveWinsBanner)
+			r.Get("/live-wins", a.agentLiveWins)
+			r.Post("/live-wins", a.agentCreateLiveWin)
+			r.Post("/live-wins/{id}/delete", a.agentDeleteLiveWin)
 		})
 	})
 	return r

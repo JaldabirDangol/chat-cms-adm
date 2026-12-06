@@ -37,6 +37,26 @@ func (a *App) agentSetChatRetention(w http.ResponseWriter, r *http.Request) {
 	httpx.JSON(w, http.StatusOK, map[string]settings.Settings{"settings": s})
 }
 
+func (a *App) agentSetLiveWinsBanner(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Enabled *bool `json:"enabled"`
+	}
+	if err := httpx.Decode(w, r, &in); err != nil {
+		a.fail(w, r, err)
+		return
+	}
+	if in.Enabled == nil {
+		a.fail(w, r, httpx.Validation("enabled must be true or false."))
+		return
+	}
+	s, err := a.Settings.SetLiveWinsBanner(r.Context(), currentUser(r), *in.Enabled)
+	if err != nil {
+		a.fail(w, r, err)
+		return
+	}
+	httpx.JSON(w, http.StatusOK, map[string]settings.Settings{"settings": s})
+}
+
 func (a *App) agentSearchCustomers(w http.ResponseWriter, r *http.Request) {
 	limit, err := queryLimit(r)
 	if err != nil {

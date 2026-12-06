@@ -40,6 +40,8 @@ export const inboxKeys = {
 	customerSearch: (uid: string, q: string) =>
 		["inbox", uid, "customer-search", q] as const,
 	settings: (uid: string) => ["inbox", uid, "settings"] as const,
+	liveWins: (uid: string) => ["inbox", uid, "live-wins"] as const,
+	gameNames: (uid: string) => ["inbox", uid, "game-names"] as const,
 };
 
 export const PAGE_SIZE = 30;

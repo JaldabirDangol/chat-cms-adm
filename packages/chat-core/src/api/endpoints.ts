@@ -1,9 +1,12 @@
 import type { z } from "zod";
 import { ApiError, apiFetch, isApiError } from "./client";
 import {
+	type AgentLiveWin,
 	type AgentSummary,
 	type Attachment,
 	type AuthConfig,
+	agentLiveWinResponseSchema,
+	agentLiveWinsResponseSchema,
 	agentsResponseSchema,
 	attachmentResponseSchema,
 	authConfigSchema,
@@ -34,6 +37,7 @@ import {
 	type InboxCounts,
 	type InboxView,
 	inboxCountsSchema,
+	type LiveWinInput,
 	type Message,
 	type MessagePage,
 	messagePageSchema,
@@ -41,6 +45,8 @@ import {
 	notesResponseSchema,
 	onlineCustomersSchema,
 	type PasswordLoginInput,
+	type PublicLiveWins,
+	publicLiveWinsSchema,
 	type SendMessageInput,
 	type Settings,
 	type Stats,
@@ -493,6 +499,55 @@ export async function setChatRetention(
 		{ method: "POST", body: { months } },
 	);
 	return settings;
+}
+
+/** Show or hide the website's live wins banner (docs/api/live-wins-v1.md). */
+export async function setLiveWinsBanner(enabled: boolean): Promise<Settings> {
+	const { settings } = await apiFetch(
+		"/api/agent/settings/live-wins-banner",
+		settingsResponseSchema,
+		{ method: "POST", body: { enabled } },
+	);
+	return settings;
+}
+
+// --- Live wins (docs/api/live-wins-v1.md) -----------------------------------
+
+/** Public: whether the banner is on and the newest wins. */
+export function getPublicLiveWins(
+	signal?: AbortSignal,
+): Promise<PublicLiveWins> {
+	return apiFetch("/api/live-wins", publicLiveWinsSchema, { signal });
+}
+
+export async function listLiveWins(
+	signal?: AbortSignal,
+): Promise<AgentLiveWin[]> {
+	const { wins } = await apiFetch(
+		"/api/agent/live-wins",
+		agentLiveWinsResponseSchema,
+		{ signal },
+	);
+	return wins;
+}
+
+export async function createLiveWin(
+	input: LiveWinInput,
+): Promise<AgentLiveWin> {
+	const { win } = await apiFetch(
+		"/api/agent/live-wins",
+		agentLiveWinResponseSchema,
+		{ method: "POST", body: input },
+	);
+	return win;
+}
+
+export function deleteLiveWin(id: string): Promise<void> {
+	return apiFetch(
+		`/api/agent/live-wins/${encodeURIComponent(id)}/delete`,
+		undefined,
+		{ method: "POST" },
+	);
 }
 
 // --- Gallery (docs/api/gallery-v1.md) ---------------------------------------

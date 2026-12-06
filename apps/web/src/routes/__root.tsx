@@ -10,6 +10,7 @@ import {
 import type { ReactNode } from "react";
 import { ChatAlerts } from "#/components/ChatAlerts";
 import { ChatLauncher } from "#/components/ChatLauncher";
+import { LiveWinsBanner } from "#/components/LiveWinsBanner";
 import { PageMotion, usePageMotion } from "#/components/PageMotion";
 import { SiteFooter } from "#/components/SiteFooter";
 import { SiteHeader } from "#/components/SiteHeader";
@@ -96,6 +97,7 @@ function RootDocument({ children }: { children: ReactNode }) {
 				>
 					Skip to content
 				</a>
+				{!isChat && <LiveWinsBanner />}
 				{!isChat && <SiteHeader />}
 				<PageMotion>
 					<main id="main">{children}</main>

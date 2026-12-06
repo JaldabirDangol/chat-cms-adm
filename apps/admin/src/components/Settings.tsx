@@ -1,10 +1,15 @@
 import { isApiError } from "@lqz/chat-core/api/client";
-import { getSettings, setChatRetention } from "@lqz/chat-core/api/endpoints";
+import {
+	getSettings,
+	setChatRetention,
+	setLiveWinsBanner,
+} from "@lqz/chat-core/api/endpoints";
 import {
 	chatRetentionChoices,
 	type Settings as SettingsData,
 } from "@lqz/chat-core/api/schemas";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
 import { useEffect, useId, useRef, useState } from "react";
 import { inboxKeys } from "#/lib/inboxQueries";
 import { retentionLabel, shortensRetention } from "#/lib/retention";
@@ -55,10 +60,91 @@ export function Settings() {
 						</button>
 					</div>
 				) : (
-					<RetentionSection current={settings.data} />
+					<>
+						<LiveWinsSection current={settings.data} />
+						<RetentionSection current={settings.data} />
+					</>
 				)}
 			</div>
 		</div>
+	);
+}
+
+/** Website banner with the wins agents post on the Live page (docs/api/live-wins-v1.md). */
+function LiveWinsSection({ current }: { current: SettingsData }) {
+	const { user } = useInbox();
+	const qc = useQueryClient();
+	const headingId = useId();
+	const descId = useId();
+	const save = useMutation({
+		mutationFn: setLiveWinsBanner,
+		onSuccess: (s) => qc.setQueryData(inboxKeys.settings(user.id), s),
+	});
+	const on = save.isPending
+		? (save.variables ?? current.liveWinsBanner)
+		: current.liveWinsBanner;
+
+	return (
+		<section
+			aria-labelledby={headingId}
+			className="mt-8 border-b border-line pb-8"
+		>
+			<div className="flex items-start gap-6">
+				<div className="min-w-0 flex-1">
+					<h2
+						id={headingId}
+						className="font-display text-xl font-bold tracking-tight"
+					>
+						Live wins banner
+					</h2>
+					<p
+						id={descId}
+						className="mt-2 max-w-[60ch] text-sm leading-relaxed text-ink-2"
+					>
+						Shows who won how much on which game in a scrolling banner on every
+						website page. Add and delete wins on the{" "}
+						<Link
+							to="/live"
+							search={(prev) => ({ view: prev.view ?? "all" })}
+							className="text-accent-2 hover:underline"
+						>
+							Live
+						</Link>{" "}
+						page. With no wins, nothing is shown.
+					</p>
+				</div>
+				<button
+					type="button"
+					role="switch"
+					aria-checked={on}
+					aria-labelledby={headingId}
+					aria-describedby={descId}
+					disabled={save.isPending}
+					onClick={() => {
+						save.reset();
+						save.mutate(!on);
+					}}
+					className={`relative mt-1 inline-flex h-8 w-14 shrink-0 items-center rounded-full border transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-2 disabled:opacity-60 ${
+						on ? "border-accent bg-accent" : "border-line-strong bg-bg"
+					}`}
+				>
+					<span
+						aria-hidden="true"
+						className={`size-6 rounded-full shadow transition-transform duration-200 ${
+							on ? "translate-x-7 bg-bg" : "translate-x-1 bg-ink-2"
+						}`}
+					/>
+				</button>
+			</div>
+			{save.isError && (
+				<p
+					role="alert"
+					className="mt-4 rounded-xl border border-error/40 bg-error/10 px-3 py-2 text-sm"
+				>
+					{errorText(save.error)}
+				</p>
+			)}
+		</section>
 	);
 }
 

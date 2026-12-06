@@ -2,6 +2,13 @@
 
 Newest first. Each entry: decision, why, consequences. Add one for every significant choice.
 
+## 2026-12-06 — Admin reads game names from Mino (server function)
+The Live page's Game field suggests the website's games (owner's request). Game names live
+only in Mino, so the admin app gets the same **read-only** Mino token as the website
+(`apps/admin/.env`, server function `src/lib/games.functions.ts`, never `VITE_`; checked not
+in `dist/client`). Names only, cached 5 min, last good list on failure. No new dependency.
+Without the token the field still suggests games already used in wins.
+
 ## 2026-12-06 — Motion everywhere: GSAP on the website, CSS in the apps
 Owner asked for animation on every page, admin included. The website pages share the GSAP
 system through `<PageMotion>` in the root layout. The chat and the agent inbox are tools used
