@@ -39,12 +39,12 @@ export function NotesButton({ conversation }: { conversation: Conversation }) {
 				title={
 					hasNote ? "Notes (this customer has notes)" : "Nickname and notes"
 				}
-				className="relative inline-flex min-h-11 items-center gap-2 rounded-md border border-line-strong px-2.5 text-sm text-ink transition-colors hover:border-ink-2"
+				className="relative inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-md text-sm text-ink transition-colors hover:bg-surface sm:border sm:border-line-strong sm:px-2.5 sm:hover:border-ink-2 sm:hover:bg-transparent"
 			>
 				<NoteIcon className="size-4 text-ink-2" />
 				<span className="hidden sm:inline">Note</span>
 				{hasNote && (
-					<span className="absolute -top-1 -right-1 size-2.5 rounded-full border-2 border-bg bg-accent">
+					<span className="absolute top-2 right-2 size-2.5 sm:-top-1 sm:-right-1 rounded-full border-2 border-bg bg-accent">
 						<span className="sr-only"> (has notes)</span>
 					</span>
 				)}

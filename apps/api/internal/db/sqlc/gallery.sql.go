@@ -85,7 +85,7 @@ func (q *Queries) GetGalleryCategory(ctx context.Context, id string) (GetGallery
 }
 
 const getGalleryPhoto = `-- name: GetGalleryPhoto :one
-SELECT id, category_id, content_type, size_bytes, width, height, uploaded_by, created_at, caption FROM gallery_photos WHERE id = $1
+SELECT id, category_id, content_type, size_bytes, width, height, uploaded_by, created_at, caption, link_text, link_url FROM gallery_photos WHERE id = $1
 `
 
 func (q *Queries) GetGalleryPhoto(ctx context.Context, id string) (GalleryPhoto, error) {
@@ -101,6 +101,8 @@ func (q *Queries) GetGalleryPhoto(ctx context.Context, id string) (GalleryPhoto,
 		&i.UploadedBy,
 		&i.CreatedAt,
 		&i.Caption,
+		&i.LinkText,
+		&i.LinkUrl,
 	)
 	return i, err
 }
@@ -121,7 +123,7 @@ func (q *Queries) InsertGalleryCategory(ctx context.Context, name string) (strin
 const insertGalleryPhoto = `-- name: InsertGalleryPhoto :one
 INSERT INTO gallery_photos (category_id, content_type, size_bytes, width, height, uploaded_by)
 VALUES ($1, $2, $3, $4, $5, $6)
-RETURNING id, category_id, content_type, size_bytes, width, height, uploaded_by, created_at, caption
+RETURNING id, category_id, content_type, size_bytes, width, height, uploaded_by, created_at, caption, link_text, link_url
 `
 
 type InsertGalleryPhotoParams struct {
@@ -153,6 +155,8 @@ func (q *Queries) InsertGalleryPhoto(ctx context.Context, arg InsertGalleryPhoto
 		&i.UploadedBy,
 		&i.CreatedAt,
 		&i.Caption,
+		&i.LinkText,
+		&i.LinkUrl,
 	)
 	return i, err
 }
@@ -223,7 +227,7 @@ func (q *Queries) ListGalleryCategoryIDs(ctx context.Context) ([]string, error) 
 }
 
 const listGalleryPhotos = `-- name: ListGalleryPhotos :many
-SELECT id, category_id, content_type, size_bytes, width, height, uploaded_by, created_at, caption FROM gallery_photos
+SELECT id, category_id, content_type, size_bytes, width, height, uploaded_by, created_at, caption, link_text, link_url FROM gallery_photos
 WHERE ($1::uuid IS NULL OR category_id = $1)
   AND ($2::timestamptz IS NULL
        OR (created_at, id) < ($2::timestamptz, $3::uuid))
@@ -263,6 +267,8 @@ func (q *Queries) ListGalleryPhotos(ctx context.Context, arg ListGalleryPhotosPa
 			&i.UploadedBy,
 			&i.CreatedAt,
 			&i.Caption,
+			&i.LinkText,
+			&i.LinkUrl,
 		); err != nil {
 			return nil, err
 		}
@@ -276,7 +282,7 @@ func (q *Queries) ListGalleryPhotos(ctx context.Context, arg ListGalleryPhotosPa
 
 const moveGalleryPhoto = `-- name: MoveGalleryPhoto :one
 UPDATE gallery_photos SET category_id = $1 WHERE id = $2
-RETURNING id, category_id, content_type, size_bytes, width, height, uploaded_by, created_at, caption
+RETURNING id, category_id, content_type, size_bytes, width, height, uploaded_by, created_at, caption, link_text, link_url
 `
 
 type MoveGalleryPhotoParams struct {
@@ -297,6 +303,8 @@ func (q *Queries) MoveGalleryPhoto(ctx context.Context, arg MoveGalleryPhotoPara
 		&i.UploadedBy,
 		&i.CreatedAt,
 		&i.Caption,
+		&i.LinkText,
+		&i.LinkUrl,
 	)
 	return i, err
 }
@@ -337,7 +345,7 @@ func (q *Queries) SetGalleryCategoryPosition(ctx context.Context, arg SetGallery
 
 const setGalleryPhotoCaption = `-- name: SetGalleryPhotoCaption :one
 UPDATE gallery_photos SET caption = $1 WHERE id = $2
-RETURNING id, category_id, content_type, size_bytes, width, height, uploaded_by, created_at, caption
+RETURNING id, category_id, content_type, size_bytes, width, height, uploaded_by, created_at, caption, link_text, link_url
 `
 
 type SetGalleryPhotoCaptionParams struct {
@@ -358,6 +366,39 @@ func (q *Queries) SetGalleryPhotoCaption(ctx context.Context, arg SetGalleryPhot
 		&i.UploadedBy,
 		&i.CreatedAt,
 		&i.Caption,
+		&i.LinkText,
+		&i.LinkUrl,
+	)
+	return i, err
+}
+
+const setGalleryPhotoLink = `-- name: SetGalleryPhotoLink :one
+UPDATE gallery_photos SET link_text = $1, link_url = $2
+WHERE id = $3
+RETURNING id, category_id, content_type, size_bytes, width, height, uploaded_by, created_at, caption, link_text, link_url
+`
+
+type SetGalleryPhotoLinkParams struct {
+	LinkText *string
+	LinkUrl  *string
+	ID       string
+}
+
+func (q *Queries) SetGalleryPhotoLink(ctx context.Context, arg SetGalleryPhotoLinkParams) (GalleryPhoto, error) {
+	row := q.db.QueryRow(ctx, setGalleryPhotoLink, arg.LinkText, arg.LinkUrl, arg.ID)
+	var i GalleryPhoto
+	err := row.Scan(
+		&i.ID,
+		&i.CategoryID,
+		&i.ContentType,
+		&i.SizeBytes,
+		&i.Width,
+		&i.Height,
+		&i.UploadedBy,
+		&i.CreatedAt,
+		&i.Caption,
+		&i.LinkText,
+		&i.LinkUrl,
 	)
 	return i, err
 }

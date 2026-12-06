@@ -295,3 +295,54 @@ func TestGalleryCaption(t *testing.T) {
 		t.Fatalf("clear: %d %+v", st, out.Photo)
 	}
 }
+
+func TestGalleryLink(t *testing.T) {
+	e := newEnv(t)
+	agent := e.login("agent@lqz.test", "Agent")
+	viewer := e.login("viewer@example.com", "Viewer")
+	ca := agent.category("CA")
+	st, p, _ := agent.galleryUpload(ca.ID, pngFile(t))
+	if st != 201 || p.Link != nil {
+		t.Fatalf("upload: %d %+v", st, p)
+	}
+	path := "/api/agent/gallery/photos/" + p.ID + "/link"
+	var out struct{ Photo gallery.Photo }
+	body := map[string]any{"link": map[string]any{"text": "  Order now ", "url": " https://example.com/shop?x=1 "}}
+	if st := agent.call("POST", path, body, &out); st != 200 || out.Photo.Link == nil ||
+		out.Photo.Link.Text != "Order now" || out.Photo.Link.URL != "https://example.com/shop?x=1" {
+		t.Fatalf("set: %d %+v", st, out.Photo)
+	}
+	var page galleryPage
+	viewer.call("GET", "/api/gallery/photos", nil, &page)
+	if len(page.Photos) != 1 || page.Photos[0].Link == nil || page.Photos[0].Link.URL != "https://example.com/shop?x=1" {
+		t.Fatalf("listed: %+v", page.Photos)
+	}
+	link := func(text, url string) map[string]any {
+		return map[string]any{"link": map[string]any{"text": text, "url": url}}
+	}
+	for name, body := range map[string]any{
+		"blank text":   link("  ", "https://example.com"),
+		"long text":    link(strings.Repeat("x", gallery.MaxLinkTextRunes+1), "https://example.com"),
+		"two lines":    link("a\nb", "https://example.com"),
+		"javascript":   link("x", "javascript:alert(1)"),
+		"relative":     link("x", "/chat"),
+		"no host":      link("x", "https:///path"),
+		"credentials":  link("x", "https://user:pw@example.com"),
+		"long url":     link("x", "https://example.com/"+strings.Repeat("a", gallery.MaxLinkURLBytes)),
+		"blank url":    link("x", ""),
+		"space in url": link("x", "https://exa mple.com"),
+	} {
+		if st, code := agent.errCode("POST", path, body); st != 422 || code != "validation" {
+			t.Errorf("%s: %d %s", name, st, code)
+		}
+	}
+	if st, _ := viewer.errCode("POST", path, link("x", "https://example.com")); st != 403 {
+		t.Errorf("customer link: %d", st)
+	}
+	if st, _ := agent.errCode("POST", "/api/agent/gallery/photos/00000000-0000-4000-8000-000000000000/link", link("x", "https://example.com")); st != 404 {
+		t.Errorf("unknown photo: %d", st)
+	}
+	if st := agent.call("POST", path, map[string]any{"link": nil}, &out); st != 200 || out.Photo.Link != nil {
+		t.Fatalf("clear: %d %+v", st, out.Photo)
+	}
+}

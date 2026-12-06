@@ -13,6 +13,7 @@
 | [architecture/REALTIME.md](architecture/REALTIME.md) | Instant, lossless, duplicate-free messaging |
 | [architecture/DATA_MODEL.md](architecture/DATA_MODEL.md) | Database now and per phase |
 | [api/chat-v1.md](api/chat-v1.md) | Chat API contract (source of truth for web ↔ api) |
+| [api/profile-v1.md](api/profile-v1.md) | Profile picture: upload, remove, serve |
 
 | Standards | |
 |---|---|

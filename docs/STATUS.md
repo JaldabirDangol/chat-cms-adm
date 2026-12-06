@@ -110,6 +110,16 @@ Current focus (owner's request): **the website**.
   an optional reason; flagged customers show in red with a SCAM badge across the inbox.
 - **Gallery text** (migration **0008**): agents add an optional caption to each photo; customers
   see it under the photo and in the viewer.
+- **Gallery link** (migration **0009**): each photo can also have one link: text customers see +
+  the http(s) address it opens (new tab, `nofollow`). Edited in the same “Add text or link” form.
+- **Profile picture** (migration **0010**, [api/profile-v1.md](api/profile-v1.md)): customers
+  (account menu / chat details) and agents (account menu) can change or remove their picture.
+  Cropped to a 256 px square in the browser; an upload survives Google re-login; removing it
+  falls back to the Google picture. Customers still never see agents' pictures.
+  Integration tests written (`avatars_test.go`) but **not run yet**: the dev DB on :5434 hung
+  for host connections in the session; run `cd apps/api && make test`.
+- **Mobile chat header/composer**: tap the customer to open details; icon-only Notes/Assignee on
+  phones; composer keeps emoji inside the input and hides the keyboard hint on phones.
 - Restart `bun run dev:all` to pick up the new API (migration 0003 runs at startup).
 - Not yet checked in a real browser: drag & drop, paste and upload progress (unit + API
   integration tests and a live API smoke test pass).

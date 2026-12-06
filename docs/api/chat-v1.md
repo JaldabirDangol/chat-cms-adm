@@ -39,6 +39,7 @@ Change this file first, then both sides. Extended by [agent-v1.md](agent-v1.md) 
 type User = {
   id: string; email: string; name: string; avatarUrl: string | null;
   role: "customer" | "agent";
+  customAvatar: boolean; // uploaded picture, see profile-v1.md
 };
 
 type Message = {

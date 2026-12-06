@@ -10,6 +10,7 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"net/url"
 	"strconv"
 	"strings"
 	"time"
@@ -33,6 +34,8 @@ const (
 	MaxUploadBytes   = 10 << 20
 	MaxNameRunes     = 40
 	MaxCaptionRunes  = 500
+	MaxLinkTextRunes = 60
+	MaxLinkURLBytes  = 2048
 	DefaultLimit     = 30
 	MaxLimit         = 100
 	uploadLimit      = 120
@@ -64,12 +67,23 @@ type Photo struct {
 	Width       *int32    `json:"width"`
 	Height      *int32    `json:"height"`
 	Caption     *string   `json:"caption"`
+	Link        *Link     `json:"link"`
 	CreatedAt   time.Time `json:"createdAt"`
 }
 
+// Link is a photo's optional link: the text customers see and where it goes.
+type Link struct {
+	Text string `json:"text"`
+	URL  string `json:"url"`
+}
+
 func photoFromRow(r sqlc.GalleryPhoto) Photo {
-	return Photo{ID: r.ID, CategoryID: r.CategoryID, URL: "/api/gallery/photos/" + r.ID,
+	p := Photo{ID: r.ID, CategoryID: r.CategoryID, URL: "/api/gallery/photos/" + r.ID,
 		ContentType: r.ContentType, Width: r.Width, Height: r.Height, Caption: r.Caption, CreatedAt: r.CreatedAt.UTC()}
+	if r.LinkText != nil && r.LinkUrl != nil {
+		p.Link = &Link{Text: *r.LinkText, URL: *r.LinkUrl}
+	}
+	return p
 }
 
 // Service runs gallery reads and changes.
@@ -396,6 +410,62 @@ func (s *Service) SetCaption(ctx context.Context, id string, caption *string) (P
 	}
 	r, err := sqlc.New(s.pool).SetGalleryPhotoCaption(ctx, sqlc.SetGalleryPhotoCaptionParams{
 		Caption: clean, ID: strings.ToLower(id)})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return Photo{}, httpx.ErrNotFound
+	}
+	if err != nil {
+		return Photo{}, err
+	}
+	return photoFromRow(r), nil
+}
+
+// CleanLink trims a link and checks it: text is one line of 1–MaxLinkTextRunes characters,
+// url an absolute http(s) address without credentials. nil stays nil (no link).
+func CleanLink(l *Link) (*Link, error) {
+	if l == nil {
+		return nil, nil
+	}
+	text := strings.TrimSpace(l.Text)
+	if text == "" {
+		return nil, httpx.Validation("link text is required.")
+	}
+	if !utf8.ValidString(text) {
+		return nil, httpx.Validation("link text must be text.")
+	}
+	for _, r := range text {
+		if unicode.IsControl(r) {
+			return nil, httpx.Validation("link text must be one line of text.")
+		}
+	}
+	if utf8.RuneCountInString(text) > MaxLinkTextRunes {
+		return nil, httpx.Validation("link text can be up to %d characters.", MaxLinkTextRunes)
+	}
+	raw := strings.TrimSpace(l.URL)
+	if len(raw) > MaxLinkURLBytes {
+		return nil, httpx.Validation("link address can be up to %d characters.", MaxLinkURLBytes)
+	}
+	u, err := url.Parse(raw)
+	if err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Host == "" || u.User != nil ||
+		strings.ContainsAny(raw, " \t\r\n") {
+		return nil, httpx.Validation("link address must be a full web address starting with https://.")
+	}
+	return &Link{Text: text, URL: raw}, nil
+}
+
+// SetLink sets or removes (nil) a photo's link.
+func (s *Service) SetLink(ctx context.Context, id string, link *Link) (Photo, error) {
+	if !httpx.IsUUID(id) {
+		return Photo{}, httpx.ErrNotFound
+	}
+	clean, err := CleanLink(link)
+	if err != nil {
+		return Photo{}, err
+	}
+	params := sqlc.SetGalleryPhotoLinkParams{ID: strings.ToLower(id)}
+	if clean != nil {
+		params.LinkText, params.LinkUrl = &clean.Text, &clean.URL
+	}
+	r, err := sqlc.New(s.pool).SetGalleryPhotoLink(ctx, params)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Photo{}, httpx.ErrNotFound
 	}

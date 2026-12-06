@@ -24,7 +24,11 @@ export const userSchema = z.object({
 	name: z.string(),
 	avatarUrl: z.string().nullable(),
 	role,
+	/** avatarUrl is an uploaded picture (profile-v1); false from older APIs. */
+	customAvatar: z.boolean().default(false),
 });
+/** Largest picture the API accepts (profile-v1); the browser sends ~256 px. */
+export const MAX_AVATAR_BYTES = 2 * 1024 * 1024;
 
 export const attachmentSchema = z.object({
 	id: z.string(),
@@ -230,6 +234,25 @@ export const galleryCategorySchema = z.object({
 	name: z.string().min(1).max(GALLERY_CATEGORY_MAX),
 	photoCount: count,
 });
+/** An absolute http(s) address (gallery links). */
+export function isWebUrl(value: string): boolean {
+	try {
+		const u = new URL(value);
+		return (
+			(u.protocol === "https:" || u.protocol === "http:") &&
+			u.host !== "" &&
+			!u.username &&
+			!u.password
+		);
+	} catch {
+		return false;
+	}
+}
+export const galleryLinkSchema = z.object({
+	text: z.string().min(1),
+	url: z.string().refine(isWebUrl),
+});
+export type GalleryLink = z.infer<typeof galleryLinkSchema>;
 export const galleryPhotoSchema = z.object({
 	id: z.string(),
 	categoryId: z.string(),
@@ -239,9 +262,13 @@ export const galleryPhotoSchema = z.object({
 	height: z.number().int().positive().nullable(),
 	/** Optional text under the photo (≤ MAX_GALLERY_CAPTION). */
 	caption: z.string().nullable().default(null),
+	/** Optional link: text shown, url it opens. Only http(s) is ever rendered as a link. */
+	link: galleryLinkSchema.nullable().default(null).catch(null),
 	createdAt: timestamp,
 });
 export const MAX_GALLERY_CAPTION = 500;
+export const MAX_GALLERY_LINK_TEXT = 60;
+export const MAX_GALLERY_LINK_URL = 2048;
 export const galleryCategoriesResponseSchema = z.object({
 	categories: z.array(galleryCategorySchema),
 });

@@ -1,5 +1,6 @@
 import type { User } from "@lqz/chat-core/api/schemas";
 import { Avatar } from "@lqz/chat-ui/Avatar";
+import { ProfilePhoto } from "@lqz/chat-ui/ProfilePhoto";
 import { useOutsideClose } from "@lqz/chat-ui/popover";
 import { useId, useState } from "react";
 
@@ -36,9 +37,11 @@ export function AccountMenu({
 				className="enter absolute bottom-0 left-full z-40 ml-2 w-64 rounded-md border border-line-strong bg-surface p-1.5 shadow-2xl shadow-black/40"
 			>
 				<div className="px-3 py-2.5">
-					<p className="label">Signed in as</p>
-					<p className="mt-1.5 truncate text-sm text-ink">{user.name}</p>
-					<p className="truncate text-xs text-ink-2">{user.email}</p>
+					<p className="label mb-2.5">Signed in as</p>
+					<ProfilePhoto user={user}>
+						<p className="truncate text-sm text-ink">{user.name}</p>
+						<p className="truncate text-xs text-ink-2">{user.email}</p>
+					</ProfilePhoto>
 				</div>
 				<div className="my-1 h-px bg-line" />
 				<button

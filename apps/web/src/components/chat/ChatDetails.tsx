@@ -1,7 +1,8 @@
 import type { User } from "@lqz/chat-core/api/schemas";
 import type { PermissionState } from "@lqz/chat-core/chat/useNotifications";
 import type { ConnectionState } from "@lqz/chat-core/realtime";
-import { Avatar, SupportAvatar } from "@lqz/chat-ui/Avatar";
+import { SupportAvatar } from "@lqz/chat-ui/Avatar";
+import { ProfilePhoto } from "@lqz/chat-ui/ProfilePhoto";
 import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import { site } from "#/content/site";
@@ -56,13 +57,10 @@ export function ChatDetails({
 			</div>
 
 			<Section title="Your account">
-				<div className="flex items-center gap-3">
-					<Avatar name={user.name} src={user.avatarUrl} className="size-9" />
-					<div className="min-w-0">
-						<p className="truncate text-sm text-ink">{user.name}</p>
-						<p className="truncate text-xs text-ink-2">{user.email}</p>
-					</div>
-				</div>
+				<ProfilePhoto user={user}>
+					<p className="truncate text-sm text-ink">{user.name}</p>
+					<p className="truncate text-xs text-ink-2">{user.email}</p>
+				</ProfilePhoto>
 			</Section>
 
 			<Section title="Note for the team">

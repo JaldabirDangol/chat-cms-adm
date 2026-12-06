@@ -38,7 +38,7 @@ func (q *Queries) DeleteExpiredSessions(ctx context.Context) error {
 }
 
 const getSessionUser = `-- name: GetSessionUser :one
-SELECT s.id AS session_id, s.last_seen_at, u.id, u.google_sub, u.email, u.name, u.avatar_url, u.role, u.created_at, u.updated_at
+SELECT s.id AS session_id, s.last_seen_at, u.id, u.google_sub, u.email, u.name, u.avatar_url, u.role, u.created_at, u.updated_at, u.google_avatar_url, u.avatar_file_id, u.avatar_content_type
 FROM sessions s JOIN users u ON u.id = s.user_id
 WHERE s.token_hash = $1 AND s.revoked_at IS NULL AND s.expires_at > now()
 `
@@ -63,6 +63,9 @@ func (q *Queries) GetSessionUser(ctx context.Context, tokenHash []byte) (GetSess
 		&i.User.Role,
 		&i.User.CreatedAt,
 		&i.User.UpdatedAt,
+		&i.User.GoogleAvatarUrl,
+		&i.User.AvatarFileID,
+		&i.User.AvatarContentType,
 	)
 	return i, err
 }

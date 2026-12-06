@@ -84,7 +84,8 @@ Phases are defined in [PLAN.md](PLAN.md) and detailed in [phases/](phases/).
 | Customer online indicator (green dot) | 3 | ✅ | List, thread header and customer panel; `customer.presence` + `GET /api/agent/customers/online`; offline debounced 5 s |
 | Multiple support agents | 3 | 🟡 | Shared inbox, presence, other agents’ names; two-agent browser E2E pending |
 | Labelled navigation rail (inbox + customer chat share it) | 3 | ✅ | Icon + label per item; `@lqz/chat-ui/Rail` |
-| Gallery management (categories + photo upload) | 3 | ✅ | Inbox rail item; create/rename/reorder/delete categories, upload/move/delete photos, **text under each photo** (“Add text”, ≤ 500 chars; shown in the customers’ grid and viewer, migration 0008), confirm dialogs |
+| Change / remove profile picture (customers and agents) | 3 | ✅ | `ProfilePhoto` in the account menus and chat details; browser crops to 256 px; survives Google sign-in; migration 0010, [profile-v1](api/profile-v1.md) |
+| Gallery management (categories + photo upload) | 3 | ✅ | Inbox rail item; create/rename/reorder/delete categories, upload/move/delete photos, **text under each photo** (“Add text”, ≤ 500 chars; shown in the customers’ grid and viewer, migration 0008), **optional link per photo** (text shown + http(s) address, opens in a new tab, migration 0009), confirm dialogs |
 | Dashboard (stats) | 3 | ✅ | Rail item → `/dashboard`: people who texted us today / this week / this month vs the same point of the previous period, new customers, messages in/out, waiting now, 30-day daily chart, busiest hours, median first reply, team this week. `GET /api/agent/stats` ([stats-v1](api/stats-v1.md)); viewer's time zone |
 | Customer list + profiles | 5 | ⬜ | |
 | Internal notes on customers | 5 | ✅ | “Team note” in the customer panel and the **Note** button in the conversation header (dot when a note exists); never sent to customers. Shows who edited it and when ([api/notes-v1.md](api/notes-v1.md)) |

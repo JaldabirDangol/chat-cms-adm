@@ -9,8 +9,50 @@ import (
 	"context"
 )
 
+const clearUserAvatarFile = `-- name: ClearUserAvatarFile :one
+UPDATE users SET avatar_file_id = NULL, avatar_content_type = NULL,
+       avatar_url = google_avatar_url, updated_at = now()
+WHERE id = $1
+RETURNING id, google_sub, email, name, avatar_url, role, created_at, updated_at, google_avatar_url, avatar_file_id, avatar_content_type
+`
+
+func (q *Queries) ClearUserAvatarFile(ctx context.Context, id string) (User, error) {
+	row := q.db.QueryRow(ctx, clearUserAvatarFile, id)
+	var i User
+	err := row.Scan(
+		&i.ID,
+		&i.GoogleSub,
+		&i.Email,
+		&i.Name,
+		&i.AvatarUrl,
+		&i.Role,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.GoogleAvatarUrl,
+		&i.AvatarFileID,
+		&i.AvatarContentType,
+	)
+	return i, err
+}
+
+const getAvatarFile = `-- name: GetAvatarFile :one
+SELECT id AS user_id, avatar_content_type FROM users WHERE avatar_file_id = $1
+`
+
+type GetAvatarFileRow struct {
+	UserID            string
+	AvatarContentType *string
+}
+
+func (q *Queries) GetAvatarFile(ctx context.Context, avatarFileID *string) (GetAvatarFileRow, error) {
+	row := q.db.QueryRow(ctx, getAvatarFile, avatarFileID)
+	var i GetAvatarFileRow
+	err := row.Scan(&i.UserID, &i.AvatarContentType)
+	return i, err
+}
+
 const getUser = `-- name: GetUser :one
-SELECT id, google_sub, email, name, avatar_url, role, created_at, updated_at FROM users WHERE id = $1
+SELECT id, google_sub, email, name, avatar_url, role, created_at, updated_at, google_avatar_url, avatar_file_id, avatar_content_type FROM users WHERE id = $1
 `
 
 func (q *Queries) GetUser(ctx context.Context, id string) (User, error) {
@@ -25,13 +67,17 @@ func (q *Queries) GetUser(ctx context.Context, id string) (User, error) {
 		&i.Role,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.GoogleAvatarUrl,
+		&i.AvatarFileID,
+		&i.AvatarContentType,
 	)
 	return i, err
 }
 
 const insertGoogleUser = `-- name: InsertGoogleUser :one
-INSERT INTO users (google_sub, email, name, avatar_url, role) VALUES ($1, $2, $3, $4, $5)
-RETURNING id, google_sub, email, name, avatar_url, role, created_at, updated_at
+INSERT INTO users (google_sub, email, name, avatar_url, google_avatar_url, role)
+VALUES ($1, $2, $3, $4, $4, $5)
+RETURNING id, google_sub, email, name, avatar_url, role, created_at, updated_at, google_avatar_url, avatar_file_id, avatar_content_type
 `
 
 type InsertGoogleUserParams struct {
@@ -60,22 +106,27 @@ func (q *Queries) InsertGoogleUser(ctx context.Context, arg InsertGoogleUserPara
 		&i.Role,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.GoogleAvatarUrl,
+		&i.AvatarFileID,
+		&i.AvatarContentType,
 	)
 	return i, err
 }
 
 const linkGoogleSubByEmail = `-- name: LinkGoogleSubByEmail :one
-UPDATE users SET google_sub = $2, name = $3, avatar_url = $4, role = $5, updated_at = now()
+UPDATE users SET google_sub = $2, name = $3, google_avatar_url = $4,
+       avatar_url = CASE WHEN avatar_file_id IS NULL THEN $4 ELSE avatar_url END,
+       role = $5, updated_at = now()
 WHERE email = $1 AND google_sub IS NULL
-RETURNING id, google_sub, email, name, avatar_url, role, created_at, updated_at
+RETURNING id, google_sub, email, name, avatar_url, role, created_at, updated_at, google_avatar_url, avatar_file_id, avatar_content_type
 `
 
 type LinkGoogleSubByEmailParams struct {
-	Email     string
-	GoogleSub *string
-	Name      string
-	AvatarUrl *string
-	Role      string
+	Email           string
+	GoogleSub       *string
+	Name            string
+	GoogleAvatarUrl *string
+	Role            string
 }
 
 // Attach a Google identity to an existing email-only user (Google has verified the email).
@@ -84,7 +135,7 @@ func (q *Queries) LinkGoogleSubByEmail(ctx context.Context, arg LinkGoogleSubByE
 		arg.Email,
 		arg.GoogleSub,
 		arg.Name,
-		arg.AvatarUrl,
+		arg.GoogleAvatarUrl,
 		arg.Role,
 	)
 	var i User
@@ -97,6 +148,9 @@ func (q *Queries) LinkGoogleSubByEmail(ctx context.Context, arg LinkGoogleSubByE
 		&i.Role,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.GoogleAvatarUrl,
+		&i.AvatarFileID,
+		&i.AvatarContentType,
 	)
 	return i, err
 }
@@ -137,26 +191,74 @@ func (q *Queries) ListAgents(ctx context.Context) ([]ListAgentsRow, error) {
 	return items, nil
 }
 
+const lockUserAvatar = `-- name: LockUserAvatar :one
+SELECT avatar_file_id FROM users WHERE id = $1 FOR UPDATE
+`
+
+// The current upload (if any), locked while it is replaced or removed.
+func (q *Queries) LockUserAvatar(ctx context.Context, id string) (*string, error) {
+	row := q.db.QueryRow(ctx, lockUserAvatar, id)
+	var avatar_file_id *string
+	err := row.Scan(&avatar_file_id)
+	return avatar_file_id, err
+}
+
+const setUserAvatarFile = `-- name: SetUserAvatarFile :one
+UPDATE users SET avatar_file_id = $1::uuid, avatar_content_type = $2,
+       avatar_url = '/api/avatars/' || $1::uuid::text, updated_at = now()
+WHERE id = $3
+RETURNING id, google_sub, email, name, avatar_url, role, created_at, updated_at, google_avatar_url, avatar_file_id, avatar_content_type
+`
+
+type SetUserAvatarFileParams struct {
+	FileID      string
+	ContentType *string
+	ID          string
+}
+
+// file_id is cast to uuid in both places: Postgres must deduce one type for it.
+func (q *Queries) SetUserAvatarFile(ctx context.Context, arg SetUserAvatarFileParams) (User, error) {
+	row := q.db.QueryRow(ctx, setUserAvatarFile, arg.FileID, arg.ContentType, arg.ID)
+	var i User
+	err := row.Scan(
+		&i.ID,
+		&i.GoogleSub,
+		&i.Email,
+		&i.Name,
+		&i.AvatarUrl,
+		&i.Role,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.GoogleAvatarUrl,
+		&i.AvatarFileID,
+		&i.AvatarContentType,
+	)
+	return i, err
+}
+
 const updateUserByGoogleSub = `-- name: UpdateUserByGoogleSub :one
-UPDATE users SET email = $2, name = $3, avatar_url = $4, role = $5, updated_at = now()
+UPDATE users SET email = $2, name = $3, google_avatar_url = $4,
+       avatar_url = CASE WHEN avatar_file_id IS NULL THEN $4 ELSE avatar_url END,
+       role = $5, updated_at = now()
 WHERE google_sub = $1
-RETURNING id, google_sub, email, name, avatar_url, role, created_at, updated_at
+RETURNING id, google_sub, email, name, avatar_url, role, created_at, updated_at, google_avatar_url, avatar_file_id, avatar_content_type
 `
 
 type UpdateUserByGoogleSubParams struct {
-	GoogleSub *string
-	Email     string
-	Name      string
-	AvatarUrl *string
-	Role      string
+	GoogleSub       *string
+	Email           string
+	Name            string
+	GoogleAvatarUrl *string
+	Role            string
 }
 
+// An uploaded picture (avatar_file_id) is kept; Google's is always remembered.
 func (q *Queries) UpdateUserByGoogleSub(ctx context.Context, arg UpdateUserByGoogleSubParams) (User, error) {
 	row := q.db.QueryRow(ctx, updateUserByGoogleSub,
 		arg.GoogleSub,
 		arg.Email,
 		arg.Name,
-		arg.AvatarUrl,
+		arg.GoogleAvatarUrl,
 		arg.Role,
 	)
 	var i User
@@ -169,6 +271,9 @@ func (q *Queries) UpdateUserByGoogleSub(ctx context.Context, arg UpdateUserByGoo
 		&i.Role,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.GoogleAvatarUrl,
+		&i.AvatarFileID,
+		&i.AvatarContentType,
 	)
 	return i, err
 }
@@ -176,7 +281,7 @@ func (q *Queries) UpdateUserByGoogleSub(ctx context.Context, arg UpdateUserByGoo
 const upsertUserByEmail = `-- name: UpsertUserByEmail :one
 INSERT INTO users (email, name, role) VALUES ($1, $2, $3)
 ON CONFLICT (email) DO UPDATE SET name = EXCLUDED.name, role = EXCLUDED.role, updated_at = now()
-RETURNING id, google_sub, email, name, avatar_url, role, created_at, updated_at
+RETURNING id, google_sub, email, name, avatar_url, role, created_at, updated_at, google_avatar_url, avatar_file_id, avatar_content_type
 `
 
 type UpsertUserByEmailParams struct {
@@ -198,6 +303,9 @@ func (q *Queries) UpsertUserByEmail(ctx context.Context, arg UpsertUserByEmailPa
 		&i.Role,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.GoogleAvatarUrl,
+		&i.AvatarFileID,
+		&i.AvatarContentType,
 	)
 	return i, err
 }

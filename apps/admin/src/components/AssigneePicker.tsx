@@ -79,7 +79,7 @@ export function AssigneePicker({
 				disabled={busy}
 				onClick={() => setOpen((v) => !v)}
 				title="Assignee (A assigns to me)"
-				className="inline-flex min-h-11 items-center gap-2 rounded-md border border-line-strong px-2 text-sm text-ink transition-colors hover:border-ink-2 disabled:opacity-60 sm:px-2.5"
+				className="inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-md text-sm text-ink transition-colors hover:bg-surface disabled:opacity-60 sm:border sm:border-line-strong sm:px-2.5 sm:hover:border-ink-2 sm:hover:bg-transparent"
 			>
 				{assignee ? (
 					<Avatar
@@ -91,8 +91,10 @@ export function AssigneePicker({
 					<UserPlusIcon className="size-4 text-ink-2" />
 				)}
 				<span className="sr-only">Assignee: </span>
-				<span className="hidden max-w-28 truncate sm:inline">{label}</span>
-				<ChevronDownIcon className="size-3.5 text-ink-2" />
+				<span className="sr-only sm:not-sr-only sm:max-w-28 sm:truncate">
+					{label}
+				</span>
+				<ChevronDownIcon className="hidden size-3.5 text-ink-2 sm:block" />
 			</button>
 			{open && (
 				<div

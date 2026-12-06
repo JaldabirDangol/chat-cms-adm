@@ -1,8 +1,9 @@
 import { getGallery, listGalleryPhotos } from "@lqz/chat-core/api/endpoints";
-import type { GalleryPhoto } from "@lqz/chat-core/api/schemas";
+import type { GalleryLink, GalleryPhoto } from "@lqz/chat-core/api/schemas";
 import {
 	ChevronLeftIcon,
 	ChevronRightIcon,
+	ExternalIcon,
 	ImageIcon,
 	XIcon,
 } from "@lqz/chat-ui/icons";
@@ -200,12 +201,15 @@ function Photos({
 		<>
 			<ul className="mt-6 columns-2 gap-3 sm:columns-3 lg:columns-4">
 				{items.map((p, i) => (
-					<li key={p.id} className="mb-3 break-inside-avoid">
+					<li
+						key={p.id}
+						className="mb-3 break-inside-avoid overflow-hidden rounded-md border border-line bg-bg-2"
+					>
 						<button
 							type="button"
 							onClick={() => setOpen(i)}
 							aria-label={`Open ${names.get(p.categoryId) ?? "photo"} ${i + 1} of ${items.length}${p.caption ? `: ${p.caption}` : ""}`}
-							className="group block w-full overflow-hidden rounded-md border border-line bg-bg-2 text-left"
+							className="group block w-full overflow-hidden text-left"
 						>
 							<img
 								src={p.url}
@@ -225,6 +229,12 @@ function Photos({
 								</span>
 							)}
 						</button>
+						{p.link && (
+							<PhotoLink
+								link={p.link}
+								className="border-t border-line px-3 py-2.5"
+							/>
+						)}
 					</li>
 				))}
 			</ul>
@@ -341,14 +351,45 @@ function Lightbox({
 							onClick={() => go(1)}
 						/>
 					</div>
-					{p.caption && (
-						<p className="mx-auto max-h-[30dvh] w-full max-w-2xl shrink-0 overflow-y-auto border-t border-line px-4 py-4 text-sm leading-relaxed whitespace-pre-line text-ink [overflow-wrap:anywhere] sm:px-6">
-							{p.caption}
-						</p>
+					{(p.caption || p.link) && (
+						<div className="mx-auto max-h-[30dvh] w-full max-w-2xl shrink-0 overflow-y-auto border-t border-line px-4 py-3 sm:px-6">
+							{p.caption && (
+								<p className="py-1 text-sm leading-relaxed whitespace-pre-line text-ink [overflow-wrap:anywhere]">
+									{p.caption}
+								</p>
+							)}
+							{p.link && <PhotoLink link={p.link} className="py-1" />}
+						</div>
 					)}
 				</div>
 			)}
 		</dialog>
+	);
+}
+
+/**
+ * A photo's link: its text, opening the address in a new tab. The schema only
+ * lets http(s) addresses through, and the team sets them, but they still lead
+ * off the site, so no opener, referrer or ranking credit.
+ */
+function PhotoLink({
+	link,
+	className = "",
+}: {
+	link: GalleryLink;
+	className?: string;
+}) {
+	return (
+		<a
+			href={link.url}
+			target="_blank"
+			rel="noopener noreferrer nofollow"
+			className={`flex min-h-11 items-center gap-1.5 text-[0.8125rem] font-medium text-accent hover:underline ${className}`}
+		>
+			<span className="min-w-0 truncate">{link.text}</span>
+			<ExternalIcon className="size-3.5 shrink-0" />
+			<span className="sr-only"> (opens in a new tab)</span>
+		</a>
 	);
 }
 

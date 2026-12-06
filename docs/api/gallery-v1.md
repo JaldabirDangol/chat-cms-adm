@@ -11,6 +11,10 @@ Photos the team publishes on the website, grouped into categories the team names
 - **Photo with optional text** (owner's request 2026-12-06, replaces “photo only”): each photo
   may have a caption, 1–500 characters of plain text (line breaks kept), set or changed by
   agents after upload and shown under the photo on the website. No title or price.
+- **Optional link** (owner's request 2026-12-06): each photo may have one link, a pair of
+  *text* (what customers see, 1–60 characters, one line) and *url* (where it goes: an absolute
+  `https://` or `http://` address, ≤ 2048 characters, no credentials). Both or neither. The
+  website opens it in a new tab with `rel="noopener noreferrer nofollow"`, under the caption.
 - **Categories are data**: any agent can create, rename, reorder and delete them. No names are
   built in. Deleting a category deletes its photos (the UI confirms with the count first).
 - **Signed-in read only** (owner's request): the gallery is part of the chat area, so listing
@@ -36,6 +40,7 @@ type GalleryPhoto = {
   width: number | null;
   height: number | null;
   caption: string | null; // plain text, ≤ 500 characters
+  link: { text: string; url: string } | null;
   createdAt: string;
 };
 ```
@@ -61,9 +66,10 @@ Agents only (403 otherwise). Same-origin POST (CSRF).
 | POST | `/api/agent/gallery/photos` | `multipart/form-data`: part `category` (id) **before** part `file` (one image). → 201 `{ photo }`. Not an image / unreadable → 422; > 10 MB → 413; unknown category → 404. Rate limit 120 uploads / 10 min per agent (429). |
 | POST | `/api/agent/gallery/photos/{id}/move` | `{ categoryId }` → `{ photo }`. |
 | POST | `/api/agent/gallery/photos/{id}/caption` | `{ caption: string \| null }` (trimmed; blank or null removes it; > 500 characters → 422) → `{ photo }`. 404 if unknown. |
+| POST | `/api/agent/gallery/photos/{id}/link` | `{ link: { text, url } \| null }` (both trimmed; null removes it). Text blank / > 60 characters / line break, or url not an absolute http(s) address / with user:password / > 2048 characters → 422. → `{ photo }`. 404 if unknown. |
 | POST | `/api/agent/gallery/photos/{id}/delete` | → 204. 404 if unknown. |
 
-## Database — migration 0005 (+ 0008: `gallery_photos.caption text null, 1–500 chars`)
+## Database — migration 0005 (+ 0008: `gallery_photos.caption text null, 1–500 chars`; 0009: `link_text`, `link_url`, both null or both set)
 
 ```
 gallery_categories (id, name 1–40 chars, position int, created_at)

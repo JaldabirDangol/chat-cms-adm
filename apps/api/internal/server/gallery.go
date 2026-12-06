@@ -219,6 +219,22 @@ func (a *App) galleryCaptionPhoto(w http.ResponseWriter, r *http.Request) {
 	httpx.JSON(w, http.StatusOK, map[string]gallery.Photo{"photo": p})
 }
 
+func (a *App) galleryLinkPhoto(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Link *gallery.Link `json:"link"`
+	}
+	if err := httpx.Decode(w, r, &in); err != nil {
+		a.fail(w, r, err)
+		return
+	}
+	p, err := a.Gallery.SetLink(r.Context(), chi.URLParam(r, "id"), in.Link)
+	if err != nil {
+		a.fail(w, r, err)
+		return
+	}
+	httpx.JSON(w, http.StatusOK, map[string]gallery.Photo{"photo": p})
+}
+
 func (a *App) galleryDeletePhoto(w http.ResponseWriter, r *http.Request) {
 	if err := a.Gallery.DeletePhoto(r.Context(), chi.URLParam(r, "id")); err != nil {
 		a.fail(w, r, err)

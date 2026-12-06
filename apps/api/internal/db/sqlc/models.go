@@ -65,6 +65,8 @@ type GalleryPhoto struct {
 	UploadedBy  string
 	CreatedAt   time.Time
 	Caption     *string
+	LinkText    *string
+	LinkUrl     *string
 }
 
 type Message struct {
@@ -87,12 +89,15 @@ type Session struct {
 }
 
 type User struct {
-	ID        string
-	GoogleSub *string
-	Email     string
-	Name      string
-	AvatarUrl *string
-	Role      string
-	CreatedAt time.Time
-	UpdatedAt time.Time
+	ID                string
+	GoogleSub         *string
+	Email             string
+	Name              string
+	AvatarUrl         *string
+	Role              string
+	CreatedAt         time.Time
+	UpdatedAt         time.Time
+	GoogleAvatarUrl   *string
+	AvatarFileID      *string
+	AvatarContentType *string
 }

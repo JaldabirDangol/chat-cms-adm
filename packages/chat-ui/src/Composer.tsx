@@ -26,7 +26,7 @@ import { useOutsideClose } from "./popover";
 const COUNTER_FROM = MAX_MESSAGE_LENGTH - 400;
 const MAX_ROWS = 6;
 const LINE_PX = 24;
-const PAD_PX = 20;
+const PAD_PX = 18;
 
 export type ComposerHandle = { focus: () => void };
 
@@ -201,7 +201,7 @@ export function Composer({
 			onDragOver={onDragOver}
 			onDragLeave={onDragLeave}
 			onDrop={onDrop}
-			className={`relative shrink-0 border-t border-line px-3 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-4 ${className}`}
+			className={`relative shrink-0 border-t border-line px-2 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] sm:px-4 sm:pt-3 sm:pb-[max(0.75rem,env(safe-area-inset-bottom))] ${className}`}
 		>
 			{dragging && (
 				<div
@@ -216,7 +216,7 @@ export function Composer({
 				onRemove={draft.remove}
 				onRetry={draft.retry}
 			/>
-			<div className="flex items-end gap-2">
+			<div className="flex items-end gap-1 sm:gap-2">
 				<input
 					ref={fileInput}
 					type="file"
@@ -241,79 +241,82 @@ export function Composer({
 				>
 					<PaperclipIcon />
 				</button>
-				<div ref={pickerRef} className="relative shrink-0">
-					<button
-						type="button"
-						aria-label={picker === "closed" ? "Add emoji" : "Close emoji"}
-						aria-expanded={picker !== "closed"}
-						aria-controls={pickerId}
-						aria-haspopup="dialog"
-						// Keep the caret where it is in the textarea.
-						onMouseDown={(e) => {
+				<div className="flex min-w-0 flex-1 items-end rounded-lg border border-line-strong bg-surface transition-colors focus-within:border-accent-2">
+					<label htmlFor={id} className="sr-only">
+						{label}
+					</label>
+					<textarea
+						id={id}
+						ref={ref}
+						rows={1}
+						value={text}
+						onChange={(e) => update(e.target.value)}
+						onSelect={rememberSelection}
+						onBlur={() => {
 							rememberSelection();
-							e.preventDefault();
+							onStopTyping?.();
 						}}
-						onClick={(e) => {
-							rememberSelection();
-							setPicker((p) =>
-								p === "closed"
-									? e.detail === 0
-										? "keyboard"
-										: "mouse"
-									: "closed",
-							);
-						}}
-						onKeyDown={(e) => {
-							if (e.key === "Escape" && picker !== "closed") {
-								e.stopPropagation();
-								closePicker(true);
-							}
-						}}
-						className={`grid size-11 place-items-center rounded-lg transition-colors hover:bg-surface hover:text-ink ${picker !== "closed" ? "bg-surface text-accent" : "text-ink-2"}`}
-					>
-						<SmileIcon />
-					</button>
-					{picker !== "closed" && (
-						// biome-ignore lint/a11y/noStaticElementInteractions: Escape closes the popover
-						<div
-							className="absolute bottom-full left-0 z-30 mb-2"
+						onKeyDown={onKeyDown}
+						onPaste={onPaste}
+						placeholder={placeholder}
+						aria-describedby={`${id}-meta`}
+						aria-invalid={over || undefined}
+						enterKeyHint="send"
+						className="block min-h-[42px] min-w-0 flex-1 resize-none bg-transparent py-[9px] pl-3.5 text-base leading-6 text-ink placeholder:truncate placeholder:text-ink-2/70 focus:outline-none md:text-[0.9375rem]"
+					/>
+					{/* Not positioned: the picker anchors to the form so it never overflows the pane. */}
+					<div ref={pickerRef} className="shrink-0 self-end">
+						<button
+							type="button"
+							aria-label={picker === "closed" ? "Add emoji" : "Close emoji"}
+							aria-expanded={picker !== "closed"}
+							aria-controls={pickerId}
+							aria-haspopup="dialog"
+							// Keep the caret where it is in the textarea.
+							onMouseDown={(e) => {
+								rememberSelection();
+								e.preventDefault();
+							}}
+							onClick={(e) => {
+								rememberSelection();
+								setPicker((p) =>
+									p === "closed"
+										? e.detail === 0
+											? "keyboard"
+											: "mouse"
+										: "closed",
+								);
+							}}
 							onKeyDown={(e) => {
-								if (e.key === "Escape") {
+								if (e.key === "Escape" && picker !== "closed") {
 									e.stopPropagation();
 									closePicker(true);
 								}
 							}}
+							className={`grid h-[42px] w-11 place-items-center rounded-lg transition-colors hover:text-ink ${picker !== "closed" ? "text-accent" : "text-ink-2"}`}
 						>
-							<EmojiPicker
-								id={pickerId}
-								onPick={insertEmoji}
-								autoFocus={picker === "keyboard"}
-							/>
-						</div>
-					)}
+							<SmileIcon />
+						</button>
+						{picker !== "closed" && (
+							// biome-ignore lint/a11y/noStaticElementInteractions: Escape closes the popover
+							<div
+								className="absolute right-3 bottom-full z-30 mb-1 sm:right-4"
+								onKeyDown={(e) => {
+									if (e.key === "Escape") {
+										e.stopPropagation();
+										closePicker(true);
+									}
+								}}
+							>
+								<EmojiPicker
+									id={pickerId}
+									onPick={insertEmoji}
+									autoFocus={picker === "keyboard"}
+								/>
+							</div>
+						)}
+					</div>
 				</div>
-				<label htmlFor={id} className="sr-only">
-					{label}
-				</label>
-				<textarea
-					id={id}
-					ref={ref}
-					rows={1}
-					value={text}
-					onChange={(e) => update(e.target.value)}
-					onSelect={rememberSelection}
-					onBlur={() => {
-						rememberSelection();
-						onStopTyping?.();
-					}}
-					onKeyDown={onKeyDown}
-					onPaste={onPaste}
-					placeholder={placeholder}
-					aria-describedby={`${id}-meta`}
-					aria-invalid={over || undefined}
-					enterKeyHint="send"
-					className="block min-h-11 min-w-0 flex-1 resize-none rounded-lg border border-line-strong bg-surface px-3.5 py-2.5 text-base leading-6 text-ink placeholder:text-ink-2/70 transition-colors focus:border-accent-2 focus:outline-none md:text-[0.9375rem]"
-				/>
 				<button
 					type="submit"
 					disabled={empty || over || blocked}
@@ -327,7 +330,7 @@ export function Composer({
 			</div>
 			<div
 				id={`${id}-meta`}
-				className="mt-1.5 flex min-h-4 items-center justify-between gap-3 px-1 font-mono text-[0.6875rem] text-ink-2"
+				className={`mt-1.5 min-h-4 items-center ${status || length >= COUNTER_FROM ? "flex" : "hidden md:flex"} justify-between gap-3 px-1 font-mono text-[0.6875rem] text-ink-2`}
 			>
 				<span
 					aria-live="polite"

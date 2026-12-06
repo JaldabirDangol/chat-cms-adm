@@ -21,6 +21,7 @@ import {
 	type DevLoginInput,
 	errorBodySchema,
 	type GalleryCategory,
+	type GalleryLink,
 	type GalleryPhoto,
 	type GalleryPhotoPage,
 	galleryCategoriesResponseSchema,
@@ -59,6 +60,31 @@ export async function getMe(signal?: AbortSignal): Promise<User | null> {
 		if (isApiError(e) && e.status === 401) return null;
 		throw e;
 	}
+}
+
+/** Replace the signed-in user's picture (docs/api/profile-v1.md). */
+export async function uploadAvatar(
+	file: Blob,
+	name: string,
+	options: UploadOptions = {},
+): Promise<User> {
+	const form = new FormData();
+	form.append("file", file, name);
+	const { user } = await uploadForm(
+		"/api/me/avatar",
+		form,
+		userResponseSchema,
+		options,
+	);
+	return user;
+}
+
+/** Back to the Google picture (or initials). */
+export async function removeAvatar(): Promise<User> {
+	const { user } = await apiFetch("/api/me/avatar/delete", userResponseSchema, {
+		method: "POST",
+	});
+	return user;
 }
 
 export async function devLogin(input: DevLoginInput): Promise<User> {
@@ -538,6 +564,19 @@ export async function setGalleryCaption(
 		`${galleryBase}/photos/${encodeURIComponent(id)}/caption`,
 		galleryPhotoResponseSchema,
 		{ method: "POST", body: { caption } },
+	);
+	return photo;
+}
+
+/** Set or remove (null) a photo's link. */
+export async function setGalleryLink(
+	id: string,
+	link: GalleryLink | null,
+): Promise<GalleryPhoto> {
+	const { photo } = await apiFetch(
+		`${galleryBase}/photos/${encodeURIComponent(id)}/link`,
+		galleryPhotoResponseSchema,
+		{ method: "POST", body: { link } },
 	);
 	return photo;
 }

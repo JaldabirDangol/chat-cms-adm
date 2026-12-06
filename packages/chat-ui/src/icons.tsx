@@ -313,3 +313,21 @@ export function NoteIcon({ className = "size-5" }: IconProps) {
 		</svg>
 	);
 }
+
+export function LinkIcon({ className = "size-4" }: IconProps) {
+	return (
+		<svg {...base} className={className} aria-hidden="true">
+			<path d="M10 14a4 4 0 0 0 5.66 0l3-3a4 4 0 0 0-5.66-5.66l-1 1" />
+			<path d="M14 10a4 4 0 0 0-5.66 0l-3 3a4 4 0 0 0 5.66 5.66l1-1" />
+		</svg>
+	);
+}
+
+/** Arrow up-right: the link opens elsewhere. */
+export function ExternalIcon({ className = "size-3.5" }: IconProps) {
+	return (
+		<svg {...base} className={className} aria-hidden="true">
+			<path d="M8 16 16 8M9 8h7v7" />
+		</svg>
+	);
+}

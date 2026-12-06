@@ -15,6 +15,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"lqz/api/internal/auth"
+	"lqz/api/internal/avatars"
 	"lqz/api/internal/chat"
 	"lqz/api/internal/config"
 	"lqz/api/internal/gallery"
@@ -33,6 +34,7 @@ type App struct {
 	Sessions *auth.Sessions
 	Chat     *chat.Service
 	Gallery  *gallery.Service
+	Avatars  *avatars.Service
 	Hub      *realtime.Hub
 	Google   *auth.Google // nil when Google sign-in is not configured
 	Store    storage.Store
@@ -49,6 +51,7 @@ func NewApp(cfg *config.Config, pool *pgxpool.Pool, store storage.Store, log *sl
 		Sessions:  auth.NewSessions(pool, cfg.SessionTTL),
 		Chat:      chat.NewService(pool, hub, store, log),
 		Gallery:   gallery.NewService(pool, store, log),
+		Avatars:   avatars.NewService(pool, store, log),
 		ipLimiter: auth.NewLimiter(10, time.Minute),
 	}
 	hub.Directory = a.Chat
@@ -109,6 +112,10 @@ func (a *App) Handler() http.Handler {
 			r.Get("/gallery/photos", a.galleryPhotos)
 			r.Get("/gallery/photos/{id}", a.galleryPhotoFile)
 			r.Get("/attachments/{id}", a.downloadAttachment)
+			// Profile picture, any role (docs/api/profile-v1.md).
+			r.Post("/me/avatar", a.meAvatarUpload)
+			r.Post("/me/avatar/delete", a.meAvatarDelete)
+			r.Get("/avatars/{id}", a.avatarFile)
 		})
 
 		r.Route("/chat", func(r chi.Router) {
@@ -147,6 +154,7 @@ func (a *App) Handler() http.Handler {
 			r.Post("/gallery/photos", a.galleryUpload)
 			r.Post("/gallery/photos/{id}/move", a.galleryMovePhoto)
 			r.Post("/gallery/photos/{id}/caption", a.galleryCaptionPhoto)
+			r.Post("/gallery/photos/{id}/link", a.galleryLinkPhoto)
 			r.Post("/gallery/photos/{id}/delete", a.galleryDeletePhoto)
 		})
 	})

@@ -226,7 +226,7 @@ function Thread({ conversation }: { conversation: Conversation }) {
 				aria-label={`Conversation with ${c.name}`}
 				className="flex min-w-0 flex-1 flex-col"
 			>
-				<header className="flex h-16 shrink-0 items-center gap-2 border-b border-line pr-2 pl-1 sm:gap-3 sm:pr-4 sm:pl-4">
+				<header className="flex h-14 shrink-0 items-center gap-1 border-b border-line pr-1 pl-0.5 sm:h-16 sm:gap-3 sm:pr-4 sm:pl-4">
 					<Link
 						to="/"
 						search={{ view: search.view }}
@@ -235,37 +235,42 @@ function Thread({ conversation }: { conversation: Conversation }) {
 					>
 						<ChevronLeftIcon />
 					</Link>
-					<Avatar
-						name={c.name}
-						src={c.avatarUrl}
-						className="size-9"
-						online={online || undefined}
-					/>
-					<div className="min-w-0 flex-1">
-						<h2
-							className={`truncate font-display text-[0.95rem] font-semibold tracking-tight ${c.scamAlert ? "text-error" : ""}`}
-						>
-							{c.nickname ?? c.name}
-							{c.nickname && (
-								<span className="font-sans text-[0.8125rem] font-normal text-ink-2">
-									{" "}
-									· {c.name}
+					{/* Tapping who you're talking to opens their details (below xl). */}
+					<button
+						type="button"
+						onClick={() => setDetails(true)}
+						aria-label={`${c.nickname ?? c.name}: customer details`}
+						aria-expanded={details}
+						className="flex min-h-11 min-w-0 flex-1 items-center gap-2.5 rounded-md text-left sm:gap-3 xl:pointer-events-none"
+					>
+						<Avatar
+							name={c.name}
+							src={c.avatarUrl}
+							className="size-9"
+							online={online || undefined}
+						/>
+						<span className="min-w-0 flex-1">
+							<span
+								className={`flex min-w-0 items-center gap-1.5 font-display text-[0.95rem] font-semibold tracking-tight ${c.scamAlert ? "text-error" : ""}`}
+							>
+								<span className="truncate">
+									{c.nickname ?? c.name}
+									{c.nickname && (
+										<span className="hidden font-sans text-[0.8125rem] font-normal text-ink-2 sm:inline">
+											{" "}
+											· {c.name}
+										</span>
+									)}
 								</span>
-							)}
-							{c.scamAlert && <ScamBadge />}
-						</h2>
-						<p className="truncate font-mono text-[0.6875rem] text-ink-2">
-							{customerTyping ? (
-								<span className="text-accent-2">typing…</span>
-							) : online ? (
-								<>
-									<span className="text-success">Online</span> · {c.email}
-								</>
-							) : (
-								c.email
-							)}
-						</p>
-					</div>
+								{c.scamAlert && <ScamBadge />}
+							</span>
+							<StatusLine
+								typing={customerTyping}
+								online={online}
+								email={c.email}
+							/>
+						</span>
+					</button>
 					<NotesButton conversation={conversation} />
 					<AssigneePicker
 						assignee={conversation.assignedAgent}
@@ -277,7 +282,7 @@ function Thread({ conversation }: { conversation: Conversation }) {
 						onClick={() => setDetails(true)}
 						aria-label="Customer details"
 						aria-expanded={details}
-						className="grid size-11 shrink-0 place-items-center rounded-md text-ink-2 hover:bg-surface hover:text-ink xl:hidden"
+						className="hidden size-11 shrink-0 place-items-center rounded-md text-ink-2 hover:bg-surface hover:text-ink sm:grid xl:hidden"
 					>
 						<PanelRightIcon />
 					</button>
@@ -368,6 +373,38 @@ function Thread({ conversation }: { conversation: Conversation }) {
 				<CustomerPanel conversation={conversation} />
 			</Drawer>
 		</div>
+	);
+}
+
+/**
+ * Under the name: typing, presence, then email. Phones skip the email so the
+ * header stays one clean line when the customer isn't online.
+ */
+function StatusLine({
+	typing,
+	online,
+	email,
+}: {
+	typing: boolean;
+	online: boolean;
+	email: string;
+}) {
+	return (
+		<span
+			className={`truncate font-mono text-[0.6875rem] text-ink-2 ${typing || online ? "block" : "hidden sm:block"}`}
+		>
+			{typing ? (
+				<span className="text-accent-2">typing…</span>
+			) : (
+				<>
+					{online && <span className="text-success">Online</span>}
+					<span className="hidden sm:inline">
+						{online && " · "}
+						{email}
+					</span>
+				</>
+			)}
+		</span>
 	);
 }
 

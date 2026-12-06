@@ -7,19 +7,24 @@ import {
 	renameGalleryCategory,
 	reorderGalleryCategories,
 	setGalleryCaption,
+	setGalleryLink,
 	uploadGalleryPhoto,
 } from "@lqz/chat-core/api/endpoints";
 import {
 	GALLERY_ACCEPT,
 	GALLERY_CATEGORY_MAX,
 	type GalleryCategory,
+	type GalleryLink,
 	type GalleryPhoto,
 	MAX_GALLERY_CAPTION,
+	MAX_GALLERY_LINK_TEXT,
+	MAX_GALLERY_LINK_URL,
 } from "@lqz/chat-core/api/schemas";
 import { ConfirmDialog } from "@lqz/chat-ui/ConfirmDialog";
 import {
 	ChevronDownIcon,
 	ImageIcon,
+	LinkIcon,
 	PencilIcon,
 	PlusIcon,
 	TrashIcon,
@@ -32,6 +37,7 @@ import {
 	useQueryClient,
 } from "@tanstack/react-query";
 import { type FormEvent, useId, useMemo, useRef, useState } from "react";
+import { parseLinkDraft, sameLink } from "#/lib/galleryLink";
 import {
 	galleryCategoriesQuery,
 	galleryPhotosQuery,
@@ -700,7 +706,10 @@ function PhotoPanel({
 	);
 }
 
-/** The photo's text, shown under it in the customers' Gallery. */
+/**
+ * The photo's text and optional link, shown under it in the customers'
+ * Gallery. One form saves both; only what changed is sent.
+ */
 function CaptionEditor({
 	photo,
 	onChanged,
@@ -710,97 +719,175 @@ function CaptionEditor({
 }) {
 	const [editing, setEditing] = useState(false);
 	const [draft, setDraft] = useState("");
+	const [linkText, setLinkText] = useState("");
+	const [linkUrl, setLinkUrl] = useState("");
+	const [problem, setProblem] = useState<string | null>(null);
 	const id = useId();
 	const save = useMutation({
-		mutationFn: (caption: string | null) =>
-			setGalleryCaption(photo.id, caption),
-		onSuccess: async () => {
-			await onChanged();
-			setEditing(false);
+		mutationFn: async (next: {
+			caption?: string | null;
+			link?: GalleryLink | null;
+		}) => {
+			if (next.caption !== undefined)
+				await setGalleryCaption(photo.id, next.caption);
+			if (next.link !== undefined) await setGalleryLink(photo.id, next.link);
 		},
+		onSettled: () => onChanged(),
+		onSuccess: () => setEditing(false),
 	});
 
 	if (!editing) {
+		const empty = !photo.caption && !photo.link;
 		return (
 			<button
 				type="button"
 				onClick={() => {
 					setDraft(photo.caption ?? "");
+					setLinkText(photo.link?.text ?? "");
+					setLinkUrl(photo.link?.url ?? "");
+					setProblem(null);
 					save.reset();
 					setEditing(true);
 				}}
-				title={photo.caption ? "Edit text" : "Add text under this photo"}
+				title={
+					empty ? "Add text or a link under this photo" : "Edit text and link"
+				}
 				className="min-h-11 w-full border-t border-line px-3 py-2 text-left text-xs leading-relaxed hover:bg-surface"
 			>
-				{photo.caption ? (
+				{photo.caption && (
 					<span className="line-clamp-3 whitespace-pre-line text-ink [overflow-wrap:anywhere]">
 						{photo.caption}
 					</span>
-				) : (
+				)}
+				{photo.link && (
+					<span
+						className={`flex min-w-0 items-center gap-1.5 text-accent-2 ${photo.caption ? "mt-1" : ""}`}
+					>
+						<LinkIcon className="size-3.5 shrink-0" />
+						<span className="truncate">{photo.link.text}</span>
+					</span>
+				)}
+				{empty && (
 					<span className="inline-flex items-center gap-1.5 text-ink-2">
 						<PencilIcon className="size-3.5" />
-						Add text
+						Add text or link
 					</span>
 				)}
 			</button>
 		);
 	}
+
+	const field =
+		"block w-full rounded-md border border-line-strong bg-bg px-2.5 text-xs text-ink placeholder:text-ink-2/60 focus:border-accent-2 focus:outline-none";
+	const onKeyDown = (e: React.KeyboardEvent<HTMLElement>) => {
+		if (e.key === "Escape") setEditing(false);
+		if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
+			e.preventDefault();
+			(e.currentTarget as HTMLInputElement).form?.requestSubmit();
+		}
+	};
+	const error = problem ?? (save.isError ? errorText(save.error) : null);
+
 	return (
 		<form
 			onSubmit={(e) => {
 				e.preventDefault();
-				const next = draft.trim();
-				if (next === (photo.caption ?? "")) setEditing(false);
-				else save.mutate(next || null);
+				const parsed = parseLinkDraft(linkText, linkUrl);
+				if ("error" in parsed) {
+					setProblem(parsed.error);
+					return;
+				}
+				setProblem(null);
+				const caption = draft.trim();
+				const next: { caption?: string | null; link?: GalleryLink | null } = {};
+				if (caption !== (photo.caption ?? "")) next.caption = caption || null;
+				if (!sameLink(parsed.link, photo.link)) next.link = parsed.link;
+				if (Object.keys(next).length === 0) setEditing(false);
+				else save.mutate(next);
 			}}
-			className="border-t border-line p-2"
+			className="space-y-2 border-t border-line p-2"
 		>
-			<label htmlFor={id} className="sr-only">
-				Text under this photo
-			</label>
-			<textarea
-				id={id}
-				value={draft}
-				rows={3}
-				maxLength={MAX_GALLERY_CAPTION}
-				onChange={(e) => setDraft(e.target.value)}
-				onKeyDown={(e) => {
-					if (e.key === "Escape") setEditing(false);
-					if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
-						e.preventDefault();
-						e.currentTarget.form?.requestSubmit();
-					}
-				}}
-				placeholder="Text customers see under the photo"
-				// biome-ignore lint/a11y/noAutofocus: the user just asked to edit this text
-				autoFocus
-				className="block w-full resize-y rounded-md border border-accent-2 bg-bg px-2.5 py-2 text-xs leading-relaxed text-ink placeholder:text-ink-2/60 focus:outline-none"
-			/>
-			{save.isError && (
-				<p role="alert" className="mt-1.5 text-xs text-error">
-					{errorText(save.error)}
-				</p>
-			)}
-			<div className="mt-1.5 flex items-center justify-between gap-2">
-				<span className="font-mono text-[0.625rem] text-ink-2 tabular-nums">
+			<div>
+				<label htmlFor={`${id}-text`} className="sr-only">
+					Text under this photo
+				</label>
+				<textarea
+					id={`${id}-text`}
+					value={draft}
+					rows={3}
+					maxLength={MAX_GALLERY_CAPTION}
+					onChange={(e) => setDraft(e.target.value)}
+					onKeyDown={onKeyDown}
+					placeholder="Text customers see under the photo"
+					// biome-ignore lint/a11y/noAutofocus: the user just asked to edit this text
+					autoFocus
+					className={`${field} resize-y py-2 leading-relaxed`}
+				/>
+				<span className="mt-0.5 block text-right font-mono text-[0.625rem] text-ink-2 tabular-nums">
 					{draft.length}/{MAX_GALLERY_CAPTION}
 				</span>
-				<span className="flex gap-1">
-					<button
-						type="button"
-						onClick={() => setEditing(false)}
-						className="min-h-9 rounded-md px-2.5 text-xs text-ink-2 hover:text-ink"
-					>
-						Cancel
-					</button>
-					<button
-						type="submit"
-						disabled={save.isPending}
-						className="min-h-9 rounded-md bg-accent px-2.5 text-xs font-medium text-bg disabled:opacity-50"
-					>
-						{save.isPending ? "Saving…" : "Save"}
-					</button>
-				</span>
+			</div>
+			<fieldset className="space-y-1.5">
+				<legend className="mb-1 flex items-center gap-1.5 text-[0.6875rem] text-ink-2">
+					<LinkIcon className="size-3.5" />
+					Link (optional)
+				</legend>
+				<label htmlFor={`${id}-ltext`} className="sr-only">
+					Link text
+				</label>
+				<input
+					id={`${id}-ltext`}
+					value={linkText}
+					maxLength={MAX_GALLERY_LINK_TEXT}
+					onChange={(e) => {
+						setLinkText(e.target.value);
+						setProblem(null);
+					}}
+					onKeyDown={onKeyDown}
+					placeholder="Text shown, e.g. Order now"
+					className={`${field} min-h-9`}
+				/>
+				<label htmlFor={`${id}-lurl`} className="sr-only">
+					Link address
+				</label>
+				<input
+					id={`${id}-lurl`}
+					type="url"
+					inputMode="url"
+					autoCapitalize="off"
+					autoCorrect="off"
+					spellCheck={false}
+					value={linkUrl}
+					maxLength={MAX_GALLERY_LINK_URL}
+					onChange={(e) => {
+						setLinkUrl(e.target.value);
+						setProblem(null);
+					}}
+					onKeyDown={onKeyDown}
+					placeholder="Where it goes, e.g. https://…"
+					className={`${field} min-h-9 font-mono`}
+				/>
+			</fieldset>
+			{error && (
+				<p role="alert" className="text-xs text-error">
+					{error}
+				</p>
+			)}
+			<div className="flex justify-end gap-1">
+				<button
+					type="button"
+					onClick={() => setEditing(false)}
+					className="min-h-9 rounded-md px-2.5 text-xs text-ink-2 hover:text-ink"
+				>
+					Cancel
+				</button>
+				<button
+					type="submit"
+					disabled={save.isPending}
+					className="min-h-9 rounded-md bg-accent px-2.5 text-xs font-medium text-bg disabled:opacity-50"
+				>
+					{save.isPending ? "Saving…" : "Save"}
+				</button>
 			</div>
 		</form>
 	);

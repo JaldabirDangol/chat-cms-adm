@@ -12,6 +12,7 @@ import {
 	galleryPhotoPageSchema,
 	galleryPhotoSchema,
 	inboxCountsSchema,
+	isWebUrl,
 	MAX_MESSAGE_LENGTH,
 	type Message,
 	messagePageSchema,
@@ -53,7 +54,15 @@ describe("schemas", () => {
 			avatarUrl: "https://x/y.png",
 			role: "customer",
 		} as const;
-		expect(userSchema.parse(user)).toEqual(user);
+		// customAvatar defaults to false for APIs before profile-v1.
+		expect(userSchema.parse(user)).toEqual({ ...user, customAvatar: false });
+		expect(
+			userSchema.parse({
+				...user,
+				avatarUrl: "/api/avatars/a1",
+				customAvatar: true,
+			}).customAvatar,
+		).toBe(true);
 		expect(userSchema.safeParse({ ...user, role: "admin" }).success).toBe(
 			false,
 		);
@@ -466,5 +475,38 @@ describe("gallery schemas", () => {
 		expect(
 			galleryPhotoSchema.parse({ ...photo, caption: "Top-up done" }).caption,
 		).toBe("Top-up done");
+	});
+
+	test("gallery photo link (gallery-v1)", () => {
+		const photo = {
+			id: "p1",
+			categoryId: "c1",
+			url: "/api/gallery/photos/p1",
+			contentType: "image/png",
+			width: 10,
+			height: 10,
+			createdAt: "2026-12-06T10:00:00Z",
+		};
+		expect(galleryPhotoSchema.parse(photo).link).toBeNull(); // older API
+		const link = { text: "Order now", url: "https://example.com/shop" };
+		expect(galleryPhotoSchema.parse({ ...photo, link }).link).toEqual(link);
+		// A link that isn't a web address is dropped, never rendered.
+		for (const url of [
+			"javascript:alert(1)",
+			"/chat",
+			"data:text/html,x",
+			"https://u:p@example.com",
+		]) {
+			expect(
+				galleryPhotoSchema.parse({ ...photo, link: { text: "x", url } }).link,
+			).toBeNull();
+		}
+	});
+
+	test("isWebUrl", () => {
+		expect(isWebUrl("https://example.com")).toBe(true);
+		expect(isWebUrl("http://example.com/a?b=1")).toBe(true);
+		expect(isWebUrl("example.com")).toBe(false);
+		expect(isWebUrl("ftp://example.com")).toBe(false);
 	});
 });

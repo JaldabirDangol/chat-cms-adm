@@ -59,3 +59,8 @@ DELETE FROM gallery_photos WHERE id = sqlc.arg(id);
 -- name: SetGalleryPhotoCaption :one
 UPDATE gallery_photos SET caption = sqlc.narg(caption) WHERE id = sqlc.arg(id)
 RETURNING *;
+
+-- name: SetGalleryPhotoLink :one
+UPDATE gallery_photos SET link_text = sqlc.narg(link_text), link_url = sqlc.narg(link_url)
+WHERE id = sqlc.arg(id)
+RETURNING *;

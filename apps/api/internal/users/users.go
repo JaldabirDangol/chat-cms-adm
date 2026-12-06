@@ -30,11 +30,14 @@ type User struct {
 	Name      string  `json:"name"`
 	AvatarURL *string `json:"avatarUrl"`
 	Role      string  `json:"role"`
+	// CustomAvatar is true when AvatarURL is an uploaded picture (docs/api/profile-v1.md).
+	CustomAvatar bool `json:"customAvatar"`
 }
 
 // FromRow converts a database row.
 func FromRow(u sqlc.User) User {
-	return User{ID: u.ID, Email: u.Email, Name: u.Name, AvatarURL: u.AvatarUrl, Role: u.Role}
+	return User{ID: u.ID, Email: u.Email, Name: u.Name, AvatarURL: u.AvatarUrl, Role: u.Role,
+		CustomAvatar: u.AvatarFileID != nil}
 }
 
 // IsAgent reports whether the user has the agent role.
@@ -143,7 +146,7 @@ func (s *Service) UpsertGoogle(ctx context.Context, p GoogleProfile) (User, erro
 	err = pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		q := sqlc.New(tx)
 		row, err := q.UpdateUserByGoogleSub(ctx, sqlc.UpdateUserByGoogleSubParams{
-			GoogleSub: &p.Sub, Email: email, Name: name, AvatarUrl: avatar, Role: role})
+			GoogleSub: &p.Sub, Email: email, Name: name, GoogleAvatarUrl: avatar, Role: role})
 		if err == nil {
 			out = row
 			return nil
@@ -152,7 +155,7 @@ func (s *Service) UpsertGoogle(ctx context.Context, p GoogleProfile) (User, erro
 			return err
 		}
 		row, err = q.LinkGoogleSubByEmail(ctx, sqlc.LinkGoogleSubByEmailParams{
-			Email: email, GoogleSub: &p.Sub, Name: name, AvatarUrl: avatar, Role: role})
+			Email: email, GoogleSub: &p.Sub, Name: name, GoogleAvatarUrl: avatar, Role: role})
 		if err == nil {
 			out = row
 			return nil

@@ -6,6 +6,7 @@ import {
 	VolumeIcon,
 	VolumeOffIcon,
 } from "@lqz/chat-ui/icons";
+import { ProfilePhoto } from "@lqz/chat-ui/ProfilePhoto";
 import { useOutsideClose } from "@lqz/chat-ui/popover";
 import { useId, useState } from "react";
 import { useInbox } from "./InboxProvider";
@@ -63,9 +64,11 @@ export function AccountMenu({
 				className={`pop-in absolute z-40 w-72 rounded-md border border-line-strong bg-surface p-1.5 shadow-2xl shadow-black/50 ${placement === "rail" ? "bottom-0 left-full ml-2" : "top-full right-0 mt-2"}`}
 			>
 				<div className="px-3 py-2.5">
-					<p className="label">Signed in as agent</p>
-					<p className="mt-1.5 truncate text-sm text-ink">{user.name}</p>
-					<p className="truncate text-xs text-ink-2">{user.email}</p>
+					<p className="label mb-2.5">Signed in as agent</p>
+					<ProfilePhoto user={user}>
+						<p className="truncate text-sm text-ink">{user.name}</p>
+						<p className="truncate text-xs text-ink-2">{user.email}</p>
+					</ProfilePhoto>
 					<p className="mt-2 flex items-center gap-1.5 font-mono text-[0.6875rem] text-ink-2">
 						<span className={`size-1.5 rounded-full ${conn.dot}`} />
 						{conn.text}
