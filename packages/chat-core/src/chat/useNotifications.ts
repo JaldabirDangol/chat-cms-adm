@@ -24,7 +24,7 @@ export function showMessageNotification(
 	message: Message,
 	{
 		title,
-		icon = "/favicon.svg",
+		icon = "/brand/apple-touch-icon.png",
 		onClick,
 	}: { title: string; icon?: string; onClick?: () => void },
 ): boolean {
@@ -74,7 +74,7 @@ export function useNotifications(
 		count,
 		fallbackTitle = "Lucy Queen Zone",
 		senderTitle,
-		icon = "/favicon.svg",
+		icon = "/brand/apple-touch-icon.png",
 	}: Options = {},
 ) {
 	const [unread, setUnread] = useState(0);

@@ -91,6 +91,7 @@ All existing endpoints returning `Conversation` return the new shape.
 | POST | `/api/agent/conversations/{id}/close` | Returns `{ conversation }`. Idempotent. **Not used by the inbox UI** since 2026-12-05 (kept for API compatibility; a customer message still reopens). |
 | POST | `/api/agent/conversations/{id}/reopen` | Returns `{ conversation }`. Idempotent. Not used by the inbox UI. |
 | POST | `/api/agent/conversations/{id}/read` | Body `{ "messageId" }`, same rules as the customer version, moves `agentLastReadMessageId`. 204. |
+| GET | `/api/agent/customers?q=&limit=20` | Customer picker (gallery audience). `{ customers: { id, name, email, avatarUrl }[] }`: customers whose name or email contains `q` (case-insensitive), by name; empty `q` → most recently created first. `q` ≤ 100 characters, `limit` 1–50 (else 422). |
 | GET | `/api/agent/customers/{id}` | `{ customer: CustomerProfile }`; 404 if not a customer. |
 | GET | `/api/agent/customers/online` | `{ "customerIds": string[] }` — customers with a live socket right now (same debounce as the events below). Agents refetch it on every (re)connect. |
 | GET | `/api/agent/agents` | `{ agents: AgentSummary[] }` — users with role agent (have signed in at least once), with live online status. |

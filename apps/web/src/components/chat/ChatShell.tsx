@@ -1,4 +1,5 @@
-import { ChevronLeftIcon, LogoMark } from "@lqz/chat-ui/icons";
+import { BrandBadge } from "@lqz/chat-ui/BrandBadge";
+import { ChevronLeftIcon } from "@lqz/chat-ui/icons";
 import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import { useSite } from "#/lib/cms/useSite";
@@ -30,8 +31,8 @@ export function MobileBar() {
 			>
 				<ChevronLeftIcon />
 			</Link>
-			<span className="grid size-8 place-items-center rounded-[6px] border border-line bg-surface text-accent">
-				<LogoMark className="size-5" />
+			<span className="grid size-8 place-items-center overflow-hidden rounded-full ring-1 ring-accent/35 ring-offset-2 ring-offset-bg">
+				<BrandBadge className="size-full" />
 			</span>
 			<p className="font-display text-[0.95rem] font-semibold tracking-tight">
 				{site.name}
@@ -46,7 +47,7 @@ export function ShellBody({ children }: { children: ReactNode }) {
 		<>
 			<MobileBar />
 			<div className="chat-log flex min-h-0 flex-1 flex-col overflow-y-auto">
-				<div className="dot-grid flex flex-1 flex-col justify-center px-5 py-10 sm:px-10">
+				<div className="velvet flex flex-1 flex-col justify-center px-5 py-10 sm:px-10">
 					{children}
 				</div>
 			</div>

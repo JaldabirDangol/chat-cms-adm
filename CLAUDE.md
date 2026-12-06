@@ -45,5 +45,6 @@ inbox; in dev builds it has a collapsed developer sign-in when the API runs with
 
 ## Design
 
-Dark, editorial, gaming-tech details; lime `#D7FF45` used sparingly. Tokens in
-`apps/web/src/styles.css`, rules in `docs/DESIGN_SYSTEM.md`, screens in `docs/design/UI_SPECS.md`.
+Royal night casino, from the owner's logo: plum surfaces, crown gold `#F5C23A` for actions,
+queen magenta `#F25CC0` for links/focus, cream text; Bricolage Grotesque headings. Tokens in
+`packages/chat-ui/src/theme.css`, rules in `docs/DESIGN_SYSTEM.md`, screens in `docs/design/UI_SPECS.md`.

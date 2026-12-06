@@ -70,6 +70,7 @@ func run() error {
 	}
 	app := server.NewApp(cfg, pool, store, log)
 	go app.Chat.RunSweeper(ctx, time.Hour)
+	go app.Settings.RunRetention(ctx, time.Hour)
 	ln, err := net.Listen("tcp", cfg.Addr)
 	if err != nil {
 		return err

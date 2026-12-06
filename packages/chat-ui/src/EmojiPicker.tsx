@@ -131,7 +131,7 @@ export function EmojiPicker({
 								setTabId(t.id);
 								setActive(0);
 							}}
-							className={`min-h-9 shrink-0 rounded-[4px] px-2 font-mono text-[0.6875rem] tracking-[0.04em] uppercase transition-colors ${selected ? "bg-bg-2 text-ink" : "text-ink-2 hover:text-ink"}`}
+							className={`min-h-9 shrink-0 rounded-[4px] px-2 tabular-nums text-[0.6875rem] tracking-[0.04em] uppercase transition-colors ${selected ? "bg-bg-2 text-ink" : "text-ink-2 hover:text-ink"}`}
 						>
 							{t.label}
 						</button>

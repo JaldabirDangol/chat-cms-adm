@@ -36,6 +36,7 @@ const (
 	MaxCaptionRunes  = 500
 	MaxLinkTextRunes = 60
 	MaxLinkURLBytes  = 2048
+	MaxViewers       = 200
 	DefaultLimit     = 30
 	MaxLimit         = 100
 	uploadLimit      = 120
@@ -60,15 +61,42 @@ type Category struct {
 
 // Photo is a published photo.
 type Photo struct {
-	ID          string    `json:"id"`
-	CategoryID  string    `json:"categoryId"`
-	URL         string    `json:"url"`
-	ContentType string    `json:"contentType"`
-	Width       *int32    `json:"width"`
-	Height      *int32    `json:"height"`
-	Caption     *string   `json:"caption"`
-	Link        *Link     `json:"link"`
-	CreatedAt   time.Time `json:"createdAt"`
+	ID          string  `json:"id"`
+	CategoryID  string  `json:"categoryId"`
+	URL         string  `json:"url"`
+	ContentType string  `json:"contentType"`
+	Width       *int32  `json:"width"`
+	Height      *int32  `json:"height"`
+	Caption     *string `json:"caption"`
+	Link        *Link   `json:"link"`
+	Audience    string  `json:"audience"`
+	// Viewers is filled for agents only: who can see a "selected" photo.
+	Viewers   []Viewer  `json:"viewers,omitempty"`
+	CreatedAt time.Time `json:"createdAt"`
+}
+
+// Viewer is a customer a selected-only photo is shown to.
+type Viewer struct {
+	ID        string  `json:"id"`
+	Name      string  `json:"name"`
+	Email     string  `json:"email"`
+	AvatarURL *string `json:"avatarUrl"`
+}
+
+// Audiences.
+const (
+	AudienceAll      = "all"
+	AudienceSelected = "selected"
+)
+
+// viewerFilter is the visibility filter for a user: nil for agents (everything), the
+// customer's id otherwise.
+func viewerFilter(u users.User) *string {
+	if u.IsAgent() {
+		return nil
+	}
+	id := u.ID
+	return &id
 }
 
 // Link is a photo's optional link: the text customers see and where it goes.
@@ -79,7 +107,8 @@ type Link struct {
 
 func photoFromRow(r sqlc.GalleryPhoto) Photo {
 	p := Photo{ID: r.ID, CategoryID: r.CategoryID, URL: "/api/gallery/photos/" + r.ID,
-		ContentType: r.ContentType, Width: r.Width, Height: r.Height, Caption: r.Caption, CreatedAt: r.CreatedAt.UTC()}
+		ContentType: r.ContentType, Width: r.Width, Height: r.Height, Caption: r.Caption,
+		Audience: r.Audience, CreatedAt: r.CreatedAt.UTC()}
 	if r.LinkText != nil && r.LinkUrl != nil {
 		p.Link = &Link{Text: *r.LinkText, URL: *r.LinkUrl}
 	}
@@ -99,9 +128,9 @@ func NewService(pool *pgxpool.Pool, store storage.Store, log *slog.Logger) *Serv
 	return &Service{pool: pool, store: store, log: log, limiter: auth.NewLimiter(uploadLimit, uploadLimitEvery)}
 }
 
-// Categories returns every category in the team's order.
-func (s *Service) Categories(ctx context.Context) ([]Category, error) {
-	rows, err := sqlc.New(s.pool).ListGalleryCategories(ctx)
+// Categories returns every category in the team's order, counting the photos viewer can see.
+func (s *Service) Categories(ctx context.Context, viewer users.User) ([]Category, error) {
+	rows, err := sqlc.New(s.pool).ListGalleryCategories(ctx, viewerFilter(viewer))
 	if err != nil {
 		return nil, err
 	}
@@ -116,7 +145,7 @@ func (s *Service) category(ctx context.Context, q *sqlc.Queries, id string) (Cat
 	if !httpx.IsUUID(id) {
 		return Category{}, httpx.ErrNotFound
 	}
-	r, err := q.GetGalleryCategory(ctx, strings.ToLower(id))
+	r, err := q.GetGalleryCategory(ctx, sqlc.GetGalleryCategoryParams{ID: strings.ToLower(id)})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Category{}, httpx.ErrNotFound
 	}
@@ -313,8 +342,9 @@ type ListQuery struct {
 	Limit      int
 }
 
-// Photos returns one page of photos, newest first, and the next cursor (nil on the last page).
-func (s *Service) Photos(ctx context.Context, in ListQuery) ([]Photo, *string, error) {
+// Photos returns one page of the photos viewer can see, newest first, and the next cursor
+// (nil on the last page). Agents also get each selected-only photo's viewers.
+func (s *Service) Photos(ctx context.Context, viewer users.User, in ListQuery) ([]Photo, *string, error) {
 	if in.Limit == 0 {
 		in.Limit = DefaultLimit
 	}
@@ -322,7 +352,7 @@ func (s *Service) Photos(ctx context.Context, in ListQuery) ([]Photo, *string, e
 		return nil, nil, httpx.Validation("limit must be between 1 and %d.", MaxLimit)
 	}
 	q := sqlc.New(s.pool)
-	p := sqlc.ListGalleryPhotosParams{RowLimit: int32(in.Limit + 1)}
+	p := sqlc.ListGalleryPhotosParams{RowLimit: int32(in.Limit + 1), ViewerID: viewerFilter(viewer)}
 	if in.CategoryID != "" {
 		c, err := s.category(ctx, q, in.CategoryID)
 		if err != nil {
@@ -352,7 +382,113 @@ func (s *Service) Photos(ctx context.Context, in ListQuery) ([]Photo, *string, e
 	for _, r := range rows {
 		out = append(out, photoFromRow(r))
 	}
+	if viewer.IsAgent() {
+		if err := s.withViewers(ctx, q, out); err != nil {
+			return nil, nil, err
+		}
+	}
 	return out, next, nil
+}
+
+// withViewers fills Viewers on the selected-only photos in ps.
+func (s *Service) withViewers(ctx context.Context, q *sqlc.Queries, ps []Photo) error {
+	var ids []string
+	for _, p := range ps {
+		if p.Audience == AudienceSelected {
+			ids = append(ids, p.ID)
+		}
+	}
+	if len(ids) == 0 {
+		return nil
+	}
+	rows, err := q.ListGalleryPhotoViewers(ctx, ids)
+	if err != nil {
+		return err
+	}
+	byPhoto := make(map[string][]Viewer, len(ids))
+	for _, r := range rows {
+		byPhoto[r.PhotoID] = append(byPhoto[r.PhotoID], Viewer{ID: r.ID, Name: r.Name, Email: r.Email, AvatarURL: r.AvatarUrl})
+	}
+	for i := range ps {
+		if ps[i].Audience == AudienceSelected {
+			ps[i].Viewers = byPhoto[ps[i].ID]
+			if ps[i].Viewers == nil {
+				ps[i].Viewers = []Viewer{}
+			}
+		}
+	}
+	return nil
+}
+
+// agentPhoto returns a photo as agents see it (with viewers).
+func (s *Service) agentPhoto(ctx context.Context, q *sqlc.Queries, r sqlc.GalleryPhoto) (Photo, error) {
+	ps := []Photo{photoFromRow(r)}
+	if err := s.withViewers(ctx, q, ps); err != nil {
+		return Photo{}, err
+	}
+	return ps[0], nil
+}
+
+// SetAudience makes a photo visible to all customers, or only to the listed customers
+// (1–MaxViewers, each an existing customer). The list replaces the previous one.
+func (s *Service) SetAudience(ctx context.Context, id, audience string, customerIDs []string) (Photo, error) {
+	if !httpx.IsUUID(id) {
+		return Photo{}, httpx.ErrNotFound
+	}
+	id = strings.ToLower(id)
+	switch audience {
+	case AudienceAll:
+		if len(customerIDs) > 0 {
+			return Photo{}, httpx.Validation("customerIds is only allowed with audience \"selected\".")
+		}
+	case AudienceSelected:
+		if len(customerIDs) < 1 || len(customerIDs) > MaxViewers {
+			return Photo{}, httpx.Validation("choose 1 to %d customers.", MaxViewers)
+		}
+	default:
+		return Photo{}, httpx.Validation("audience must be \"all\" or \"selected\".")
+	}
+	ids := make([]string, 0, len(customerIDs))
+	seen := make(map[string]bool, len(customerIDs))
+	for _, c := range customerIDs {
+		c = strings.ToLower(c)
+		if !httpx.IsUUID(c) || seen[c] {
+			return Photo{}, httpx.Validation("customerIds must list different customers.")
+		}
+		seen[c] = true
+		ids = append(ids, c)
+	}
+	var out Photo
+	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		q := sqlc.New(tx)
+		if len(ids) > 0 {
+			n, err := q.CountCustomers(ctx, ids)
+			if err != nil {
+				return err
+			}
+			if int(n) != len(ids) {
+				return httpx.Validation("customerIds must all be customers.")
+			}
+		}
+		r, err := q.SetGalleryPhotoAudience(ctx, sqlc.SetGalleryPhotoAudienceParams{Audience: audience, ID: id})
+		if errors.Is(err, pgx.ErrNoRows) {
+			return httpx.ErrNotFound
+		}
+		if err != nil {
+			return err
+		}
+		if err := q.ClearGalleryPhotoViewers(ctx, id); err != nil {
+			return err
+		}
+		if len(ids) > 0 {
+			if err := q.AddGalleryPhotoViewers(ctx, sqlc.AddGalleryPhotoViewersParams{PhotoID: id, CustomerIds: ids}); err != nil {
+				return err
+			}
+		}
+		out, err = s.agentPhoto(ctx, q, r)
+		return err
+	})
+	return out, err
 }
 
 // MovePhoto puts a photo in another category.
@@ -372,7 +508,7 @@ func (s *Service) MovePhoto(ctx context.Context, id, categoryID string) (Photo, 
 	if err != nil {
 		return Photo{}, err
 	}
-	return photoFromRow(r), nil
+	return s.agentPhoto(ctx, sqlc.New(s.pool), r)
 }
 
 // CleanCaption trims a caption and checks it is plain text of at most MaxCaptionRunes;
@@ -416,7 +552,7 @@ func (s *Service) SetCaption(ctx context.Context, id string, caption *string) (P
 	if err != nil {
 		return Photo{}, err
 	}
-	return photoFromRow(r), nil
+	return s.agentPhoto(ctx, sqlc.New(s.pool), r)
 }
 
 // CleanLink trims a link and checks it: text is one line of 1–MaxLinkTextRunes characters,
@@ -472,7 +608,7 @@ func (s *Service) SetLink(ctx context.Context, id string, link *Link) (Photo, er
 	if err != nil {
 		return Photo{}, err
 	}
-	return photoFromRow(r), nil
+	return s.agentPhoto(ctx, sqlc.New(s.pool), r)
 }
 
 // DeletePhoto removes a photo and its file.
@@ -499,12 +635,13 @@ type File struct {
 	Body        io.ReadCloser
 }
 
-// Open returns a photo's bytes; 404 if unknown.
-func (s *Service) Open(ctx context.Context, id string) (File, error) {
+// Open returns a photo's bytes; 404 if unknown or not visible to viewer.
+func (s *Service) Open(ctx context.Context, viewer users.User, id string) (File, error) {
 	if !httpx.IsUUID(id) {
 		return File{}, httpx.ErrNotFound
 	}
-	r, err := sqlc.New(s.pool).GetGalleryPhoto(ctx, strings.ToLower(id))
+	r, err := sqlc.New(s.pool).GetGalleryPhoto(ctx, sqlc.GetGalleryPhotoParams{
+		ID: strings.ToLower(id), ViewerID: viewerFilter(viewer)})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return File{}, httpx.ErrNotFound
 	}

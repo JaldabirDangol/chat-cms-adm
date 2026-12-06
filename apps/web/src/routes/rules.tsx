@@ -1,8 +1,8 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import type { CSSProperties, ReactNode } from "react";
+import type { ReactNode } from "react";
 import { z } from "zod";
-import { pad } from "#/components/nav";
-import { ButtonLink, EmptyState, PageHeader } from "#/components/ui";
+import { usePageMotion } from "#/components/PageMotion";
+import { ButtonLink, CrownPip, EmptyState, PageHeader } from "#/components/ui";
 import type { Game, GamesResult } from "#/lib/cms/games";
 import type { Rule, RulesResult } from "#/lib/cms/rules";
 import { getRulesAndGames } from "#/lib/cms/rules.functions";
@@ -41,27 +41,25 @@ const dateFormat = new Intl.DateTimeFormat("en-GB", {
 function RulesAndGames() {
 	const { rules, games } = Route.useLoaderData();
 	const { rules: copy } = useSite();
+	usePageMotion();
 
 	return (
 		<>
 			<PageHeader
-				index="03"
 				label={`${copy.rulesTab} & ${copy.gamesTab}`}
 				heading={copy.heading}
 				lead={copy.lead}
 			/>
 
 			<nav aria-label="On this page" className="border-b border-line">
-				<ul className="mx-auto grid max-w-7xl sm:grid-cols-2">
+				<ul className="stagger mx-auto grid max-w-7xl sm:grid-cols-2">
 					<JumpLink
 						href="#games"
-						index="A"
 						label={copy.gamesLabel}
 						count={games.status === "ok" ? games.games.length : null}
 					/>
 					<JumpLink
 						href="#rules"
-						index="B"
 						label={copy.listLabel}
 						count={rules.status === "ok" ? rules.rules.length : null}
 					/>
@@ -74,9 +72,7 @@ function RulesAndGames() {
 				className="scroll-mt-20 border-b border-line bg-bg-2"
 			>
 				<div className="mx-auto max-w-7xl px-5 py-16 sm:px-8 sm:py-24">
-					<SectionTitle id="games-title" index="A">
-						{copy.gamesLabel}
-					</SectionTitle>
+					<SectionTitle id="games-title">{copy.gamesLabel}</SectionTitle>
 					<div className="mt-12 sm:mt-16">
 						<GamesPanel result={games} />
 					</div>
@@ -89,9 +85,7 @@ function RulesAndGames() {
 				className="scroll-mt-20 border-b border-line"
 			>
 				<div className="mx-auto max-w-7xl px-5 py-16 sm:px-8 sm:py-24">
-					<SectionTitle id="rules-title" index="B">
-						{copy.listLabel}
-					</SectionTitle>
+					<SectionTitle id="rules-title">{copy.listLabel}</SectionTitle>
 					<div className="mt-12 sm:mt-16">
 						<RulesPanel result={rules} />
 					</div>
@@ -100,10 +94,15 @@ function RulesAndGames() {
 
 			<section>
 				<div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-6 px-5 py-16 sm:px-8">
-					<p className="font-display text-2xl font-medium tracking-tight">
+					<p
+						data-reveal="heading"
+						className="font-display text-[clamp(1.5rem,3vw,2rem)] font-bold tracking-[-0.02em] text-balance"
+					>
 						{copy.closingHeading}
 					</p>
-					<ButtonLink to="/chat">{copy.closingCta}</ButtonLink>
+					<div data-reveal="up" data-magnetic>
+						<ButtonLink to="/chat">{copy.closingCta}</ButtonLink>
+					</div>
 				</div>
 			</section>
 		</>
@@ -113,12 +112,10 @@ function RulesAndGames() {
 /** Index row under the heading: jumps to a section further down. */
 function JumpLink({
 	href,
-	index,
 	label,
 	count,
 }: {
 	href: string;
-	index: string;
 	label: string;
 	count: number | null;
 }) {
@@ -126,14 +123,16 @@ function JumpLink({
 		<li className="border-line not-last:border-b sm:not-last:border-r sm:not-last:border-b-0">
 			<a
 				href={href}
-				className="group flex min-h-20 items-center gap-5 px-5 py-6 transition-colors hover:bg-bg-2 sm:px-8"
+				className="group flex min-h-20 items-center gap-4 px-5 py-6 transition-colors hover:bg-bg-2 sm:px-8"
 			>
-				<span className="font-mono text-xs text-accent">[ {index} ]</span>
-				<span className="font-display text-xl font-medium tracking-tight">
+				<CrownPip className="size-4 text-accent" />
+				<span className="font-display text-xl font-bold tracking-[-0.01em]">
 					{label}
 				</span>
 				{count !== null && (
-					<span className="font-mono text-sm text-ink-2">{pad(count)}</span>
+					<span className="rounded-full bg-surface px-2.5 py-0.5 text-sm font-semibold text-ink-2 tabular-nums">
+						{count}
+					</span>
 				)}
 				<span
 					aria-hidden="true"
@@ -146,23 +145,13 @@ function JumpLink({
 	);
 }
 
-function SectionTitle({
-	id,
-	index,
-	children,
-}: {
-	id: string;
-	index: string;
-	children: ReactNode;
-}) {
+function SectionTitle({ id, children }: { id: string; children: ReactNode }) {
 	return (
 		<div>
-			<p className="font-mono text-xs tracking-[0.2em] text-accent">
-				[ {index} ]
-			</p>
 			<h2
 				id={id}
-				className="mt-4 font-display text-[clamp(2rem,5vw,3.5rem)] leading-none font-semibold tracking-[-0.03em]"
+				data-reveal="heading"
+				className="font-display text-[clamp(2rem,5vw,3.5rem)] leading-none font-extrabold tracking-[-0.03em]"
 			>
 				{children}
 			</h2>
@@ -174,7 +163,7 @@ function RulesPanel({ result }: { result: RulesResult }) {
 	const { rules: copy } = useSite();
 	if (result.status === "unavailable") {
 		return (
-			<p className="rounded-md border border-line p-6 text-ink-2 sm:p-8">
+			<p className="frame p-6 text-ink-2 sm:p-8">
 				The rules could not be loaded right now. Try again in a moment, or ask
 				us in the chat.
 			</p>
@@ -182,7 +171,7 @@ function RulesPanel({ result }: { result: RulesResult }) {
 	}
 	if (result.rules.length === 0) {
 		return (
-			<div className="rounded-md border border-line">
+			<div>
 				<EmptyState title={copy.rulesTab} text={copy.empty} />
 			</div>
 		);
@@ -200,7 +189,7 @@ function GamesPanel({ result }: { result: GamesResult }) {
 	const { rules: copy } = useSite();
 	if (result.status === "unavailable") {
 		return (
-			<p className="rounded-md border border-line p-6 text-ink-2 sm:p-8">
+			<p className="frame p-6 text-ink-2 sm:p-8">
 				The games could not be loaded right now. Try again in a moment, or ask
 				us in the chat.
 			</p>
@@ -208,7 +197,7 @@ function GamesPanel({ result }: { result: GamesResult }) {
 	}
 	if (result.games.length === 0) {
 		return (
-			<div className="rounded-md border border-line">
+			<div>
 				<EmptyState title={copy.gamesTab} text={copy.gamesEmpty} />
 			</div>
 		);
@@ -223,22 +212,20 @@ function GamesPanel({ result }: { result: GamesResult }) {
 }
 
 /**
- * Round cover in a dashed HUD ring, number badge on the rim, name below. Circles pop in
- * one after another; on hover the ring turns lime and slowly spins, the cover zooms.
+ * Round cover in a dashed coin-edge ring, number chip on the rim, name below. Circles pop
+ * in row by row as they scroll into view; on hover the ring turns gold and slowly spins,
+ * the cover zooms.
  */
 function GameCircle({ game, index }: { game: Game; index: number }) {
 	return (
-		<li
-			className="game-in"
-			style={{ "--i": Math.min(index, 14) } as CSSProperties}
-		>
+		<li data-reveal-item="pop">
 			<figure className="group flex flex-col items-center text-center">
 				<div className="relative aspect-square w-full max-w-44">
 					<span
 						aria-hidden="true"
-						className="absolute -inset-1.5 rounded-full border border-dashed border-line-strong transition-colors duration-300 group-hover:animate-[spin_14s_linear_infinite] group-hover:border-accent/70 sm:-inset-2"
+						className="absolute -inset-1.5 rounded-full border border-dashed border-line-strong transition-colors duration-300 group-hover:animate-[spin_14s_linear_infinite] group-hover:border-accent sm:-inset-2"
 					/>
-					<div className="relative size-full overflow-hidden rounded-full border border-line bg-bg shadow-[0_10px_30px_-12px_rgb(0_0_0/0.8)] transition-shadow duration-500 group-hover:shadow-[0_0_44px_-6px_rgb(215_255_69/0.35)]">
+					<div className="relative size-full overflow-hidden rounded-full border border-line bg-bg shadow-[0_10px_30px_-12px_rgb(0_0_0/0.8)] transition-shadow duration-500 group-hover:shadow-[0_0_44px_-6px_rgb(245_194_58/0.4)]">
 						<img
 							src={game.image.url}
 							alt={game.image.alt}
@@ -249,12 +236,12 @@ function GameCircle({ game, index }: { game: Game; index: number }) {
 							className="size-full object-cover transition-transform duration-700 ease-[var(--ease-out-quart)] group-hover:scale-110"
 						/>
 					</div>
-					<span className="absolute -bottom-2 left-1/2 -translate-x-1/2 rounded-full border border-line bg-bg px-2 py-0.5 font-mono text-[0.65rem] text-accent transition-colors group-hover:border-accent/60">
-						{pad(index + 1)}
+					<span className="absolute -bottom-2 left-1/2 -translate-x-1/2 rounded-full border border-accent/50 bg-bg px-2 py-0.5 text-[0.6875rem] font-bold text-accent tabular-nums transition-colors group-hover:bg-accent group-hover:text-bg">
+						{index + 1}
 					</span>
 				</div>
 				<figcaption className="mt-5 sm:mt-6">
-					<span className="block font-display text-sm leading-tight font-medium tracking-tight text-balance transition-colors group-hover:text-accent sm:text-lg">
+					<span className="block font-display text-sm leading-tight font-bold text-balance transition-colors group-hover:text-accent sm:text-lg">
 						{game.name}
 					</span>
 					{game.summary && (
@@ -292,7 +279,7 @@ function RuleBrowser({
 		<div className="grid gap-8 md:grid-cols-12 md:gap-10">
 			<nav aria-label={label} className="min-w-0 md:col-span-4">
 				<div className="md:sticky md:top-28">
-					<ol className="-mx-5 flex snap-x scroll-px-5 gap-2 overflow-x-auto px-5 pb-2 sm:-mx-8 sm:scroll-px-8 sm:px-8 md:scroll-px-0 md:mx-0 md:flex-col md:gap-0 md:overflow-visible md:border-t md:border-line md:p-0">
+					<ol className="-mx-5 flex snap-x scroll-px-5 gap-2 overflow-x-auto px-5 pb-2 sm:-mx-8 sm:scroll-px-8 sm:px-8 md:scroll-px-0 md:mx-0 md:flex-col md:gap-1 md:overflow-visible md:p-0">
 						{rules.map((r, i) => {
 							const active = i === index;
 							return (
@@ -304,24 +291,18 @@ function RuleBrowser({
 										resetScroll={false}
 										aria-current={active ? "page" : undefined}
 										aria-controls={panelId}
-										className={`group relative flex min-h-11 items-baseline gap-3 rounded-md border px-4 py-3 text-left transition-colors md:rounded-none md:border-0 md:border-b md:border-line md:px-4 md:py-5 ${
+										className={`group relative flex min-h-11 items-center gap-3 rounded-full border px-4 py-2.5 text-left transition-colors md:rounded-xl md:px-4 md:py-4 ${
 											active
-												? "border-accent/60 bg-surface text-ink"
-												: "border-line text-ink-2 hover:text-ink md:hover:bg-surface/50"
+												? "border-accent/50 bg-surface text-ink"
+												: "border-line text-ink-2 hover:text-ink md:border-transparent md:hover:bg-surface/60"
 										}`}
 									>
 										<span
-											aria-hidden="true"
-											className={`absolute inset-y-0 left-0 hidden w-0.5 bg-accent transition-opacity md:block ${
-												active ? "opacity-100" : "opacity-0"
-											}`}
-										/>
-										<span
-											className={`font-mono text-xs ${active ? "text-accent" : "text-ink-2"}`}
+											className={`grid size-7 shrink-0 place-items-center rounded-full text-xs font-bold tabular-nums transition-colors ${active ? "bg-accent text-bg" : "bg-surface-2 text-ink-2"}`}
 										>
-											{pad(i + 1)}
+											{i + 1}
 										</span>
-										<span className="whitespace-nowrap font-display text-base font-medium tracking-tight md:whitespace-normal md:text-lg">
+										<span className="whitespace-nowrap font-display text-base font-semibold md:whitespace-normal md:text-lg">
 											{r.title}
 										</span>
 									</Link>
@@ -333,15 +314,16 @@ function RuleBrowser({
 			</nav>
 
 			<article
+				key={rule.id}
 				id={panelId}
 				aria-live="polite"
-				className="ticks min-h-64 min-w-0 p-6 sm:p-10 md:col-span-8"
+				className="frame view-in min-h-64 min-w-0 p-6 sm:p-10 md:col-span-8"
 			>
 				<p className="label">
-					<span className="text-accent">{pad(index + 1)}</span> /{" "}
-					{pad(rules.length)}
+					Rule <span className="text-accent">{index + 1}</span> of{" "}
+					{rules.length}
 				</p>
-				<h2 className="mt-5 font-display text-[clamp(1.75rem,4vw,2.5rem)] leading-[1.05] font-medium tracking-[-0.02em] text-balance">
+				<h2 className="mt-5 font-display text-[clamp(1.75rem,4vw,2.5rem)] leading-[1.05] font-bold tracking-[-0.02em]">
 					{rule.title}
 				</h2>
 				{rule.paragraphs.length > 0 && (
@@ -355,7 +337,7 @@ function RuleBrowser({
 					</div>
 				)}
 				{updatedAt && (
-					<p className="mt-10 border-t border-line pt-5 font-mono text-xs text-ink-2">
+					<p className="mt-10 border-t border-line pt-5 text-xs text-ink-3">
 						Rules updated {dateFormat.format(new Date(updatedAt))}
 					</p>
 				)}

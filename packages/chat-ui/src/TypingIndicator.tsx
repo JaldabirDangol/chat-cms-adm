@@ -36,7 +36,7 @@ export function TypingIndicator({
 					<span className="typing-dot size-1.5 rounded-full bg-ink-2" />
 					<span className="typing-dot size-1.5 rounded-full bg-ink-2" />
 				</span>
-				<span className="mt-1 px-1 font-mono text-[0.6875rem] text-ink-2">
+				<span className="mt-1 px-1 tabular-nums text-[0.6875rem] text-ink-2">
 					{label}…
 				</span>
 			</div>

@@ -1,10 +1,10 @@
 import { meQuery } from "@lqz/chat-core/chat/queries";
+import { BrandBadge } from "@lqz/chat-ui/BrandBadge";
 import {
 	ChatBubbleIcon,
 	HomeIcon,
 	ImageIcon,
 	InfoIcon,
-	LogoMark,
 	RulesIcon,
 } from "@lqz/chat-ui/icons";
 import { RailItemBody, railItemClass, railNavClass } from "@lqz/chat-ui/Rail";
@@ -42,9 +42,9 @@ export function ChatRail() {
 			<Link
 				to="/"
 				aria-label={`${site.name} — home`}
-				className="grid size-10 place-items-center rounded-[6px] border border-line bg-surface text-accent"
+				className="grid size-10 place-items-center overflow-hidden rounded-full ring-1 ring-accent/35 ring-offset-2 ring-offset-bg"
 			>
-				<LogoMark className="size-6" />
+				<BrandBadge className="size-full" />
 			</Link>
 			<ul className="mt-5 flex flex-col gap-1.5">
 				{items.map((item) => (

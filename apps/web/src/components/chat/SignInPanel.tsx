@@ -20,11 +20,9 @@ export function SignInPanel({
 	return (
 		<ShellBody>
 			<div className="enter mx-auto w-full max-w-md">
-				<SupportAvatar className="size-12" />
-				<p className="label mt-8 flex items-center gap-3">
-					<span className="text-accent">[ 01 ]</span> Sign in
-				</p>
-				<h2 className="mt-3 font-display text-[clamp(1.6rem,4vw,2.1rem)] leading-tight font-medium tracking-[-0.02em] text-balance">
+				<SupportAvatar className="size-16" />
+				<p className="label mt-8 text-accent">Sign in</p>
+				<h2 className="mt-3 font-display text-[clamp(1.75rem,4vw,2.25rem)] leading-tight font-extrabold tracking-[-0.025em]">
 					{signIn.heading}
 				</h2>
 				<p className="mt-3 leading-relaxed text-ink-2 text-pretty">
@@ -34,7 +32,7 @@ export function SignInPanel({
 				{authError && (
 					<p
 						role="alert"
-						className="mt-6 border-l-2 border-error bg-error/10 px-4 py-3 text-sm leading-relaxed text-ink"
+						className="mt-6 rounded-xl border border-error/40 bg-error/10 px-4 py-3 text-sm leading-relaxed text-ink"
 					>
 						Google sign-in didn’t complete. Please try again.
 					</p>

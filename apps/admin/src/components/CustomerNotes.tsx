@@ -88,7 +88,7 @@ export function CustomerNotes({
 							{notes.customerNote}
 						</p>
 						{notes.customerNoteUpdatedAt && (
-							<p className="mt-1.5 font-mono text-[0.6875rem] text-ink-2">
+							<p className="mt-1.5 tabular-nums text-[0.6875rem] text-ink-2">
 								Written by the customer ·{" "}
 								{whenFmt.format(new Date(notes.customerNoteUpdatedAt))}
 							</p>
@@ -180,7 +180,7 @@ function NicknameField({
 				<button
 					type="submit"
 					disabled={saving}
-					className="min-h-9 rounded-md bg-accent px-3 text-sm font-medium text-bg hover:bg-[#e4ff7a] disabled:opacity-60"
+					className="min-h-9 rounded-md bg-accent px-3 text-sm font-medium text-bg hover:bg-accent-hi disabled:opacity-60"
 				>
 					{saving ? "Saving…" : "Save"}
 				</button>
@@ -260,7 +260,7 @@ function TeamNote({
 				className="block w-full resize-y rounded-md border border-line-strong bg-surface px-3 py-2 text-sm leading-relaxed text-ink placeholder:text-ink-2/60 focus:border-accent-2 focus:outline-none"
 			/>
 			<div className="mt-2 flex items-center justify-between gap-3">
-				<p className="min-w-0 truncate font-mono text-[0.6875rem] text-ink-2">
+				<p className="min-w-0 truncate tabular-nums text-[0.6875rem] text-ink-2">
 					{justSaved
 						? "Saved"
 						: by && notes.agentNoteUpdatedAt

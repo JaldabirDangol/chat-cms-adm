@@ -16,7 +16,7 @@ import (
 // Gallery handlers (docs/api/gallery-v1.md).
 
 func (a *App) galleryCategories(w http.ResponseWriter, r *http.Request) {
-	cs, err := a.Gallery.Categories(r.Context())
+	cs, err := a.Gallery.Categories(r.Context(), currentUser(r))
 	if err != nil {
 		a.fail(w, r, err)
 		return
@@ -36,7 +36,7 @@ func (a *App) galleryPhotos(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	q := r.URL.Query()
-	photos, next, err := a.Gallery.Photos(r.Context(), gallery.ListQuery{
+	photos, next, err := a.Gallery.Photos(r.Context(), currentUser(r), gallery.ListQuery{
 		CategoryID: q.Get("category"), Cursor: q.Get("cursor"), Limit: limit})
 	if err != nil {
 		a.fail(w, r, err)
@@ -48,7 +48,7 @@ func (a *App) galleryPhotos(w http.ResponseWriter, r *http.Request) {
 // galleryPhotoFile serves a photo to a signed-in user. Its bytes never change, so the
 // browser caches it (privately) for a long time.
 func (a *App) galleryPhotoFile(w http.ResponseWriter, r *http.Request) {
-	f, err := a.Gallery.Open(r.Context(), chi.URLParam(r, "id"))
+	f, err := a.Gallery.Open(r.Context(), currentUser(r), chi.URLParam(r, "id"))
 	if err != nil {
 		a.fail(w, r, err)
 		return

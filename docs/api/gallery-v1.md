@@ -20,6 +20,12 @@ Photos the team publishes on the website, grouped into categories the team names
 - **Signed-in read only** (owner's request): the gallery is part of the chat area, so listing
   and viewing photos needs a session (customer or agent); anonymous → 401. A photo's bytes
   never change, so the browser caches them privately for a long time.
+- **Who sees a photo** (owner's request 2026-12-06): each photo is for **all customers**
+  (default, as before) or for **selected customers** only, chosen by agents in the inbox
+  (1–200 customers). A selected-only photo does not exist for anyone else: it is left out of
+  the photo list and of `photoCount`, and its image answers 404. Agents always see every photo.
+  The customer list of a photo is shown to agents only. Caveat: a customer who already loaded
+  the image keeps it in their own browser cache after being removed from the list.
 - Images only: JPEG, PNG, GIF, WebP (sniffed, not trusted from the client), ≤ 10 MB.
   Metadata (EXIF, GPS) is removed before storing. No thumbnails yet: the original is served.
 
@@ -29,7 +35,7 @@ Photos the team publishes on the website, grouped into categories the team names
 type GalleryCategory = {
   id: string;
   name: string;          // 1–40 characters, unique (case-insensitive)
-  photoCount: number;
+  photoCount: number;     // photos the caller can see
 };
 
 type GalleryPhoto = {
@@ -41,6 +47,9 @@ type GalleryPhoto = {
   height: number | null;
   caption: string | null; // plain text, ≤ 500 characters
   link: { text: string; url: string } | null;
+  audience: "all" | "selected";
+  // Agents only (absent for customers): who can see a "selected" photo, sorted by name.
+  viewers?: { id: string; name: string; email: string; avatarUrl: string | null }[];
   createdAt: string;
 };
 ```
@@ -67,6 +76,7 @@ Agents only (403 otherwise). Same-origin POST (CSRF).
 | POST | `/api/agent/gallery/photos/{id}/move` | `{ categoryId }` → `{ photo }`. |
 | POST | `/api/agent/gallery/photos/{id}/caption` | `{ caption: string \| null }` (trimmed; blank or null removes it; > 500 characters → 422) → `{ photo }`. 404 if unknown. |
 | POST | `/api/agent/gallery/photos/{id}/link` | `{ link: { text, url } \| null }` (both trimmed; null removes it). Text blank / > 60 characters / line break, or url not an absolute http(s) address / with user:password / > 2048 characters → 422. → `{ photo }`. 404 if unknown. |
+| POST | `/api/agent/gallery/photos/{id}/audience` | `{ audience: "all" }` or `{ audience: "selected", customerIds: string[] }` (1–200 ids, no duplicates, each an existing **customer**; otherwise 422). Replaces the list. → `{ photo }`. 404 if unknown. Customers to pick from: `GET /api/agent/customers?q=` ([agent-v1.md](agent-v1.md)). |
 | POST | `/api/agent/gallery/photos/{id}/delete` | → 204. 404 if unknown. |
 
 ## Database — migration 0005 (+ 0008: `gallery_photos.caption text null, 1–500 chars`; 0009: `link_text`, `link_url`, both null or both set)
@@ -78,6 +88,10 @@ gallery_photos (id, category_id → gallery_categories ON DELETE CASCADE, conten
                 size_bytes > 0, width, height, uploaded_by → users, created_at)
   index (category_id, created_at desc, id desc), index (created_at desc, id desc)
 ```
+
+Migration 0011: `gallery_photos.audience text not null default 'all'` (`all` / `selected`) and
+`gallery_photo_viewers (photo_id → gallery_photos ON DELETE CASCADE, customer_id → users
+ON DELETE CASCADE, primary key (photo_id, customer_id))`, index on `customer_id`.
 
 Files live in the attachment store under the photo's id. Row and file are written together
 (file stored before commit, removed if the commit fails); deleting removes rows first, then

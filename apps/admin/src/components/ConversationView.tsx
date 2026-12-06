@@ -221,7 +221,7 @@ function Thread({ conversation }: { conversation: Conversation }) {
 	const busy = assign.isPending;
 
 	return (
-		<div className="flex min-w-0 flex-1">
+		<div className="view-in flex min-w-0 flex-1">
 			<section
 				aria-label={`Conversation with ${c.name}`}
 				className="flex min-w-0 flex-1 flex-col"
@@ -299,7 +299,7 @@ function Thread({ conversation }: { conversation: Conversation }) {
 						<button
 							type="button"
 							onClick={() => setActionError(null)}
-							className="min-h-9 shrink-0 font-mono text-xs text-ink-2 hover:text-ink"
+							className="min-h-9 shrink-0 tabular-nums text-xs text-ink-2 hover:text-ink"
 						>
 							Dismiss
 						</button>
@@ -391,7 +391,7 @@ function StatusLine({
 }) {
 	return (
 		<span
-			className={`truncate font-mono text-[0.6875rem] text-ink-2 ${typing || online ? "block" : "hidden sm:block"}`}
+			className={`truncate tabular-nums text-[0.6875rem] text-ink-2 ${typing || online ? "block" : "hidden sm:block"}`}
 		>
 			{typing ? (
 				<span className="text-accent-2">typing…</span>
@@ -460,7 +460,7 @@ function ThreadMessage({
 					<span className="size-1.5 rounded-full bg-error" />
 					Error
 				</p>
-				<p className="mt-3 font-display text-xl font-medium tracking-tight">
+				<p className="mt-3 font-display text-xl font-bold tracking-tight">
 					{title}
 				</p>
 				<p className="mt-2 text-sm leading-relaxed text-ink-2">{text}</p>
@@ -470,7 +470,7 @@ function ThreadMessage({
 							type="button"
 							onClick={retry.onClick}
 							disabled={retry.busy}
-							className="inline-flex min-h-11 items-center rounded-md bg-accent px-4 text-sm font-medium text-bg hover:bg-[#e4ff7a] disabled:opacity-60"
+							className="inline-flex min-h-11 items-center rounded-md bg-accent px-4 text-sm font-medium text-bg hover:bg-accent-hi disabled:opacity-60"
 						>
 							{retry.busy ? "Trying again…" : "Try again"}
 						</button>

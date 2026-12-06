@@ -1,6 +1,7 @@
 import type { InboxCounts, InboxView } from "@lqz/chat-core/api/schemas";
 import { flattenPages } from "@lqz/chat-core/chat/inbox";
-import { ChartIcon, ImageIcon, InboxIcon, LogoMark } from "@lqz/chat-ui/icons";
+import { BrandBadge } from "@lqz/chat-ui/BrandBadge";
+import { ChartIcon, ImageIcon, InboxIcon } from "@lqz/chat-ui/icons";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import {
 	Link,
@@ -39,7 +40,17 @@ export function InboxLayout({
 		shouldThrow: false,
 	});
 	const onGallery = useMatch({ from: "/_inbox/gallery", shouldThrow: false });
-	const page = onDashboard ? "dashboard" : onGallery ? "gallery" : null;
+	const onSettings = useMatch({
+		from: "/_inbox/settings",
+		shouldThrow: false,
+	});
+	const page = onDashboard
+		? "dashboard"
+		: onGallery
+			? "gallery"
+			: onSettings
+				? "settings"
+				: null;
 	const unread = counts.data?.unread ?? 0;
 	const mobileLink =
 		"relative grid size-11 place-items-center rounded-md text-ink-2 hover:bg-surface hover:text-ink";
@@ -55,11 +66,15 @@ export function InboxLayout({
 			{page ? (
 				<main className="flex min-h-0 min-w-0 flex-1 flex-col">
 					<header className="flex h-14 shrink-0 items-center gap-2 border-b border-line px-3 md:hidden">
-						<span className="grid size-9 place-items-center rounded-[6px] border border-line bg-surface text-accent">
-							<LogoMark className="size-5" />
+						<span className="grid size-9 place-items-center overflow-hidden rounded-full ring-1 ring-accent/35 ring-offset-2 ring-offset-bg">
+							<BrandBadge className="size-full" />
 						</span>
 						<p className="flex-1 font-display text-lg font-semibold tracking-tight">
-							{page === "dashboard" ? "Dashboard" : "Gallery"}
+							{page === "dashboard"
+								? "Dashboard"
+								: page === "gallery"
+									? "Gallery"
+									: "Settings"}
 						</p>
 						{page !== "dashboard" && (
 							<Link
@@ -91,7 +106,7 @@ export function InboxLayout({
 							{unread > 0 && (
 								<span
 									aria-hidden="true"
-									className="absolute top-1 right-1 size-2 rounded-full bg-accent"
+									className="badge-pop absolute top-1 right-1 size-2 rounded-full bg-accent"
 								/>
 							)}
 						</Link>
@@ -178,7 +193,7 @@ function InboxPanes({
 	const banner =
 		realtime.state !== "online" && realtime.hasConnected ? (
 			<output
-				className={`flex items-center gap-2 border-b border-line px-4 py-2 font-mono text-[0.6875rem] ${realtime.state === "offline" ? "bg-error/10 text-error" : "bg-warning/10 text-warning"}`}
+				className={`slide-down flex items-center gap-2 border-b border-line px-4 py-2 tabular-nums text-[0.6875rem] ${realtime.state === "offline" ? "bg-error/10 text-error" : "bg-warning/10 text-warning"}`}
 			>
 				<span className="size-1.5 rounded-full bg-current" />
 				{realtime.state === "offline"
@@ -202,13 +217,13 @@ function InboxPanes({
 					banner={banner}
 					header={
 						<header className="flex h-16 shrink-0 items-center gap-3 px-3 sm:px-4">
-							<span className="grid size-9 place-items-center rounded-[6px] border border-line bg-surface text-accent md:hidden">
-								<LogoMark className="size-5" />
+							<span className="grid size-9 place-items-center overflow-hidden rounded-full ring-1 ring-accent/35 ring-offset-2 ring-offset-bg md:hidden">
+								<BrandBadge className="size-full" />
 							</span>
 							<h1 className="flex-1 font-display text-lg font-semibold tracking-tight">
 								Inbox
 								{(counts?.unread ?? 0) > 0 && (
-									<span className="ml-2 font-mono text-xs font-normal text-accent">
+									<span className="ml-2 tabular-nums text-xs font-normal text-accent">
 										{counts?.unread} unread
 									</span>
 								)}

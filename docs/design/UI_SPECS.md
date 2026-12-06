@@ -13,10 +13,10 @@ restrained like a serious business tool.
 | Home | Asymmetric hero (headline + crown emblem in HUD frame) · editorial intro (label column + statement) · "How it works" numbered rows (not cards) · updates (CMS, honest empty state) · closing band → chat |
 | About | Page header · story (label column + body) · values as a hairline grid · CTA |
 | Chat | See below |
-| 404 | Mono label + headline + back link |
+| 404 | Big magenta "404" + headline + back pill |
 
-Navigation: mono index numbers (`01 Home`), lime marks the active item; full-screen menu on
-mobile, closes on Escape / navigation.
+Navigation: badge + wordmark; text links with a small gold crown over the active one; "Chat" is a
+gold pill. Full-screen menu on mobile (big display links), closes on Escape / navigation.
 
 ## Customer chat (`/chat`)
 

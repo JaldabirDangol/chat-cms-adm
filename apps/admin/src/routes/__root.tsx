@@ -19,13 +19,25 @@ export const Route = createRootRouteWithContext<{
 				name: "viewport",
 				content: "width=device-width, initial-scale=1, viewport-fit=cover",
 			},
-			{ name: "theme-color", content: "#101114" },
+			{ name: "theme-color", content: "#140e1d" },
 			{ name: "robots", content: "noindex, nofollow" },
 			{ title: INBOX_TITLE },
 		],
 		links: [
 			{ rel: "stylesheet", href: appCss },
-			{ rel: "icon", href: "/favicon.svg", type: "image/svg+xml" },
+			{
+				rel: "icon",
+				href: "/brand/favicon-32.png",
+				type: "image/png",
+				sizes: "32x32",
+			},
+			{
+				rel: "icon",
+				href: "/brand/favicon-64.png",
+				type: "image/png",
+				sizes: "64x64",
+			},
+			{ rel: "apple-touch-icon", href: "/brand/apple-touch-icon.png" },
 		],
 	}),
 	shellComponent: RootDocument,
@@ -50,9 +62,7 @@ function NotFound() {
 	return (
 		<main className="grid h-dvh place-items-center px-6">
 			<div>
-				<p className="label">
-					<span className="text-accent">[ 404 ]</span> Not found
-				</p>
+				<p className="label text-accent">404 · Not found</p>
 				<h1 className="mt-4 font-display text-3xl font-semibold tracking-tight">
 					This page isn’t part of the inbox.
 				</h1>

@@ -16,6 +16,9 @@ Status: ⬜ planned. Depends on phase 3.
 - **Admin account protection:** re-confirm (recent sign-in) for sensitive actions; owner cannot
   be removed by admins; last owner protected.
 - **Settings:** business hours text, auto-reply message (optional).
+  ✅ 2026-12-06 (early, owner's request): Settings page with **chat history retention**
+  ([api/settings-v1.md](../api/settings-v1.md)). Any agent can change it until roles exist;
+  restrict it to owner/admin when the roles above are built.
 - Confirmation dialogs for every destructive action.
 
 Original brief items "password recovery" and "admin-initiated password reset" are **dropped**:

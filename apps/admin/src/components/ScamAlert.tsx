@@ -19,7 +19,7 @@ const whenFmt = new Intl.DateTimeFormat(undefined, {
 /** Small text badge next to a flagged customer's name (not colour alone). */
 export function ScamBadge() {
 	return (
-		<span className="ml-1.5 inline-block rounded-sm border border-error/60 px-1 align-middle font-mono text-[0.5625rem] leading-4 font-semibold tracking-wider text-error">
+		<span className="ml-1.5 inline-block rounded-sm border border-error/60 px-1 align-middle tabular-nums text-[0.5625rem] leading-4 font-semibold tracking-wider text-error">
 			SCAM
 		</span>
 	);
@@ -33,9 +33,9 @@ export function ScamBanner({ alert }: { alert: ScamAlert | null | undefined }) {
 	return (
 		<p
 			role="note"
-			className="flex items-start gap-2 border-b border-error/40 bg-error/10 px-4 py-2 text-sm text-ink"
+			className="slide-down flex items-start gap-2 border-b border-error/40 bg-error/10 px-4 py-2 text-sm text-ink"
 		>
-			<span className="mt-0.5 shrink-0 font-mono text-[0.6875rem] font-semibold tracking-wider text-error">
+			<span className="mt-0.5 shrink-0 tabular-nums text-[0.6875rem] font-semibold tracking-wider text-error">
 				SCAM ALERT
 			</span>
 			<span className="min-w-0 [overflow-wrap:anywhere]">
@@ -99,7 +99,7 @@ export function ScamAlertControl({
 		return (
 			<form
 				onSubmit={submit}
-				className="rounded-md border border-error/50 bg-error/10 p-3"
+				className="view-in rounded-md border border-error/50 bg-error/10 p-3"
 			>
 				<label htmlFor={id} className="mb-2 block text-sm text-ink">
 					{alert ? "Scam alert reason" : "Mark as scammer"}
@@ -166,14 +166,14 @@ export function ScamAlertControl({
 
 	const by = alert.flaggedBy;
 	return (
-		<div className="rounded-md border border-error/50 bg-error/10 p-3">
-			<p className="font-mono text-[0.6875rem] font-semibold tracking-wider text-error">
+		<div className="alert-in rounded-md border border-error/50 bg-error/10 p-3">
+			<p className="tabular-nums text-[0.6875rem] font-semibold tracking-wider text-error">
 				SCAM ALERT
 			</p>
 			<p className="mt-1 text-sm leading-relaxed whitespace-pre-wrap text-ink [overflow-wrap:anywhere]">
 				{alert.reason ?? <span className="text-ink-2">No reason given.</span>}
 			</p>
-			<p className="mt-1.5 font-mono text-[0.6875rem] text-ink-2">
+			<p className="mt-1.5 tabular-nums text-[0.6875rem] text-ink-2">
 				{by ? (by.id === user.id ? "You" : by.name) : "An agent"} ·{" "}
 				{whenFmt.format(new Date(alert.flaggedAt))}
 			</p>

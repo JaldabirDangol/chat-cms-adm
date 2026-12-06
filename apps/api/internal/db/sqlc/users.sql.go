@@ -203,6 +203,54 @@ func (q *Queries) LockUserAvatar(ctx context.Context, id string) (*string, error
 	return avatar_file_id, err
 }
 
+const searchCustomers = `-- name: SearchCustomers :many
+SELECT id, name, email, avatar_url FROM users
+WHERE role = 'customer'
+  AND ($1::text IS NULL OR name ILIKE $1::text
+       OR email ILIKE $1::text)
+ORDER BY CASE WHEN $1::text IS NULL THEN created_at END DESC,
+         lower(name), id
+LIMIT $2
+`
+
+type SearchCustomersParams struct {
+	Pattern  *string
+	RowLimit int32
+}
+
+type SearchCustomersRow struct {
+	ID        string
+	Name      string
+	Email     string
+	AvatarUrl *string
+}
+
+// Customer picker: name or email contains the pattern; no pattern → newest first.
+func (q *Queries) SearchCustomers(ctx context.Context, arg SearchCustomersParams) ([]SearchCustomersRow, error) {
+	rows, err := q.db.Query(ctx, searchCustomers, arg.Pattern, arg.RowLimit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []SearchCustomersRow
+	for rows.Next() {
+		var i SearchCustomersRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.Email,
+			&i.AvatarUrl,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const setUserAvatarFile = `-- name: SetUserAvatarFile :one
 UPDATE users SET avatar_file_id = $1::uuid, avatar_content_type = $2,
        avatar_url = '/api/avatars/' || $1::uuid::text, updated_at = now()

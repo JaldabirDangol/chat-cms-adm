@@ -2,6 +2,48 @@
 
 Newest first. Each entry: decision, why, consequences. Add one for every significant choice.
 
+## 2026-12-06 — Motion everywhere: GSAP on the website, CSS in the apps
+Owner asked for animation on every page, admin included. The website pages share the GSAP
+system through `<PageMotion>` in the root layout. The chat and the agent inbox are tools used
+all day, so they get short CSS motion in the shared theme instead (state feedback, no scroll
+choreography); the admin gains no dependency. GSAP set-up waits for each page to hydrate:
+lazy route chunks hydrate after the layout, and early DOM writes caused a hydration mismatch.
+
+## 2026-12-06 — GSAP + Lenis for website motion
+Owner asked for the smooth scroll animation of their Nexora redesign on the home page (hero
+unchanged). CSS alone can't do word-by-word masked headings, batched staggers, scrubbed
+parallax or cursor-driven motion with one shared timing system, and Nexora's proven code is
+GSAP-based. Added `gsap` (free incl. SplitText/ScrollTrigger since 3.13), `@gsap/react` and
+`lenis` to `apps/web` only. Consequences: ~60 kB gzip more JS on the website; motion lives in `apps/web/src/lib/motion/`; Lenis is off on `/chat`, on touch and
+for reduced motion. Rules in [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md#motion).
+
+## 2026-12-06 — Gallery photos can be limited to selected customers
+Owner's request: per photo (owner chose per photo over per category), "all customers" or a
+list of customers picked in the inbox. Filtered in SQL for lists, counts and the image
+itself, so a hidden photo is indistinguishable from a missing one. No customer groups/labels
+yet; if they come, a label audience can be added next to the list. [api/gallery-v1.md](api/gallery-v1.md)
+
+## 2026-12-06 — Chat history retention: one team-wide limit, in the inbox
+Owner's request: delete old chat text and files automatically, the same limit for every
+customer. Settings page in the inbox (no server access needed), off by default, 3/6/12/24
+months, hourly job in the API next to the stale-upload sweep (no new infrastructure). Only
+messages and their files are deleted. Any agent can change it until phase-5 roles exist, so
+turning it on or shortening it needs the period typed to confirm, and who/when is shown.
+[api/settings-v1.md](api/settings-v1.md)
+
+## 2026-12-06 — Visual identity rebuilt around the owner's logo
+Owner supplied the "Lucy's Queen Zone" badge and asked for the whole platform to match it.
+The lime "gaming-tech" look is replaced by a plum / crown-gold / queen-magenta / cream system
+([DESIGN_SYSTEM.md](DESIGN_SYSTEM.md)). Website and agent inbox share it (one token file).
+The badge is used as-is (only cut to its circle) from `public/brand/` in both apps; the original
+is kept at `docs/brand/logo-original.png`. Header wordmark reads "LUCY'S / Queen Zone" to match
+the logo, while the site name from Mino still says "Lucy Queen Zone"; the owner should pick one.
+
+## 2026-12-06 — Display font: Bricolage Grotesque (replaces Space Grotesk)
+New dependency `@fontsource-variable/bricolage-grotesque` (web + admin), owner approved. Space
+Grotesk read generic next to the logo's chunky lettering; Bricolage at 700–800 is heavy and
+characterful, self-hosted, open licence (OFL), ~77 KB latin (opsz axis). Space Grotesk removed.
+
 ## 2026-12-05 — Gallery photos are uploaded from the agent inbox, not Mino
 Owner's choice. Photos only (no text), in categories the team names and edits. The attachment
 pipeline already sniffs types, strips metadata and stores files (disk / Spaces), and agents

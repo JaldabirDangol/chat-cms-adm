@@ -34,7 +34,7 @@ export function AccountMenu({
 			<div
 				id={menuId}
 				hidden={!open}
-				className="enter absolute bottom-0 left-full z-40 ml-2 w-64 rounded-md border border-line-strong bg-surface p-1.5 shadow-2xl shadow-black/40"
+				className="pop-in absolute bottom-0 left-full z-40 ml-2 w-64 rounded-md border border-line-strong bg-surface p-1.5 shadow-2xl shadow-black/40"
 			>
 				<div className="px-3 py-2.5">
 					<p className="label mb-2.5">Signed in as</p>

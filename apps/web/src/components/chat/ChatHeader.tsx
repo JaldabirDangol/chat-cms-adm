@@ -120,7 +120,7 @@ export function ConnectionStatus({
 	return (
 		<output
 			title={view.title}
-			className="mt-0.5 flex min-w-0 items-center gap-1.5 font-mono text-[0.6875rem] tracking-[0.04em] text-ink-2"
+			className="mt-0.5 flex min-w-0 items-center gap-1.5 tabular-nums text-[0.6875rem] tracking-[0.04em] text-ink-2"
 		>
 			<span className="sr-only">Status: </span>
 			<span

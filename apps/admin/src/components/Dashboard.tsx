@@ -1,9 +1,10 @@
 import type { Stats, StatsPeriod } from "@lqz/chat-core/api/schemas";
 import { Avatar } from "@lqz/chat-ui/Avatar";
+import { CountUp } from "@lqz/chat-ui/CountUp";
 import { RotateIcon } from "@lqz/chat-ui/icons";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { type ReactNode, useMemo, useState } from "react";
+import { type CSSProperties, type ReactNode, useMemo, useState } from "react";
 import { countsQuery, statsQuery } from "#/lib/inboxQueries";
 import {
 	browserTimeZone,
@@ -40,7 +41,7 @@ export function Dashboard() {
 			<div className="enter mx-auto w-full max-w-6xl px-4 pt-6 pb-16 sm:px-8 sm:pt-10">
 				<header className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3 border-b border-line pb-6">
 					<div>
-						<p className="label">[ Overview ]</p>
+						<p className="label">Overview</p>
 						<h1 className="mt-2 font-display text-[clamp(1.75rem,3vw,2.25rem)] leading-tight font-semibold tracking-tight">
 							Dashboard
 						</h1>
@@ -77,7 +78,7 @@ export function Dashboard() {
 				) : stats.isError && !stats.data ? (
 					<div
 						role="alert"
-						className="ticks mt-10 p-8 text-center text-sm text-ink-2"
+						className="frame mt-10 p-8 text-center text-sm text-ink-2"
 					>
 						<p className="font-display text-lg text-ink">
 							Couldn’t load the numbers.
@@ -109,7 +110,7 @@ function DashboardBody({ stats }: { stats: Stats }) {
 			<section aria-labelledby="dash-who" className="mt-8">
 				<SectionHead id="dash-who" index="01" title="Who texted us" />
 				<div className="grid gap-px overflow-hidden rounded-md border border-line bg-line lg:grid-cols-[1.35fr_1fr]">
-					<div className="ticks dot-grid bg-bg p-6 sm:p-8">
+					<div className="frame velvet bg-bg p-6 sm:p-8">
 						<PeriodFigure
 							hero
 							title="Today"
@@ -145,7 +146,7 @@ function DashboardBody({ stats }: { stats: Stats }) {
 
 			<section aria-labelledby="dash-now" className="mt-12">
 				<SectionHead id="dash-now" index="02" title="Right now" />
-				<div className="grid grid-cols-2 gap-px overflow-hidden rounded-md border border-line bg-line md:grid-cols-4">
+				<div className="stagger grid grid-cols-2 gap-px overflow-hidden rounded-md border border-line bg-line md:grid-cols-4">
 					<NowCell
 						label="Waiting for a reply"
 						value={stats.waiting.conversations}
@@ -290,7 +291,7 @@ function PeriodFigure({
 	return (
 		<div className="flex h-full flex-col">
 			<div className="flex flex-wrap items-baseline justify-between gap-x-3">
-				<h3 className={hero ? "font-display text-lg font-medium" : "text-sm"}>
+				<h3 className={hero ? "font-display text-lg font-bold" : "text-sm"}>
 					{title}
 				</h3>
 				{since && (
@@ -300,7 +301,7 @@ function PeriodFigure({
 			<p
 				className={`font-semibold tracking-tight ${hero ? "mt-5 text-[clamp(3rem,7vw,4.5rem)] leading-none" : "mt-2 text-4xl"}`}
 			>
-				{num(period.customers)}
+				<CountUp value={period.customers} format={num} />
 				<span className="sr-only">
 					{period.customers === 1 ? " person" : " people"} texted us
 				</span>
@@ -383,7 +384,7 @@ function NowCell({
 				{label}
 			</span>
 			<span className="mt-3 block text-3xl font-semibold tracking-tight">
-				{value === undefined ? "—" : num(value)}
+				{value === undefined ? "—" : <CountUp value={value} format={num} />}
 			</span>
 			<span
 				className={`mt-1 block font-mono text-[0.6875rem] ${to ? "text-accent-2 group-hover:underline" : "text-ink-2"}`}
@@ -463,8 +464,13 @@ function BarChart({
 							onMouseEnter={() => setHover(i)}
 						>
 							<div
-								className={`w-full max-w-6 rounded-t-[4px] transition-colors ${b.highlight ? "bg-accent" : hover === i ? "bg-ink-2" : "bg-ink-2/40"}`}
-								style={{ height: `${(b.value / top) * 100}%` }}
+								className={`bar-grow w-full max-w-6 rounded-t-[4px] transition-colors ${b.highlight ? "bg-accent" : hover === i ? "bg-ink-2" : "bg-ink-2/40"}`}
+								style={
+									{
+										height: `${(b.value / top) * 100}%`,
+										"--i": i,
+									} as CSSProperties
+								}
 							/>
 						</div>
 					))}
@@ -648,7 +654,7 @@ function HourlyChart({ hourly }: { hourly: number[] }) {
 
 function EmptyChart({ text }: { text: string }) {
 	return (
-		<div className="dot-grid grid h-40 place-items-center px-6 text-center text-sm text-ink-2">
+		<div className="velvet grid h-40 place-items-center px-6 text-center text-sm text-ink-2">
 			{text}
 		</div>
 	);

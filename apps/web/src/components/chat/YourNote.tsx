@@ -83,7 +83,7 @@ export function YourNote({ userId }: { userId: string }) {
 			<div className="mt-2 flex items-center justify-between gap-3">
 				<p
 					aria-live="polite"
-					className={`min-w-0 truncate font-mono text-[0.6875rem] ${error ? "text-error" : "text-ink-2"}`}
+					className={`min-w-0 truncate tabular-nums text-[0.6875rem] ${error ? "text-error" : "text-ink-2"}`}
 				>
 					{error ??
 						(savedFlash ? "Saved" : `${draft.length} / ${MAX_NOTE_LENGTH}`)}

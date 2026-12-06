@@ -1,0 +1,69 @@
+package server
+
+import (
+	"net/http"
+
+	"github.com/go-chi/chi/v5"
+
+	"lqz/api/internal/httpx"
+	"lqz/api/internal/settings"
+	"lqz/api/internal/users"
+)
+
+// Settings and customer picker handlers (docs/api/settings-v1.md, docs/api/agent-v1.md).
+
+func (a *App) agentSettings(w http.ResponseWriter, r *http.Request) {
+	s, err := a.Settings.Get(r.Context())
+	if err != nil {
+		a.fail(w, r, err)
+		return
+	}
+	httpx.JSON(w, http.StatusOK, map[string]settings.Settings{"settings": s})
+}
+
+func (a *App) agentSetChatRetention(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Months *int `json:"months"`
+	}
+	if err := httpx.Decode(w, r, &in); err != nil {
+		a.fail(w, r, err)
+		return
+	}
+	s, err := a.Settings.SetChatRetention(r.Context(), currentUser(r), in.Months)
+	if err != nil {
+		a.fail(w, r, err)
+		return
+	}
+	httpx.JSON(w, http.StatusOK, map[string]settings.Settings{"settings": s})
+}
+
+func (a *App) agentSearchCustomers(w http.ResponseWriter, r *http.Request) {
+	limit, err := queryLimit(r)
+	if err != nil {
+		a.fail(w, r, err)
+		return
+	}
+	cs, err := a.Users.SearchCustomers(r.Context(), r.URL.Query().Get("q"), limit)
+	if err != nil {
+		a.fail(w, r, err)
+		return
+	}
+	httpx.JSON(w, http.StatusOK, map[string][]users.CustomerSummary{"customers": cs})
+}
+
+func (a *App) galleryAudiencePhoto(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Audience    string   `json:"audience"`
+		CustomerIDs []string `json:"customerIds"`
+	}
+	if err := httpx.Decode(w, r, &in); err != nil {
+		a.fail(w, r, err)
+		return
+	}
+	p, err := a.Gallery.SetAudience(r.Context(), chi.URLParam(r, "id"), in.Audience, in.CustomerIDs)
+	if err != nil {
+		a.fail(w, r, err)
+		return
+	}
+	httpx.JSON(w, http.StatusOK, map[string]any{"photo": p})
+}

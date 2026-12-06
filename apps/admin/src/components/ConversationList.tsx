@@ -147,7 +147,7 @@ export function ConversationList({
 					)}
 				</div>
 				<nav aria-label="Views">
-					<ul className="flex gap-1 overflow-x-auto">
+					<ul className="no-scrollbar flex gap-1 overflow-x-auto">
 						{TABS.map((t) => {
 							const active = t.view === view;
 							const n = count(t.view);
@@ -157,12 +157,12 @@ export function ConversationList({
 										to="."
 										search={(prev) => ({ ...prev, view: t.view })}
 										aria-current={active ? "page" : undefined}
-										className={`inline-flex min-h-9 items-center gap-1.5 rounded-md px-2.5 text-[0.8125rem] transition-colors ${active ? "bg-surface text-ink" : "text-ink-2 hover:text-ink"}`}
+										className={`inline-flex min-h-9 items-center gap-1.5 rounded-md px-2.5 text-[0.8125rem] transition-colors ${active ? "font-semibold text-accent" : "text-ink-2 hover:text-ink"}`}
 									>
 										{t.label}
 										{n !== null && (
 											<span
-												className={`font-mono text-[0.6875rem] ${active ? "text-accent" : "text-ink-2/80"}`}
+												className={`tabular-nums text-[0.6875rem] ${active ? "text-accent" : "text-ink-2/80"}`}
 											>
 												{n}
 											</span>
@@ -196,7 +196,10 @@ export function ConversationList({
 				) : rows.length === 0 ? (
 					<EmptyList view={view} query={query} />
 				) : (
-					<ul aria-label="Conversations" className="divide-y divide-line">
+					<ul
+						aria-label="Conversations"
+						className="stagger divide-y divide-line"
+					>
 						{rows.map((c) => (
 							<Row
 								key={c.id}
@@ -260,7 +263,7 @@ function Row({
 				params={{ conversationId: c.id }}
 				search={{ view }}
 				aria-current={selected ? "page" : undefined}
-				className={`relative flex gap-3 px-3 py-3 transition-colors sm:px-4 ${selected ? "bg-surface before:absolute before:inset-y-0 before:left-0 before:w-0.5 before:bg-accent" : "hover:bg-bg-2"}`}
+				className={`relative mx-1.5 flex gap-3 rounded-xl px-3 py-3 transition-colors sm:px-3.5 ${selected ? "select-tab bg-surface ring-1 ring-accent/30 ring-inset" : "hover:bg-bg-2"}`}
 			>
 				<Avatar
 					name={c.customer.name}
@@ -285,7 +288,7 @@ function Row({
 						</p>
 						<time
 							dateTime={c.lastMessageAt ?? undefined}
-							className={`shrink-0 font-mono text-[0.6875rem] ${unread ? "text-accent" : "text-ink-2"}`}
+							className={`shrink-0 tabular-nums text-[0.6875rem] ${unread ? "text-accent" : "text-ink-2"}`}
 						>
 							{relativeTime(c.lastMessageAt, now)}
 						</time>
@@ -297,7 +300,10 @@ function Row({
 							{typing ? "typing…" : preview}
 						</p>
 						{unread && (
-							<span className="grid h-4.5 min-w-4.5 shrink-0 place-items-center rounded-full bg-accent px-1 font-mono text-[0.625rem] font-medium text-bg">
+							<span
+								key={c.unreadCount}
+								className="badge-pop grid h-4.5 min-w-4.5 shrink-0 place-items-center rounded-full bg-queen px-1 tabular-nums text-[0.625rem] font-bold text-white"
+							>
 								<span className="sr-only">Unread: </span>
 								{c.unreadCount > 99 ? "99+" : c.unreadCount}
 							</span>
@@ -371,7 +377,7 @@ function ListMessage({
 				/>
 				{tone === "error" ? "Error" : "Empty"}
 			</p>
-			<p className="mt-3 font-display text-lg font-medium tracking-tight">
+			<p className="mt-3 font-display text-lg font-bold tracking-tight">
 				{title}
 			</p>
 			<p className="mt-1.5 text-sm leading-relaxed text-ink-2">{text}</p>

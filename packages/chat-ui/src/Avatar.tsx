@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { LogoMark } from "./icons";
+import { BrandBadge } from "./BrandBadge";
 
 export function initials(name: string): string {
 	const parts = name.trim().split(/\s+/).filter(Boolean);
@@ -34,7 +34,7 @@ export function Avatar({
 		) : (
 			<span
 				aria-hidden="true"
-				className={`${className} grid shrink-0 place-items-center rounded-full border border-line-strong bg-surface font-mono text-[0.6875rem] text-ink-2`}
+				className={`${className} grid shrink-0 place-items-center rounded-full border border-line-strong bg-surface-2 text-[0.6875rem] font-semibold text-ink-2`}
 			>
 				{initials(name)}
 			</span>
@@ -51,7 +51,7 @@ export function Avatar({
 	);
 }
 
-/** The support team's mark: the crown in a lime-edged square. */
+/** The support team's face: the round brand badge with a thin gold rim. */
 export function SupportAvatar({
 	className = "size-8",
 }: {
@@ -60,9 +60,9 @@ export function SupportAvatar({
 	return (
 		<span
 			aria-hidden="true"
-			className={`${className} grid shrink-0 place-items-center rounded-[6px] border border-line bg-surface text-accent`}
+			className={`${className} inline-block shrink-0 rounded-full ring-1 ring-accent/45`}
 		>
-			<LogoMark className="size-[62%]" />
+			<BrandBadge className="size-full" />
 		</span>
 	);
 }

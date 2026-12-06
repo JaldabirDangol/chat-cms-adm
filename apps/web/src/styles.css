@@ -1,4 +1,4 @@
-@import "@fontsource-variable/space-grotesk";
+@import "@fontsource-variable/bricolage-grotesque/opsz.css";
 @import "@fontsource-variable/inter";
 @import "@fontsource/jetbrains-mono/400.css";
 @import "@fontsource/jetbrains-mono/500.css";
@@ -8,15 +8,176 @@
 /* Shared packages are TypeScript source: let Tailwind see their classes. */
 @source "../../../packages/chat-ui/src";
 
-/* Rules & Games: game circles pop in one after another (--i = index). */
-@keyframes game-pop {
+/* Chat launcher: rises in once the page has settled. */
+@keyframes launcher-in {
 	from {
 		opacity: 0;
-		transform: translateY(12px) scale(0.88);
+		transform: translateY(16px) scale(0.92);
 	}
 }
 
-.game-in {
-	animation: game-pop 620ms var(--ease-out-quart) both;
-	animation-delay: calc(var(--i, 0) * 50ms);
+.launcher-in {
+	animation: launcher-in 600ms var(--ease-out-expo) 700ms backwards;
+}
+
+/* Home hero: the badge settles in like a coin landing — turn, scale, unblur. */
+@keyframes badge-land {
+	from {
+		opacity: 0;
+		transform: rotate(-10deg) scale(0.86);
+		filter: blur(6px);
+	}
+}
+
+.hero-badge {
+	animation: badge-land 900ms var(--ease-out-expo) 120ms both;
+}
+
+/* Step reels: the numeral's window; script rolls it in and spins it on hover. */
+.reel-num {
+	display: inline-block;
+	will-change: transform;
+}
+
+/* Lenis smooth scroll (its recommended base rules). */
+html.lenis,
+html.lenis body {
+	height: auto;
+}
+
+.lenis.lenis-smooth {
+	scroll-behavior: auto !important;
+}
+
+.lenis.lenis-stopped {
+	overflow: hidden;
+}
+
+/* Cursor spotlight: a soft gold glow that follows the mouse across the
+   element (script sets --spot-x/--spot-y; mouse only). */
+.spotlight {
+	position: relative;
+	isolation: isolate;
+}
+
+.spotlight::before {
+	content: "";
+	position: absolute;
+	inset: 0;
+	z-index: -1;
+	border-radius: inherit;
+	pointer-events: none;
+	opacity: 0;
+	background: radial-gradient(
+		38rem circle at var(--spot-x, 50%) var(--spot-y, 50%),
+		rgb(245 194 58 / 0.09),
+		rgb(242 92 192 / 0.04) 40%,
+		transparent 70%
+	);
+	transition: opacity 500ms var(--ease-out-quart);
+}
+
+@media (hover: hover) and (pointer: fine) {
+	.spotlight:hover::before {
+		opacity: 1;
+	}
+}
+
+/* Marquee bulbs wait dim until the box scrolls into view, then light up. */
+.marquee[data-lights="off"]::before,
+.marquee[data-lights="off"]::after {
+	animation-play-state: paused;
+	opacity: 0.3;
+}
+
+.marquee[data-lights="on"]::before,
+.marquee[data-lights="on"]::after {
+	transition: opacity 400ms ease-out;
+}
+
+/* One gold sheen across the main button when the closing band arrives. */
+.btn-shine {
+	position: relative;
+	overflow: hidden;
+}
+
+.btn-shine::after {
+	content: "";
+	position: absolute;
+	inset: 0;
+	pointer-events: none;
+	transform: translateX(-130%);
+	background: linear-gradient(
+		105deg,
+		transparent 30%,
+		rgb(255 250 235 / 0.65) 50%,
+		transparent 70%
+	);
+}
+
+@keyframes shine {
+	to {
+		transform: translateX(130%);
+	}
+}
+
+.is-shining .btn-shine::after {
+	animation: shine 1.1s var(--ease-out-quart) both;
+}
+
+/* …and a sweep on every hover (Nexora's button light); it snaps back unseen. */
+@media (hover: hover) and (pointer: fine) {
+	.btn-shine:hover::after {
+		transform: translateX(130%);
+		transition: transform 750ms var(--ease-out-quart);
+	}
+}
+
+/* Rolling label (from Nexora): the text slides up and an identical copy
+   rises into its place. Hover is read from the closest `.group`. */
+.roll {
+	display: inline-flex;
+	overflow: hidden;
+	vertical-align: top;
+	height: 1lh;
+}
+
+.roll-track {
+	display: flex;
+	flex-direction: column;
+	align-self: flex-start;
+	transition: translate 500ms var(--ease-out-expo);
+}
+
+@media (hover: hover) {
+	.group:hover .roll-track {
+		translate: 0 -50%;
+	}
+}
+
+/* Site header: frosted once the page moves; tucks away while reading down,
+   returns the moment the visitor scrolls up. */
+.site-header {
+	transition:
+		background-color 400ms var(--ease-out-quart),
+		box-shadow 400ms var(--ease-out-quart),
+		translate 600ms var(--ease-out-expo);
+}
+
+.site-header[data-scrolled="true"] {
+	box-shadow: 0 14px 34px -24px rgb(0 0 0 / 0.9);
+}
+
+.site-header[data-hidden="true"] {
+	translate: 0 -100%;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.site-header[data-hidden="true"] {
+		translate: none;
+	}
+
+	.group:hover .roll-track {
+		translate: none;
+	}
 }

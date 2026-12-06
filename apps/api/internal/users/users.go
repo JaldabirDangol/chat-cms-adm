@@ -199,3 +199,48 @@ func (s *Service) Agents(ctx context.Context, online func(id string) bool) ([]Ag
 	}
 	return out, nil
 }
+
+// CustomerSummary is a customer in the agents' customer picker.
+type CustomerSummary struct {
+	ID        string  `json:"id"`
+	Name      string  `json:"name"`
+	Email     string  `json:"email"`
+	AvatarURL *string `json:"avatarUrl"`
+}
+
+// Customer search limits.
+const (
+	maxSearchRunes     = 100
+	DefaultSearchLimit = 20
+	MaxSearchLimit     = 50
+)
+
+var searchEscaper = strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`)
+
+// SearchCustomers lists customers whose name or email contains q (case-insensitive), by
+// name; with an empty q, the newest customers.
+func (s *Service) SearchCustomers(ctx context.Context, q string, limit int) ([]CustomerSummary, error) {
+	if limit == 0 {
+		limit = DefaultSearchLimit
+	}
+	if limit < 1 || limit > MaxSearchLimit {
+		return nil, httpx.Validation("limit must be between 1 and %d.", MaxSearchLimit)
+	}
+	var pattern *string
+	if q = strings.TrimSpace(q); q != "" {
+		if !utf8.ValidString(q) || utf8.RuneCountInString(q) > maxSearchRunes || strings.ContainsRune(q, 0) {
+			return nil, httpx.Validation("q must be at most %d characters of text.", maxSearchRunes)
+		}
+		p := "%" + searchEscaper.Replace(q) + "%"
+		pattern = &p
+	}
+	rows, err := sqlc.New(s.pool).SearchCustomers(ctx, sqlc.SearchCustomersParams{Pattern: pattern, RowLimit: int32(limit)})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]CustomerSummary, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, CustomerSummary{ID: r.ID, Name: r.Name, Email: r.Email, AvatarURL: r.AvatarUrl})
+	}
+	return out, nil
+}

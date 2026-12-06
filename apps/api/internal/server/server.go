@@ -21,6 +21,7 @@ import (
 	"lqz/api/internal/gallery"
 	"lqz/api/internal/httpx"
 	"lqz/api/internal/realtime"
+	"lqz/api/internal/settings"
 	"lqz/api/internal/storage"
 	"lqz/api/internal/users"
 )
@@ -34,6 +35,7 @@ type App struct {
 	Sessions *auth.Sessions
 	Chat     *chat.Service
 	Gallery  *gallery.Service
+	Settings *settings.Service
 	Avatars  *avatars.Service
 	Hub      *realtime.Hub
 	Google   *auth.Google // nil when Google sign-in is not configured
@@ -51,6 +53,7 @@ func NewApp(cfg *config.Config, pool *pgxpool.Pool, store storage.Store, log *sl
 		Sessions:  auth.NewSessions(pool, cfg.SessionTTL),
 		Chat:      chat.NewService(pool, hub, store, log),
 		Gallery:   gallery.NewService(pool, store, log),
+		Settings:  settings.NewService(pool, store, log),
 		Avatars:   avatars.NewService(pool, store, log),
 		ipLimiter: auth.NewLimiter(10, time.Minute),
 	}
@@ -141,6 +144,7 @@ func (a *App) Handler() http.Handler {
 			r.Post("/conversations/{id}/read", a.agentRead)
 			r.Get("/conversations/{id}/messages", a.agentMessages)
 			r.Post("/conversations/{id}/messages", a.agentSend)
+			r.Get("/customers", a.agentSearchCustomers)
 			r.Get("/customers/online", a.agentOnlineCustomers)
 			r.Get("/customers/{id}", a.agentCustomer)
 			r.Post("/customers/{id}/notes", a.agentSetNotes)
@@ -155,7 +159,10 @@ func (a *App) Handler() http.Handler {
 			r.Post("/gallery/photos/{id}/move", a.galleryMovePhoto)
 			r.Post("/gallery/photos/{id}/caption", a.galleryCaptionPhoto)
 			r.Post("/gallery/photos/{id}/link", a.galleryLinkPhoto)
+			r.Post("/gallery/photos/{id}/audience", a.galleryAudiencePhoto)
 			r.Post("/gallery/photos/{id}/delete", a.galleryDeletePhoto)
+			r.Get("/settings", a.agentSettings)
+			r.Post("/settings/chat-retention", a.agentSetChatRetention)
 		})
 	})
 	return r

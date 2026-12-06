@@ -43,6 +43,7 @@ import {
 	galleryPhotosQuery,
 	inboxKeys,
 } from "#/lib/inboxQueries";
+import { AudienceChip, AudienceDialog } from "./GalleryAudience";
 import { useInbox } from "./InboxProvider";
 
 const MAX_BYTES = 10 * 1024 * 1024;
@@ -70,7 +71,7 @@ export function GalleryManager() {
 		<div className="min-h-0 flex-1 overflow-y-auto">
 			<div className="enter mx-auto w-full max-w-6xl px-4 pt-6 pb-16 sm:px-8 sm:pt-10">
 				<header className="border-b border-line pb-6">
-					<p className="label">[ Website ]</p>
+					<p className="label">Website</p>
 					<h1 className="mt-2 font-display text-[clamp(1.75rem,3vw,2.25rem)] leading-tight font-semibold tracking-tight">
 						Gallery
 					</h1>
@@ -83,13 +84,13 @@ export function GalleryManager() {
 				{error && (
 					<p
 						role="alert"
-						className="mt-6 flex items-center justify-between gap-3 border-l-2 border-error bg-error/10 px-4 py-2 text-sm"
+						className="mt-6 flex items-center justify-between gap-3 rounded-xl border border-error/40 bg-error/10 px-4 py-2 text-sm"
 					>
 						{error}
 						<button
 							type="button"
 							onClick={() => setError(null)}
-							className="min-h-9 shrink-0 font-mono text-xs text-ink-2 hover:text-ink"
+							className="min-h-9 shrink-0 tabular-nums text-xs text-ink-2 hover:text-ink"
 						>
 							Dismiss
 						</button>
@@ -107,7 +108,7 @@ export function GalleryManager() {
 				) : categories.isError ? (
 					<div
 						role="alert"
-						className="ticks mt-10 p-8 text-center text-sm text-ink-2"
+						className="frame mt-10 p-8 text-center text-sm text-ink-2"
 					>
 						<p className="font-display text-lg text-ink">
 							Couldn’t load the gallery.
@@ -138,10 +139,10 @@ export function GalleryManager() {
 								onError={setError}
 							/>
 						) : (
-							<div className="dot-grid ticks grid min-h-64 place-items-center p-8 text-center">
+							<div className="velvet frame grid min-h-64 place-items-center p-8 text-center">
 								<div className="max-w-sm">
 									<ImageIcon className="mx-auto size-8 text-ink-2" />
-									<p className="mt-4 font-display text-lg font-medium">
+									<p className="mt-4 font-display text-lg font-bold">
 										Add a category first
 									</p>
 									<p className="mt-1 text-sm text-ink-2">
@@ -234,7 +235,7 @@ function CategoryList({
 				Categories
 			</h2>
 			{categories.length > 0 && (
-				<ul className="space-y-1">
+				<ul className="stagger space-y-1">
 					{categories.map((c, i) => {
 						const active = c.id === selectedId;
 						if (renaming === c.id) {
@@ -263,7 +264,7 @@ function CategoryList({
 									className={`flex min-h-11 min-w-0 flex-1 items-center justify-between gap-3 px-3 text-left text-sm ${active ? "text-ink" : "text-ink-2 hover:text-ink"}`}
 								>
 									<span className="truncate">{c.name}</span>
-									<span className="font-mono text-[0.6875rem] text-ink-2 tabular-nums">
+									<span className="tabular-nums text-[0.6875rem] text-ink-2 tabular-nums">
 										{c.photoCount}
 									</span>
 								</button>
@@ -439,6 +440,7 @@ function PhotoPanel({
 	const [uploads, setUploads] = useState<Upload[]>([]);
 	const [dragging, setDragging] = useState(false);
 	const [deleting, setDeleting] = useState<GalleryPhoto | null>(null);
+	const [audienceFor, setAudienceFor] = useState<GalleryPhoto | null>(null);
 
 	const patch = (key: string, p: Partial<Upload>) =>
 		setUploads((u) => u.map((x) => (x.key === key ? { ...x, ...p } : x)));
@@ -518,7 +520,7 @@ function PhotoPanel({
 				setDragging(false);
 				void addFiles([...e.dataTransfer.files]);
 			}}
-			className={`min-w-0 rounded-md transition-[outline-color] ${dragging ? "outline-2 outline-offset-4 outline-accent-2 outline-dashed" : "outline-transparent"}`}
+			className={`view-in min-w-0 rounded-md transition-[outline-color] ${dragging ? "outline-2 outline-offset-4 outline-accent-2 outline-dashed" : "outline-transparent"}`}
 		>
 			<div className="mb-4 flex flex-wrap items-end justify-between gap-3">
 				<div className="min-w-0">
@@ -528,7 +530,7 @@ function PhotoPanel({
 					>
 						{category.name}
 					</h2>
-					<p className="font-mono text-[0.6875rem] text-ink-2">
+					<p className="tabular-nums text-[0.6875rem] text-ink-2">
 						{category.photoCount}{" "}
 						{category.photoCount === 1 ? "photo" : "photos"} · drop files here
 						or
@@ -549,7 +551,7 @@ function PhotoPanel({
 				<button
 					type="button"
 					onClick={() => fileInput.current?.click()}
-					className="inline-flex min-h-11 items-center gap-2 rounded-md bg-accent px-4 text-sm font-medium text-bg hover:bg-[#e4ff7a] active:scale-[0.98]"
+					className="inline-flex min-h-11 items-center gap-2 rounded-md bg-accent px-4 text-sm font-medium text-bg hover:bg-accent-hi active:scale-[0.98]"
 				>
 					<UploadIcon />
 					Add photos
@@ -611,7 +613,7 @@ function PhotoPanel({
 				<button
 					type="button"
 					onClick={() => fileInput.current?.click()}
-					className="dot-grid grid min-h-56 w-full place-items-center rounded-md border border-dashed border-line-strong p-8 text-center text-sm text-ink-2 hover:border-ink-2 hover:text-ink"
+					className="velvet grid min-h-56 w-full place-items-center rounded-md border border-dashed border-line-strong p-8 text-center text-sm text-ink-2 hover:border-ink-2 hover:text-ink"
 				>
 					<span>
 						<UploadIcon className="mx-auto size-6" />
@@ -623,7 +625,7 @@ function PhotoPanel({
 				</button>
 			) : (
 				<>
-					<ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
+					<ul className="stagger grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
 						{items.map((p) => (
 							<li
 								key={p.id}
@@ -640,6 +642,9 @@ function PhotoPanel({
 										decoding="async"
 										className="size-full object-cover"
 									/>
+									<div className="absolute top-2 left-2">
+										<AudienceChip photo={p} onClick={() => setAudienceFor(p)} />
+									</div>
 									<div className="absolute inset-x-0 bottom-0 flex items-center gap-1 bg-black/70 p-1.5 transition-opacity sm:opacity-0 sm:group-focus-within:opacity-100 sm:group-hover:opacity-100">
 										<label className="sr-only" htmlFor={`mv-${p.id}`}>
 											Move to category
@@ -690,6 +695,12 @@ function PhotoPanel({
 					)}
 				</>
 			)}
+
+			<AudienceDialog
+				photo={audienceFor}
+				onClose={() => setAudienceFor(null)}
+				onSaved={onChanged}
+			/>
 
 			<ConfirmDialog
 				open={deleting !== null}
@@ -823,7 +834,7 @@ function CaptionEditor({
 					autoFocus
 					className={`${field} resize-y py-2 leading-relaxed`}
 				/>
-				<span className="mt-0.5 block text-right font-mono text-[0.625rem] text-ink-2 tabular-nums">
+				<span className="mt-0.5 block text-right tabular-nums text-[0.625rem] text-ink-2 tabular-nums">
 					{draft.length}/{MAX_GALLERY_CAPTION}
 				</span>
 			</div>
@@ -865,7 +876,7 @@ function CaptionEditor({
 					}}
 					onKeyDown={onKeyDown}
 					placeholder="Where it goes, e.g. https://…"
-					className={`${field} min-h-9 font-mono`}
+					className={`${field} min-h-9 tabular-nums`}
 				/>
 			</fieldset>
 			{error && (

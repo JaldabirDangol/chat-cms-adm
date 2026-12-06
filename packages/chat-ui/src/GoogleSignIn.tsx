@@ -13,7 +13,7 @@ export function GoogleSignIn({
 	enabled: boolean;
 }) {
 	const look =
-		"mt-8 flex min-h-12 w-full items-center justify-center gap-3 rounded-md px-5 text-sm font-medium";
+		"mt-8 flex min-h-12 w-full items-center justify-center gap-3 rounded-full px-5 text-[0.9375rem] font-semibold";
 	const mark = (
 		<span className="grid size-6 place-items-center rounded-full bg-white">
 			<GoogleIcon />
@@ -23,7 +23,7 @@ export function GoogleSignIn({
 		return (
 			<a
 				href={href}
-				className={`${look} bg-accent text-bg transition-[background-color,transform] duration-200 hover:bg-[#e4ff7a] active:scale-[0.98]`}
+				className={`${look} bg-accent text-bg transition-[background-color,transform] duration-200 hover:bg-accent-hi active:scale-[0.98]`}
 			>
 				{mark}
 				Continue with Google

@@ -5,7 +5,7 @@ Status: **in progress** — pages, design tokens, logo, draft content and the cu
 ## Decisions (2026-12-05)
 
 - Business: **Lucy Queen Zone**, gaming.
-- No logo/brand assets exist — we designed a crown mark + wordmark (`apps/web/src/components/Logo.tsx`, `public/favicon.svg`).
+- Logo: the owner's round badge (2026-12-06; was a crown mark we designed). Files in `public/brand/`, wordmark in `apps/web/src/components/Logo.tsx`; identity in [../DESIGN_SYSTEM.md](../DESIGN_SYSTEM.md).
 - Copy is **draft**, written by us, in `apps/web/src/content/site.ts`. No stats, reviews or contact details invented; empty fields render honest empty states.
 - Mino content model: decided later. Until then the site reads the local content file.
 - No contact form this iteration.
@@ -95,3 +95,11 @@ only (mailto/tel) in this iteration, and add the form when the backend lands.
 - Replace draft copy with real answers to the questions above.
 - Mino integration once the content model is decided (server-side fetch, Zod validation, TanStack Query).
 - Dockerfile for `apps/web`.
+
+## 2026-12-06 — Home page motion
+
+Scroll choreography below the hero, ported from the owner's Nexora redesign (GSAP + Lenis; see
+DECISIONS.md and DESIGN_SYSTEM.md → Motion). Hero untouched. Reusable on other pages via the
+same `data-reveal…` attributes.
+Extended the same day to every website page (`<PageMotion>` + `usePageMotion()`), with CSS app
+motion for the chat and the agent inbox.

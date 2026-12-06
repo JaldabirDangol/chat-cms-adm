@@ -37,6 +37,9 @@ export const inboxKeys = {
 	galleryPhotos: (uid: string, categoryId: string) =>
 		["inbox", uid, "gallery", "photos", categoryId] as const,
 	onlineCustomers: (uid: string) => ["inbox", uid, "online"] as const,
+	customerSearch: (uid: string, q: string) =>
+		["inbox", uid, "customer-search", q] as const,
+	settings: (uid: string) => ["inbox", uid, "settings"] as const,
 };
 
 export const PAGE_SIZE = 30;

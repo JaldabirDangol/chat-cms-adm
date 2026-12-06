@@ -1,6 +1,6 @@
 import type { AuthConfig, User } from "@lqz/chat-core/api/schemas";
 import { Avatar } from "@lqz/chat-ui/Avatar";
-import { LogoMark } from "@lqz/chat-ui/icons";
+import { BrandBadge } from "@lqz/chat-ui/BrandBadge";
 import type { ReactNode } from "react";
 import { PasswordSignIn } from "#/components/PasswordSignIn";
 import { inboxKeys } from "#/lib/inboxQueries";
@@ -8,14 +8,14 @@ import { inboxKeys } from "#/lib/inboxQueries";
 function Brand() {
 	return (
 		<div className="flex items-center gap-3">
-			<span className="grid size-10 place-items-center rounded-[6px] border border-line bg-surface text-accent">
-				<LogoMark className="size-6" />
+			<span className="grid size-10 place-items-center overflow-hidden rounded-full ring-1 ring-accent/35 ring-offset-2 ring-offset-bg">
+				<BrandBadge className="size-full" />
 			</span>
 			<span className="flex flex-col leading-none">
 				<span className="font-display text-[0.95rem] font-bold tracking-tight">
 					LQZ Inbox
 				</span>
-				<span className="mt-1 font-mono text-[0.625rem] tracking-[0.24em] text-ink-2">
+				<span className="mt-1 tabular-nums text-[0.625rem] tracking-[0.24em] text-ink-2">
 					SUPPORT TEAM
 				</span>
 			</span>
@@ -26,8 +26,8 @@ function Brand() {
 /** Centered single-panel screen for everything before the inbox. */
 export function Screen({ children }: { children: ReactNode }) {
 	return (
-		<main className="dot-grid grid h-dvh place-items-center overflow-y-auto px-5 py-10">
-			<div className="ticks enter w-full max-w-md p-6 sm:p-8">
+		<main className="velvet grid h-dvh place-items-center overflow-y-auto px-5 py-10">
+			<div className="frame enter stagger w-full max-w-md p-6 sm:p-8">
 				<Brand />
 				<div className="mt-10">{children}</div>
 			</div>
@@ -46,10 +46,8 @@ export function SignInScreen({
 }) {
 	return (
 		<Screen>
-			<p className="label flex items-center gap-3">
-				<span className="text-accent">[ 01 ]</span> Sign in
-			</p>
-			<h1 className="mt-3 font-display text-[clamp(1.6rem,4vw,2rem)] leading-tight font-medium tracking-[-0.02em] text-balance">
+			<p className="label text-accent">Sign in</p>
+			<h1 className="mt-3 font-display text-[clamp(1.6rem,4vw,2rem)] leading-tight font-bold tracking-[-0.02em] text-balance">
 				Answer customers from one shared inbox.
 			</h1>
 			<p className="mt-3 leading-relaxed text-ink-2 text-pretty">
@@ -59,7 +57,7 @@ export function SignInScreen({
 			{authError && (
 				<p
 					role="alert"
-					className="mt-6 border-l-2 border-error bg-error/10 px-4 py-3 text-sm leading-relaxed text-ink"
+					className="mt-6 rounded-xl border border-error/40 bg-error/10 px-4 py-3 text-sm leading-relaxed text-ink"
 				>
 					Sign-in didn’t complete. Please try again.
 				</p>
@@ -69,8 +67,9 @@ export function SignInScreen({
 			) : (
 				<p className="mt-8 rounded-md border border-line-strong bg-surface px-4 py-3 text-sm leading-relaxed text-ink-2">
 					Sign-in isn’t set up on the server yet. Ask whoever runs the API to
-					set <code className="font-mono text-xs">AGENT_LOGIN_EMAIL</code> and{" "}
-					<code className="font-mono text-xs">AGENT_LOGIN_PASSWORD</code>.
+					set <code className="tabular-nums text-xs">AGENT_LOGIN_EMAIL</code>{" "}
+					and <code className="tabular-nums text-xs">AGENT_LOGIN_PASSWORD</code>
+					.
 				</p>
 			)}
 		</Screen>
@@ -92,7 +91,7 @@ export function CustomerScreen({
 				<span className="inline-block size-1.5 rounded-full bg-warning" />
 				Customer account
 			</p>
-			<h1 className="mt-3 font-display text-2xl leading-tight font-medium tracking-[-0.02em]">
+			<h1 className="mt-3 font-display text-2xl leading-tight font-bold tracking-[-0.02em]">
 				This dashboard is for the support team.
 			</h1>
 			<p className="mt-3 leading-relaxed text-ink-2">
@@ -132,7 +131,7 @@ export function OfflineScreen({
 					<span className="inline-block size-1.5 rounded-full bg-error" />
 					Offline
 				</p>
-				<h1 className="mt-3 font-display text-2xl leading-tight font-medium tracking-[-0.02em]">
+				<h1 className="mt-3 font-display text-2xl leading-tight font-bold tracking-[-0.02em]">
 					Can’t reach the chat service.
 				</h1>
 				<p className="mt-3 leading-relaxed text-ink-2">
@@ -143,7 +142,7 @@ export function OfflineScreen({
 					type="button"
 					onClick={onRetry}
 					disabled={retrying}
-					className="mt-8 inline-flex min-h-11 items-center rounded-md bg-accent px-5 text-sm font-medium text-bg transition-[background-color,transform] duration-200 hover:bg-[#e4ff7a] active:scale-[0.98] disabled:opacity-60"
+					className="mt-8 inline-flex min-h-11 items-center rounded-full bg-accent px-5 text-sm font-semibold text-bg transition-[background-color,transform] duration-200 hover:bg-accent-hi active:scale-[0.98] disabled:opacity-60"
 				>
 					{retrying ? "Trying again…" : "Try again"}
 				</button>

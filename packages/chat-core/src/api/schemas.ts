@@ -226,6 +226,30 @@ export const statsSchema = z.object({
 	),
 });
 
+/** A customer in the agents' picker (docs/api/agent-v1.md). */
+export const customerSummarySchema = z.object({
+	id: z.string(),
+	name: z.string(),
+	email: z.string(),
+	avatarUrl: z.string().nullable(),
+});
+export type CustomerSummary = z.infer<typeof customerSummarySchema>;
+export const customerSearchResponseSchema = z.object({
+	customers: z.array(customerSummarySchema),
+});
+
+/** docs/api/settings-v1.md */
+export const chatRetentionChoices = [3, 6, 12, 24] as const;
+export const settingsSchema = z.object({
+	chatRetentionMonths: z
+		.union([z.literal(3), z.literal(6), z.literal(12), z.literal(24)])
+		.nullable(),
+	updatedAt: timestamp.nullable(),
+	updatedBy: z.object({ id: z.string(), name: z.string() }).nullable(),
+});
+export type Settings = z.infer<typeof settingsSchema>;
+export const settingsResponseSchema = z.object({ settings: settingsSchema });
+
 /** docs/api/gallery-v1.md */
 export const GALLERY_CATEGORY_MAX = 40;
 export const GALLERY_ACCEPT = "image/jpeg,image/png,image/gif,image/webp";
@@ -264,9 +288,14 @@ export const galleryPhotoSchema = z.object({
 	caption: z.string().nullable().default(null),
 	/** Optional link: text shown, url it opens. Only http(s) is ever rendered as a link. */
 	link: galleryLinkSchema.nullable().default(null).catch(null),
+	/** Who sees it: all customers, or only the listed ones (older API → all). */
+	audience: z.enum(["all", "selected"]).default("all").catch("all"),
+	/** Agents only: the customers a "selected" photo is shown to. */
+	viewers: z.array(customerSummarySchema).optional(),
 	createdAt: timestamp,
 });
 export const MAX_GALLERY_CAPTION = 500;
+export const MAX_GALLERY_VIEWERS = 200;
 export const MAX_GALLERY_LINK_TEXT = 60;
 export const MAX_GALLERY_LINK_URL = 2048;
 export const galleryCategoriesResponseSchema = z.object({
@@ -387,6 +416,7 @@ export type InboxCounts = z.infer<typeof inboxCountsSchema>;
 export type Stats = z.infer<typeof statsSchema>;
 export type GalleryCategory = z.infer<typeof galleryCategorySchema>;
 export type GalleryPhoto = z.infer<typeof galleryPhotoSchema>;
+export type GalleryAudience = GalleryPhoto["audience"];
 export type GalleryPhotoPage = z.infer<typeof galleryPhotoPageSchema>;
 export type StatsPeriod = z.infer<typeof statsPeriodSchema>;
 export type InboxView = z.infer<typeof inboxViewSchema>;

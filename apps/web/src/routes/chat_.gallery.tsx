@@ -76,14 +76,14 @@ function Gallery() {
 				>
 					<ChevronLeftIcon />
 				</Link>
-				<span className="grid size-9 shrink-0 place-items-center rounded-[6px] border border-line bg-surface text-accent">
+				<span className="grid size-9 shrink-0 place-items-center rounded-full border border-accent/35 bg-surface text-accent">
 					<ImageIcon className="size-5" />
 				</span>
 				<div className="min-w-0">
 					<h1 className="truncate font-display text-[0.95rem] font-semibold tracking-tight">
 						{site.gallery.heading}
 					</h1>
-					<p className="truncate font-mono text-[0.6875rem] text-ink-2">
+					<p className="truncate tabular-nums text-[0.6875rem] text-ink-2">
 						{site.gallery.lead}
 					</p>
 				</div>
@@ -154,11 +154,11 @@ function Tab({
 			to="/chat/gallery"
 			search={{ category: to }}
 			aria-current={active ? "page" : undefined}
-			className={`inline-flex min-h-11 items-center gap-2 rounded-md border px-4 text-sm transition-colors ${active ? "border-accent bg-accent text-bg" : "border-line-strong text-ink hover:border-ink-2"}`}
+			className={`inline-flex min-h-11 items-center gap-2 rounded-full border px-4 text-sm font-medium transition-colors ${active ? "border-accent bg-accent text-bg" : "border-line-strong text-ink hover:border-ink-2"}`}
 		>
 			{label}
 			<span
-				className={`font-mono text-[0.6875rem] ${active ? "text-bg/70" : "text-ink-2"}`}
+				className={`tabular-nums text-[0.6875rem] ${active ? "text-bg/70" : "text-ink-2"}`}
 			>
 				{count}
 			</span>
@@ -201,7 +201,7 @@ function Photos({
 
 	return (
 		<>
-			<ul className="mt-6 columns-2 gap-3 sm:columns-3 lg:columns-4">
+			<ul className="stagger mt-6 columns-2 gap-3 sm:columns-3 lg:columns-4">
 				{items.map((p, i) => (
 					<li
 						key={p.id}
@@ -437,12 +437,12 @@ function GridSkeleton() {
 
 function LoadError({ onRetry }: { onRetry: () => void }) {
 	return (
-		<div role="alert" className="ticks p-8">
+		<div role="alert" className="frame p-8">
 			<p className="label flex items-center gap-2">
 				<span className="size-1.5 rounded-full bg-error" />
 				Error
 			</p>
-			<p className="mt-3 font-display text-xl font-medium">
+			<p className="mt-3 font-display text-xl font-bold">
 				Couldn’t load the gallery.
 			</p>
 			<button

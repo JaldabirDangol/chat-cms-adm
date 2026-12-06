@@ -84,7 +84,7 @@ export function DevSignIn({
 				</p>
 				<p className="text-sm leading-relaxed text-ink-2">
 					Enabled because the API runs with{" "}
-					<code className="font-mono text-xs">DEV_LOGIN=true</code>. Signs in
+					<code className="tabular-nums text-xs">DEV_LOGIN=true</code>. Signs in
 					any email without Google.
 				</p>
 				<div className="mt-4 grid gap-3 sm:grid-cols-2">

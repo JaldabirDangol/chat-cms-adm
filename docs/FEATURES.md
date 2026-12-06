@@ -15,12 +15,13 @@ Phases are defined in [PLAN.md](PLAN.md) and detailed in [phases/](phases/).
 | Chat page (`/chat`) | 2 | ✅ | Full page under the site header (no side column, no footer), like the inbox |
 | Team name instead of agent names for customers | 4 | ✅ | `SUPPORT_NAME` (API env, default “Lucy Queen Zone”): chat header, reply labels, typing, notifications; enforced by the API |
 | Responsive navigation (desktop + full-screen mobile menu) | 1 | ✅ | |
-| Logo / brand mark | 1 | ✅ | Crown mark, designed by us (no existing assets) |
+| Logo / brand mark | 1 | ✅ | Owner's round badge (`public/brand/`) + typeset wordmark; whole UI restyled to it (2026-12-06) |
 | Footer | 1 | ✅ | |
 | 404 page, skip link | 1 | ✅ | |
 | Rules & Games page (`/rules`, tabs; games grid with pictures) | 7 | ✅ | 15 sample games until the owner adds the real ones; From Mino (`rule` type), in nav, footer and chat rail; empty / unavailable states; [api/cms-v1.md](api/cms-v1.md) |
 | CMS-powered content (Mino) | 7 | ✅ | All copy (site info, home, about, rules, gallery/chat texts, steps, values, updates, chat notes, contact channels) — [api/cms-v1.md](api/cms-v1.md) |
 | Persistent chat launcher on every page | 3 | ✅ | Floating link to `/chat` with unread badge; expandable panel not built |
+| Motion on every website page | 1 | ✅ | Smooth scroll, word-rise headings, staggered reveals, game circles pop, rule switch, header hides on scroll down, rolling nav, button light sweep, reel spin, cursor spotlight, marquee lights; off for reduced motion (2026-12-06) |
 | SEO meta, sitemap, Open Graph | 8 | ⬜ | |
 
 ## Customer accounts
@@ -87,7 +88,8 @@ Phases are defined in [PLAN.md](PLAN.md) and detailed in [phases/](phases/).
 | Multiple support agents | 3 | 🟡 | Shared inbox, presence, other agents’ names; two-agent browser E2E pending |
 | Labelled navigation rail (inbox + customer chat share it) | 3 | ✅ | Icon + label per item; `@lqz/chat-ui/Rail` |
 | Change / remove profile picture (customers and agents) | 3 | ✅ | `ProfilePhoto` in the account menus and chat details; browser crops to 256 px; survives Google sign-in; migration 0010, [profile-v1](api/profile-v1.md) |
-| Gallery management (categories + photo upload) | 3 | ✅ | Inbox rail item; create/rename/reorder/delete categories, upload/move/delete photos, **text under each photo** (“Add text”, ≤ 500 chars; shown in the customers’ grid and viewer, migration 0008), **optional link per photo** (text shown + http(s) address, opens in a new tab, migration 0009), confirm dialogs |
+| Gallery management (categories + photo upload) | 3 | ✅ | Inbox rail item; create/rename/reorder/delete categories, upload/move/delete photos, **text under each photo** (“Add text”, ≤ 500 chars; shown in the customers’ grid and viewer, migration 0008), **optional link per photo** (text shown + http(s) address, opens in a new tab, migration 0009), **who sees each photo** (everyone, or only customers picked by name/email; others never see it — migration 0011), confirm dialogs |
+| Settings page: delete chat history older than 3 / 6 / 12 / 24 months (one limit for all chats; off by default) | 5 | ✅ | Inbox rail item (phones: account menu); typed confirmation to turn on or shorten; hourly job deletes messages + their files; [settings-v1](api/settings-v1.md), migration 0012 |
 | Dashboard (stats) | 3 | ✅ | Rail item → `/dashboard`: people who texted us today / this week / this month vs the same point of the previous period, new customers, messages in/out, waiting now, 30-day daily chart, busiest hours, median first reply, team this week. `GET /api/agent/stats` ([stats-v1](api/stats-v1.md)); viewer's time zone |
 | Customer list + profiles | 5 | ⬜ | |
 | Internal notes on customers | 5 | ✅ | “Team note” in the customer panel and the **Note** button in the conversation header (dot when a note exists); never sent to customers. Shows who edited it and when ([api/notes-v1.md](api/notes-v1.md)) |

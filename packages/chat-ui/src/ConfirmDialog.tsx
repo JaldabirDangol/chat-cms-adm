@@ -55,7 +55,7 @@ export function ConfirmDialog({
 				{error && (
 					<p
 						role="alert"
-						className="mt-4 border-l-2 border-error bg-error/10 px-3 py-2 text-sm"
+						className="mt-4 rounded-xl border border-error/40 bg-error/10 px-3 py-2 text-sm"
 					>
 						{error}
 					</p>
@@ -73,7 +73,7 @@ export function ConfirmDialog({
 						type="button"
 						onClick={onConfirm}
 						disabled={busy}
-						className="inline-flex min-h-11 items-center rounded-md bg-error px-4 text-sm font-medium text-bg hover:bg-[#fb8f8f] disabled:opacity-60"
+						className="inline-flex min-h-11 items-center rounded-md bg-error px-4 text-sm font-medium text-bg hover:bg-[#ff95a3] disabled:opacity-60"
 					>
 						{busy ? "Working…" : confirmLabel}
 					</button>

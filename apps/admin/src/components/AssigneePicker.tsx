@@ -115,7 +115,7 @@ export function AssigneePicker({
 						>
 							<UserPlusIcon className="size-4 text-accent" />
 							Assign to me
-							<kbd className="ml-auto font-mono text-[0.625rem] text-ink-2">
+							<kbd className="ml-auto tabular-nums text-[0.625rem] text-ink-2">
 								A
 							</kbd>
 						</button>

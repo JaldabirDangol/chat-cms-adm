@@ -19,6 +19,7 @@ import {
 	messageSchema,
 	passwordLoginInputSchema,
 	sendMessageInputSchema,
+	settingsSchema,
 	socketEventSchema,
 	statsSchema,
 	userSchema,
@@ -501,6 +502,52 @@ describe("gallery schemas", () => {
 				galleryPhotoSchema.parse({ ...photo, link: { text: "x", url } }).link,
 			).toBeNull();
 		}
+	});
+
+	test("gallery photo audience (gallery-v1)", () => {
+		const photo = {
+			id: "p1",
+			categoryId: "c1",
+			url: "/api/gallery/photos/p1",
+			contentType: "image/png",
+			width: 10,
+			height: 10,
+			createdAt: "2026-12-06T10:00:00Z",
+		};
+		// Older API and unknown values → everyone.
+		expect(galleryPhotoSchema.parse(photo).audience).toBe("all");
+		expect(
+			galleryPhotoSchema.parse({ ...photo, audience: "vip" }).audience,
+		).toBe("all");
+		const viewer = {
+			id: "u1",
+			name: "Alice",
+			email: "alice@example.com",
+			avatarUrl: null,
+		};
+		const parsed = galleryPhotoSchema.parse({
+			...photo,
+			audience: "selected",
+			viewers: [viewer],
+		});
+		expect(parsed.audience).toBe("selected");
+		expect(parsed.viewers).toEqual([viewer]);
+	});
+
+	test("settings (settings-v1)", () => {
+		const s = {
+			chatRetentionMonths: 12,
+			updatedAt: "2026-12-06T10:00:00Z",
+			updatedBy: { id: "a1", name: "Agent" },
+		};
+		expect(settingsSchema.parse(s).chatRetentionMonths).toBe(12);
+		expect(
+			settingsSchema.parse({ ...s, chatRetentionMonths: null })
+				.chatRetentionMonths,
+		).toBeNull();
+		expect(
+			settingsSchema.safeParse({ ...s, chatRetentionMonths: 5 }).success,
+		).toBe(false);
 	});
 
 	test("isWebUrl", () => {

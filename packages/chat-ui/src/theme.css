@@ -1,28 +1,55 @@
 /*
- * Lucy Queen Zone design tokens and shared base/components layer.
+ * Lucy's Queen Zone design tokens and shared base/components layer.
  * Imported by apps/web and apps/admin after `@import "tailwindcss"`.
- * Rules: docs/DESIGN_SYSTEM.md.
+ * Derived from the logo (docs/brand/logo-original.png). Rules: docs/DESIGN_SYSTEM.md.
+ *
+ * Night plum surfaces (the badge's grunge violet), crown gold for actions,
+ * "QUEEN" magenta for links, focus and rare emphasis, badge-ring cream for text.
  */
 
 @theme {
-	--color-bg: #101114;
-	--color-bg-2: #17191e;
-	--color-surface: #1b1d22;
-	--color-accent: #d7ff45;
-	--color-accent-2: #527bff;
-	--color-ink: #f4f4ef;
-	--color-ink-2: #92949d;
-	--color-line: rgb(255 255 255 / 0.09);
-	--color-line-strong: rgb(255 255 255 / 0.18);
-	--color-success: #4ade80;
-	--color-error: #f87171;
-	--color-warning: #fbbf24;
+	/* Surfaces: violet-black, each step lifts toward royal violet. */
+	--color-bg: #140e1d;
+	--color-bg-2: #1b1328;
+	--color-surface: #241933;
+	--color-surface-2: #2e2142;
+	--color-violet: #6b3ba6;
 
-	--font-display: "Space Grotesk Variable", ui-sans-serif, system-ui, sans-serif;
+	/* Crown gold: primary actions, active state. Text on it is bg. */
+	--color-accent: #f5c23a;
+	--color-accent-hi: #ffd769;
+	--color-accent-deep: #c98a12;
+
+	/* Queen magenta: links, focus, one emphasis per view. */
+	--color-accent-2: #f25cc0;
+	--color-queen: #c81b9a;
+
+	/* Badge-ring cream text, lilac secondary text. */
+	--color-ink: #f4ecdf;
+	--color-ink-2: #b3a6c4;
+	--color-ink-3: #8d7fa0;
+	--color-line: rgb(214 190 255 / 0.11);
+	--color-line-strong: rgb(214 190 255 / 0.22);
+
+	/* Money green, 777 red, marquee orange. */
+	--color-success: #6fd08c;
+	--color-error: #ff6b7d;
+	--color-warning: #ff9f4a;
+
+	--font-display:
+		"Bricolage Grotesque Variable", ui-sans-serif, system-ui, sans-serif;
 	--font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
 	--font-mono: "JetBrains Mono", ui-monospace, monospace;
 
+	/* Softer, coin-like corners (the logo is all circles). */
+	--radius-sm: 0.375rem;
+	--radius-md: 0.625rem;
+	--radius-lg: 0.875rem;
+	--radius-xl: 1.25rem;
+	--radius-2xl: 1.75rem;
+
 	--ease-out-quart: cubic-bezier(0.25, 1, 0.5, 1);
+	--ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 @layer base {
@@ -41,6 +68,12 @@
 		overflow-x: clip;
 	}
 
+	h1,
+	h2,
+	h3 {
+		text-wrap: balance;
+	}
+
 	::selection {
 		background: var(--color-accent);
 		color: var(--color-bg);
@@ -49,62 +82,126 @@
 	:focus-visible {
 		outline: 2px solid var(--color-accent-2);
 		outline-offset: 3px;
-		border-radius: 2px;
+		border-radius: 4px;
+	}
+
+	::placeholder {
+		color: var(--color-ink-3);
 	}
 }
 
 @layer components {
-	/* Small technical label: "[ 01 ] SECTION" */
+	/* Small label for metadata and the few section kickers: "House rules". */
 	.label {
-		font-family: var(--font-mono);
+		font-family: var(--font-sans);
 		font-size: 0.75rem;
-		letter-spacing: 0.08em;
+		font-weight: 600;
+		letter-spacing: 0.12em;
 		text-transform: uppercase;
 		color: var(--color-ink-2);
 	}
 
-	/* Four corner ticks around a box — the brand's HUD detail. */
-	.ticks {
+	/* Framed panel: hairline in the badge-ring tone, faint gold top light. */
+	.frame {
 		position: relative;
-		--tick: 10px;
-		--tick-color: var(--color-line-strong);
+		border: 1px solid var(--color-line-strong);
+		border-radius: var(--radius-xl);
 		background:
-			linear-gradient(var(--tick-color), var(--tick-color)) top left /
-			var(--tick) 1px,
-			linear-gradient(var(--tick-color), var(--tick-color)) top left / 1px
-			var(--tick),
-			linear-gradient(var(--tick-color), var(--tick-color)) top right /
-			var(--tick) 1px,
-			linear-gradient(var(--tick-color), var(--tick-color)) top right / 1px
-			var(--tick),
-			linear-gradient(var(--tick-color), var(--tick-color)) bottom left /
-			var(--tick) 1px,
-			linear-gradient(var(--tick-color), var(--tick-color)) bottom left / 1px
-			var(--tick),
-			linear-gradient(var(--tick-color), var(--tick-color)) bottom right /
-			var(--tick) 1px,
-			linear-gradient(var(--tick-color), var(--tick-color)) bottom right / 1px
-			var(--tick);
-		background-repeat: no-repeat;
+			radial-gradient(
+				120% 80% at 50% 0%,
+				rgb(245 194 58 / 0.06),
+				transparent 60%
+			),
+			rgb(36 25 51 / 0.45);
 	}
 
-	/* Dot texture on a pseudo-element so it can combine with .ticks. */
-	.dot-grid {
+	/* Velvet: the logo's grungy royal-violet backdrop, as a soft glow + grain.
+	   On a pseudo-element so it can combine with .frame. */
+	.velvet {
 		position: relative;
 		isolation: isolate;
 	}
 
-	.dot-grid::before {
+	.velvet::before {
 		content: "";
 		position: absolute;
 		inset: 0;
 		z-index: -1;
-		background-image: radial-gradient(
-			rgb(255 255 255 / 0.1) 1px,
-			transparent 1px
-		);
-		background-size: 22px 22px;
-		mask-image: radial-gradient(ellipse at center, black 40%, transparent 85%);
+		border-radius: inherit;
+		pointer-events: none;
+		background:
+			radial-gradient(
+				60% 55% at 50% 40%,
+				rgb(107 59 166 / 0.28),
+				transparent 70%
+			),
+			radial-gradient(
+				40% 35% at 80% 85%,
+				rgb(200 27 154 / 0.12),
+				transparent 70%
+			);
+	}
+
+	.velvet::after {
+		content: "";
+		position: absolute;
+		inset: 0;
+		z-index: -1;
+		border-radius: inherit;
+		pointer-events: none;
+		opacity: 0.12;
+		mix-blend-mode: soft-light;
+		background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .5 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+	}
+
+	/* Vegas marquee: a ring of gold bulbs around a box; every other bulb
+	   chases. Used once per page at most (the closing call to action). */
+	.marquee {
+		position: relative;
+		padding: 12px;
+		border: 1px solid rgb(245 194 58 / 0.25);
+		border-radius: var(--radius-2xl);
+		background: #0e0915;
+		isolation: isolate;
+	}
+
+	.marquee::before,
+	.marquee::after {
+		content: "";
+		position: absolute;
+		inset: 0;
+		z-index: 0;
+		padding: 11px;
+		border-radius: inherit;
+		pointer-events: none;
+		background: radial-gradient(
+				circle,
+				var(--color-accent) 0 2px,
+				rgb(245 194 58 / 0.25) 3px,
+				transparent 4.5px
+			)
+			0 0 / 20px 20px;
+		mask:
+			linear-gradient(#000 0 0) content-box exclude,
+			linear-gradient(#000 0 0);
+	}
+
+	.marquee::after {
+		background-position: 10px 10px;
+		animation: bulbs 1.6s steps(1, end) infinite;
+	}
+
+	.marquee::before {
+		animation: bulbs 1.6s steps(1, end) infinite reverse;
+	}
+}
+
+@keyframes bulbs {
+	0% {
+		opacity: 1;
+	}
+	50% {
+		opacity: 0.25;
 	}
 }
 
@@ -125,6 +222,7 @@
 	*::before,
 	*::after {
 		animation-duration: 0.01ms !important;
+		animation-delay: 0ms !important;
 		animation-iteration-count: 1 !important;
 		transition-duration: 0.01ms !important;
 		scroll-behavior: auto !important;
@@ -211,6 +309,153 @@
 	transform-origin: bottom left;
 }
 
+/* Popover opening downward from a trigger at its top right (header menus). */
+@keyframes pop-in-down {
+	from {
+		opacity: 0;
+		transform: translateY(-4px) scale(0.98);
+	}
+}
+
+.pop-in-down {
+	animation: pop-in-down 160ms var(--ease-out-quart) backwards;
+	transform-origin: top right;
+}
+
+/* ---- App motion (chat + agent inbox) ------------------------------------
+   Short and quiet: these are tools people use all day. State changes get
+   feedback; nothing waits on scroll. Rules: docs/DESIGN_SYSTEM.md → Motion. */
+
+/* A view settling in when it changes (key the element by what it shows). */
+@keyframes view-in {
+	from {
+		opacity: 0;
+		transform: translateY(8px);
+	}
+}
+
+.view-in {
+	animation: view-in 280ms var(--ease-out-quart) backwards;
+}
+
+/* Direct children rise in one after another as they mount (first 12; later
+   ones arrive with the 12th). Re-sorting doesn't replay; new items animate. */
+.stagger > * {
+	animation: rise 420ms var(--ease-out-quart) backwards;
+}
+
+.stagger > :nth-child(2) {
+	animation-delay: 40ms;
+}
+.stagger > :nth-child(3) {
+	animation-delay: 80ms;
+}
+.stagger > :nth-child(4) {
+	animation-delay: 120ms;
+}
+.stagger > :nth-child(5) {
+	animation-delay: 160ms;
+}
+.stagger > :nth-child(6) {
+	animation-delay: 200ms;
+}
+.stagger > :nth-child(7) {
+	animation-delay: 240ms;
+}
+.stagger > :nth-child(8) {
+	animation-delay: 280ms;
+}
+.stagger > :nth-child(9) {
+	animation-delay: 320ms;
+}
+.stagger > :nth-child(10) {
+	animation-delay: 360ms;
+}
+.stagger > :nth-child(11) {
+	animation-delay: 400ms;
+}
+.stagger > :nth-child(n + 12) {
+	animation-delay: 440ms;
+}
+
+/* Count badges pop when they appear or change (key them by the count). */
+@keyframes badge-pop {
+	0% {
+		opacity: 0;
+		transform: scale(0.4);
+	}
+	60% {
+		transform: scale(1.18);
+	}
+}
+
+.badge-pop {
+	animation: badge-pop 380ms var(--ease-out-quart) backwards;
+}
+
+/* Chart columns grow from the baseline, left to right (--i = column). */
+@keyframes bar-grow {
+	from {
+		transform: scaleY(0);
+	}
+}
+
+.bar-grow {
+	transform-origin: 50% 100%;
+	animation: bar-grow 700ms var(--ease-out-expo) backwards;
+	animation-delay: calc(min(var(--i, 0), 31) * 14ms);
+}
+
+/* Selected list row: a gold tab draws in at its left edge. */
+@keyframes tab-in {
+	from {
+		opacity: 0;
+		transform: scaleY(0);
+	}
+}
+
+.select-tab::before {
+	content: "";
+	position: absolute;
+	top: 24%;
+	bottom: 24%;
+	left: -5px;
+	width: 3px;
+	border-radius: 9999px;
+	background: var(--color-accent);
+	animation: tab-in 260ms var(--ease-out-quart) backwards;
+}
+
+/* Status banner sliding down from the bar above it. */
+@keyframes slide-down {
+	from {
+		opacity: 0;
+		transform: translateY(-100%);
+	}
+}
+
+.slide-down {
+	animation: slide-down 300ms var(--ease-out-quart) backwards;
+}
+
+/* Warnings arrive with one soft red ring, then sit still. */
+@keyframes alert-ring {
+	0% {
+		opacity: 0;
+		transform: translateY(-4px);
+		box-shadow: 0 0 0 0 color-mix(in oklab, var(--color-error) 45%, transparent);
+	}
+	45% {
+		opacity: 1;
+		transform: none;
+		box-shadow: 0 0 0 6px color-mix(in oklab, var(--color-error) 0%, transparent);
+	}
+}
+
+.alert-in {
+	animation: alert-ring 900ms var(--ease-out-quart) backwards;
+}
+
 /* Skeleton shimmer. */
 @keyframes shimmer {
 	from {
@@ -226,11 +471,20 @@
 		linear-gradient(
 			90deg,
 			var(--color-surface) 25%,
-			rgb(255 255 255 / 0.06) 50%,
+			rgb(214 190 255 / 0.08) 50%,
 			var(--color-surface) 75%
 		)
 		0 0 / 200% 100%;
 	animation: shimmer 1.4s linear infinite;
+}
+
+/* Sideways rows that scroll by swipe/trackpad without showing a scrollbar. */
+.no-scrollbar {
+	scrollbar-width: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+	display: none;
 }
 
 /* Thin scrollbars in the dense panes. */

@@ -43,14 +43,74 @@ Current focus (owner's request): **the website**.
 5. Decide Enter-to-send on mobile (currently sends).
 6. Then **phase 3 — agent inbox** ([phases/03-agent-inbox.md](phases/03-agent-inbox.md)).
 
+## Changed 2026-12-06 — motion on every page, admin included
+
+- Website: `<PageMotion>` (root layout) + `usePageMotion()` per page runs the GSAP reveals on
+  Home, About, Rules & Games, 404 and the footer. Header hides on scroll down / returns on
+  scroll up, rolling nav labels, light sweep on gold buttons, game circles pop, rule switch
+  settles in, launcher rises in.
+- Apps (chat + inbox): CSS motion in `packages/chat-ui/src/theme.css` — view switches, staggered
+  lists, unread badge pops, gold tab on the selected conversation, dashboard bars grow and
+  figures count up (`CountUp`, tested), banner slides, scam alert ring, menus pop, rail icons lift.
+- Checked in headless Chrome: website pages (scroll, header, client navigation, no hydration
+  errors) and the inbox, conversation, dashboard and gallery signed in as the dev agent.
+- Rules in DESIGN_SYSTEM.md → Motion.
+
+## Changed 2026-12-06 — home page motion (from the Nexora redesign)
+
+- GSAP + Lenis on the website (decision logged). `apps/web/src/lib/motion/`: shared timings,
+  `useScrollReveal`, `usePointerMotion`, `useReels`; `components/SmoothScroll.tsx` (not on /chat).
+- Home below the hero: label slide + gold rule, word-rise headings, staggered paragraphs/steps,
+  reels roll in and spin on hover, update line draws, closing band wipes open with parallax,
+  bulbs light on arrival, magnetic button with one gold sheen, cursor spotlight. Hero unchanged.
+- Checked in headless Chrome (1440 / 390, reduced motion, client navigation): no errors.
+- Next: other pages (About, Rules) can reuse the same attributes if the owner wants.
+
+## Changed 2026-12-06 — gallery audience + chat history retention
+
+- **Gallery: who sees each photo** (owner's request). Lock/eye chip on every photo in the
+  inbox Gallery → dialog: "All customers" or "Only selected customers" (search by name or
+  email, up to 200). Hidden photos are left out of lists, counts and the image URL (404) for
+  everyone else. New `GET /api/agent/customers?q=` picker. Migration **0011**.
+- **Settings page** (new inbox rail item; phones: account menu): "Delete old chat history" —
+  Keep forever (default) / 3 / 6 months / 1 / 2 years, one limit for all chats. Turning it on or
+  shortening it needs the period typed to confirm. Hourly job deletes messages and their
+  files. Migration **0012**. Contract: [api/settings-v1.md](api/settings-v1.md).
+- Tests: `apps/api/internal/server/settings_test.go` (audience visibility for customer A/B/agent,
+  validation, picker search, retention purge incl. files), schema + retention helper tests.
+  Frontend typecheck/tests/lint/build pass; Go builds and `go vet` passes.
+- **Not yet run**: the Go integration tests: `localhost:5434` (Docker) hangs on this machine
+  and the API's `.env` points at the native PostgreSQL on 5432. Run them with
+  `TEST_DATABASE_URL=<native db url> make test`.
+- **Restart the API** (`bun run dev:api`) to apply migrations 0011–0012 and the new routes.
+- Not checked in a browser yet: the audience dialog and the Settings page.
+- Open: when phase-5 roles exist, restrict the retention setting to owner/admin. With Spaces
+  versioning, add a lifecycle rule (OPERATIONS.md).
+
+## Changed 2026-12-06 — new visual identity from the owner's logo
+
+- Owner supplied the **Lucy's Queen Zone** badge; website, chat and agent inbox are restyled to
+  it. Plum surfaces, crown-gold actions, queen-magenta links/focus, cream text, Bricolage
+  Grotesque headings, pill buttons. Rules: [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md).
+- Badge files in `apps/web/public/brand/` and `apps/admin/public/brand/` (favicons, touch icon,
+  notification icon); original in `docs/brand/`. Shared `BrandBadge` component replaces the old
+  crown mark in header, chat rail, inbox and sign-in screens; the support avatar is the badge.
+- Home: badge hero, slot-reel step numbers, marquee-light closing band. Removed the HUD
+  details (corner ticks, `[ 01 ]` labels, numbered nav). `.ticks` → `.frame`, `.dot-grid` → `.velvet`.
+- Checked in headless Chrome (1440 / 390): home, about, rules & games, chat sign-in, 404, inbox
+  sign-in. Typecheck, tests, biome and production builds pass for web, admin and chat-ui.
+- **Not yet checked by eye**: signed-in chat thread and the inbox/dashboard/gallery behind login.
+- **Owner decision**: the wordmark says "Lucy's Queen Zone" (as on the logo); the site name in
+  Mino says "Lucy Queen Zone". Pick one.
+
 ## Changed 2026-12-06 — Rules & Games page
 
 - `/rules` is now **Rules & Games** (nav label too). No tabs (owner's request): one page
   with an index row under the heading ("[A] Our games 15 ↓", "[B] House rules 03 ↓", anchor
   links to `#games` / `#rules`), then the games section, then the rules browser.
 - Games are **circles**: round cover in a dashed ring with a number badge, name below;
-  3 / 4 / 5 per row; circles pop in one after another; on hover the ring turns lime and spins
-  slowly, the cover zooms and glows. Motion off with reduced-motion.
+  3 / 4 / 5 per row; circles pop in one after another; on hover the ring turns gold (was lime) and spins
+  slowly, the cover zooms and glows (gold since the logo redesign). Motion off with reduced-motion.
 - Mino: new collection **Game** (name, picture, short text, position) and tab texts on the
   Rules & Games page type. `scripts/cms/setup.ts` now also fills newly added fields on
   existing single types.

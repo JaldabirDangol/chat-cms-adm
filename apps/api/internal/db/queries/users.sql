@@ -50,3 +50,13 @@ RETURNING *;
 
 -- name: GetAvatarFile :one
 SELECT id AS user_id, avatar_content_type FROM users WHERE avatar_file_id = $1;
+
+-- name: SearchCustomers :many
+-- Customer picker: name or email contains the pattern; no pattern → newest first.
+SELECT id, name, email, avatar_url FROM users
+WHERE role = 'customer'
+  AND (sqlc.narg(pattern)::text IS NULL OR name ILIKE sqlc.narg(pattern)::text
+       OR email ILIKE sqlc.narg(pattern)::text)
+ORDER BY CASE WHEN sqlc.narg(pattern)::text IS NULL THEN created_at END DESC,
+         lower(name), id
+LIMIT sqlc.arg(row_limit);

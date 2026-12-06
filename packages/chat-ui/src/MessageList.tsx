@@ -301,7 +301,7 @@ function TimelineRow({
 			>
 				{label && (
 					<p
-						className={`mb-1 font-mono text-[0.6875rem] text-ink-2 ${mine ? "mr-1" : "ml-1"}`}
+						className={`mb-1 tabular-nums text-[0.6875rem] text-ink-2 ${mine ? "mr-1" : "ml-1"}`}
 					>
 						{label}
 					</p>
@@ -334,7 +334,7 @@ function TimelineRow({
 				</ul>
 				{!last.local && (
 					<p
-						className={`mt-1 flex items-center gap-2 font-mono text-[0.6875rem] text-ink-2/80 ${mine ? "mr-1" : "ml-1"}`}
+						className={`mt-1 flex items-center gap-2 tabular-nums text-[0.6875rem] text-ink-2/80 ${mine ? "mr-1" : "ml-1"}`}
 					>
 						<time dateTime={last.createdAt}>
 							{timeLabel(new Date(last.createdAt))}
@@ -393,7 +393,7 @@ function Bubble({
 	const tone = mine
 		? failed
 			? "border-error/50 bg-error/10"
-			: "border-accent/25 bg-accent/[0.09]"
+			: "border-violet/70 bg-violet/40"
 		: "border-line bg-surface";
 
 	return (
@@ -411,18 +411,18 @@ function Bubble({
 			{message.body && (
 				<div
 					title={created.toLocaleString()}
-					className={`max-w-full rounded-[14px] border px-3.5 py-2 text-[0.9375rem] leading-relaxed whitespace-pre-wrap text-ink [overflow-wrap:anywhere] ${tone} ${corners(mine, position)} ${local?.status === "pending" ? "opacity-70" : ""} ${message.attachments.length > 0 ? "mt-0.5" : ""}`}
+					className={`max-w-full rounded-[18px] border px-3.5 py-2 text-[0.9375rem] leading-relaxed whitespace-pre-wrap text-ink [overflow-wrap:anywhere] ${tone} ${corners(mine, position)} ${local?.status === "pending" ? "opacity-70" : ""} ${message.attachments.length > 0 ? "mt-0.5" : ""}`}
 				>
 					{message.body}
 				</div>
 			)}
 			{seen && (
-				<p className="mt-1 mr-1 font-mono text-[0.6875rem]">
+				<p className="mt-1 mr-1 tabular-nums text-[0.6875rem]">
 					<SeenMark />
 				</p>
 			)}
 			{local?.status === "pending" && (
-				<p className="mt-1 mr-1 font-mono text-[0.6875rem] text-ink-2">
+				<p className="mt-1 mr-1 tabular-nums text-[0.6875rem] text-ink-2">
 					{local.attempts > 0 ? "Not delivered yet — retrying…" : "Sending…"}
 				</p>
 			)}
@@ -508,7 +508,7 @@ function Attachments({
 						<span className="block truncate text-[0.875rem] text-ink">
 							{a.name}
 						</span>
-						<span className="block font-mono text-[0.6875rem] text-ink-2">
+						<span className="block tabular-nums text-[0.6875rem] text-ink-2">
 							{formatBytes(a.size)}
 						</span>
 					</span>

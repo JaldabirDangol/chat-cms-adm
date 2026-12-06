@@ -121,11 +121,11 @@ function EmptyThread() {
 	const site = useSite();
 	return (
 		<div className="flex flex-1 flex-col items-center justify-center px-4 py-12 text-center">
-			<div className="ticks dot-grid grid size-28 place-items-center">
+			<div className="frame velvet grid size-28 place-items-center">
 				<SupportAvatar className="size-12" />
 			</div>
 			<p className="label mt-6">New conversation</p>
-			<p className="mt-3 max-w-xs font-display text-xl leading-snug font-medium tracking-tight text-balance">
+			<p className="mt-3 max-w-xs font-display text-xl leading-snug font-bold tracking-tight text-balance">
 				{site.chat.emptyThread}
 			</p>
 		</div>

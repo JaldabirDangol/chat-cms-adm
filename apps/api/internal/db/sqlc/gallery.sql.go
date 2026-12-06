@@ -10,6 +10,41 @@ import (
 	"time"
 )
 
+const addGalleryPhotoViewers = `-- name: AddGalleryPhotoViewers :exec
+INSERT INTO gallery_photo_viewers (photo_id, customer_id)
+SELECT $1::uuid, unnest($2::uuid[])
+`
+
+type AddGalleryPhotoViewersParams struct {
+	PhotoID     string
+	CustomerIds []string
+}
+
+func (q *Queries) AddGalleryPhotoViewers(ctx context.Context, arg AddGalleryPhotoViewersParams) error {
+	_, err := q.db.Exec(ctx, addGalleryPhotoViewers, arg.PhotoID, arg.CustomerIds)
+	return err
+}
+
+const clearGalleryPhotoViewers = `-- name: ClearGalleryPhotoViewers :exec
+DELETE FROM gallery_photo_viewers WHERE photo_id = $1
+`
+
+func (q *Queries) ClearGalleryPhotoViewers(ctx context.Context, photoID string) error {
+	_, err := q.db.Exec(ctx, clearGalleryPhotoViewers, photoID)
+	return err
+}
+
+const countCustomers = `-- name: CountCustomers :one
+SELECT count(*)::int FROM users WHERE id = ANY($1::uuid[]) AND role = 'customer'
+`
+
+func (q *Queries) CountCustomers(ctx context.Context, ids []string) (int32, error) {
+	row := q.db.QueryRow(ctx, countCustomers, ids)
+	var column_1 int32
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const deleteGalleryCategory = `-- name: DeleteGalleryCategory :execrows
 DELETE FROM gallery_categories WHERE id = $1
 `
@@ -60,10 +95,18 @@ func (q *Queries) GalleryCategoryPhotoIDs(ctx context.Context, categoryID string
 
 const getGalleryCategory = `-- name: GetGalleryCategory :one
 SELECT c.id, c.name, c.position,
-       (SELECT count(*) FROM gallery_photos p WHERE p.category_id = c.id)::int AS photo_count
+       (SELECT count(*) FROM gallery_photos p
+        WHERE p.category_id = c.id AND ($1::uuid IS NULL OR p.audience = 'all'
+                 OR EXISTS (SELECT 1 FROM gallery_photo_viewers v
+                            WHERE v.photo_id = p.id AND v.customer_id = $1::uuid)))::int AS photo_count
 FROM gallery_categories c
-WHERE c.id = $1
+WHERE c.id = $2
 `
+
+type GetGalleryCategoryParams struct {
+	ViewerID *string
+	ID       string
+}
 
 type GetGalleryCategoryRow struct {
 	ID         string
@@ -72,8 +115,8 @@ type GetGalleryCategoryRow struct {
 	PhotoCount int32
 }
 
-func (q *Queries) GetGalleryCategory(ctx context.Context, id string) (GetGalleryCategoryRow, error) {
-	row := q.db.QueryRow(ctx, getGalleryCategory, id)
+func (q *Queries) GetGalleryCategory(ctx context.Context, arg GetGalleryCategoryParams) (GetGalleryCategoryRow, error) {
+	row := q.db.QueryRow(ctx, getGalleryCategory, arg.ViewerID, arg.ID)
 	var i GetGalleryCategoryRow
 	err := row.Scan(
 		&i.ID,
@@ -85,11 +128,18 @@ func (q *Queries) GetGalleryCategory(ctx context.Context, id string) (GetGallery
 }
 
 const getGalleryPhoto = `-- name: GetGalleryPhoto :one
-SELECT id, category_id, content_type, size_bytes, width, height, uploaded_by, created_at, caption, link_text, link_url FROM gallery_photos WHERE id = $1
+SELECT id, category_id, content_type, size_bytes, width, height, uploaded_by, created_at, caption, link_text, link_url, audience FROM gallery_photos p WHERE p.id = $1 AND ($2::uuid IS NULL OR p.audience = 'all'
+                 OR EXISTS (SELECT 1 FROM gallery_photo_viewers v
+                            WHERE v.photo_id = p.id AND v.customer_id = $2::uuid))
 `
 
-func (q *Queries) GetGalleryPhoto(ctx context.Context, id string) (GalleryPhoto, error) {
-	row := q.db.QueryRow(ctx, getGalleryPhoto, id)
+type GetGalleryPhotoParams struct {
+	ID       string
+	ViewerID *string
+}
+
+func (q *Queries) GetGalleryPhoto(ctx context.Context, arg GetGalleryPhotoParams) (GalleryPhoto, error) {
+	row := q.db.QueryRow(ctx, getGalleryPhoto, arg.ID, arg.ViewerID)
 	var i GalleryPhoto
 	err := row.Scan(
 		&i.ID,
@@ -103,6 +153,7 @@ func (q *Queries) GetGalleryPhoto(ctx context.Context, id string) (GalleryPhoto,
 		&i.Caption,
 		&i.LinkText,
 		&i.LinkUrl,
+		&i.Audience,
 	)
 	return i, err
 }
@@ -123,7 +174,7 @@ func (q *Queries) InsertGalleryCategory(ctx context.Context, name string) (strin
 const insertGalleryPhoto = `-- name: InsertGalleryPhoto :one
 INSERT INTO gallery_photos (category_id, content_type, size_bytes, width, height, uploaded_by)
 VALUES ($1, $2, $3, $4, $5, $6)
-RETURNING id, category_id, content_type, size_bytes, width, height, uploaded_by, created_at, caption, link_text, link_url
+RETURNING id, category_id, content_type, size_bytes, width, height, uploaded_by, created_at, caption, link_text, link_url, audience
 `
 
 type InsertGalleryPhotoParams struct {
@@ -157,14 +208,19 @@ func (q *Queries) InsertGalleryPhoto(ctx context.Context, arg InsertGalleryPhoto
 		&i.Caption,
 		&i.LinkText,
 		&i.LinkUrl,
+		&i.Audience,
 	)
 	return i, err
 }
 
 const listGalleryCategories = `-- name: ListGalleryCategories :many
 
+
 SELECT c.id, c.name, c.position,
-       (SELECT count(*) FROM gallery_photos p WHERE p.category_id = c.id)::int AS photo_count
+       (SELECT count(*) FROM gallery_photos p
+        WHERE p.category_id = c.id AND ($1::uuid IS NULL OR p.audience = 'all'
+                 OR EXISTS (SELECT 1 FROM gallery_photo_viewers v
+                            WHERE v.photo_id = p.id AND v.customer_id = $1::uuid)))::int AS photo_count
 FROM gallery_categories c
 ORDER BY c.position, c.created_at, c.id
 `
@@ -177,8 +233,10 @@ type ListGalleryCategoriesRow struct {
 }
 
 // Gallery (docs/api/gallery-v1.md).
-func (q *Queries) ListGalleryCategories(ctx context.Context) ([]ListGalleryCategoriesRow, error) {
-	rows, err := q.db.Query(ctx, listGalleryCategories)
+// Photos a viewer can see: viewer_id NULL = an agent (everything); otherwise a customer sees
+// photos for all customers and the selected-only photos they are listed on.
+func (q *Queries) ListGalleryCategories(ctx context.Context, viewerID *string) ([]ListGalleryCategoriesRow, error) {
+	rows, err := q.db.Query(ctx, listGalleryCategories, viewerID)
 	if err != nil {
 		return nil, err
 	}
@@ -226,17 +284,63 @@ func (q *Queries) ListGalleryCategoryIDs(ctx context.Context) ([]string, error) 
 	return items, nil
 }
 
+const listGalleryPhotoViewers = `-- name: ListGalleryPhotoViewers :many
+SELECT v.photo_id, u.id, u.name, u.email, u.avatar_url
+FROM gallery_photo_viewers v
+JOIN users u ON u.id = v.customer_id
+WHERE v.photo_id = ANY($1::uuid[])
+ORDER BY v.photo_id, lower(u.name), u.id
+`
+
+type ListGalleryPhotoViewersRow struct {
+	PhotoID   string
+	ID        string
+	Name      string
+	Email     string
+	AvatarUrl *string
+}
+
+func (q *Queries) ListGalleryPhotoViewers(ctx context.Context, photoIds []string) ([]ListGalleryPhotoViewersRow, error) {
+	rows, err := q.db.Query(ctx, listGalleryPhotoViewers, photoIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListGalleryPhotoViewersRow
+	for rows.Next() {
+		var i ListGalleryPhotoViewersRow
+		if err := rows.Scan(
+			&i.PhotoID,
+			&i.ID,
+			&i.Name,
+			&i.Email,
+			&i.AvatarUrl,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listGalleryPhotos = `-- name: ListGalleryPhotos :many
-SELECT id, category_id, content_type, size_bytes, width, height, uploaded_by, created_at, caption, link_text, link_url FROM gallery_photos
-WHERE ($1::uuid IS NULL OR category_id = $1)
-  AND ($2::timestamptz IS NULL
-       OR (created_at, id) < ($2::timestamptz, $3::uuid))
-ORDER BY created_at DESC, id DESC
-LIMIT $4
+SELECT id, category_id, content_type, size_bytes, width, height, uploaded_by, created_at, caption, link_text, link_url, audience FROM gallery_photos p
+WHERE ($1::uuid IS NULL OR p.category_id = $1)
+  AND ($2::uuid IS NULL OR p.audience = 'all'
+                 OR EXISTS (SELECT 1 FROM gallery_photo_viewers v
+                            WHERE v.photo_id = p.id AND v.customer_id = $2::uuid))
+  AND ($3::timestamptz IS NULL
+       OR (p.created_at, p.id) < ($3::timestamptz, $4::uuid))
+ORDER BY p.created_at DESC, p.id DESC
+LIMIT $5
 `
 
 type ListGalleryPhotosParams struct {
 	CategoryID *string
+	ViewerID   *string
 	CursorAt   *time.Time
 	CursorID   *string
 	RowLimit   int32
@@ -246,6 +350,7 @@ type ListGalleryPhotosParams struct {
 func (q *Queries) ListGalleryPhotos(ctx context.Context, arg ListGalleryPhotosParams) ([]GalleryPhoto, error) {
 	rows, err := q.db.Query(ctx, listGalleryPhotos,
 		arg.CategoryID,
+		arg.ViewerID,
 		arg.CursorAt,
 		arg.CursorID,
 		arg.RowLimit,
@@ -269,6 +374,7 @@ func (q *Queries) ListGalleryPhotos(ctx context.Context, arg ListGalleryPhotosPa
 			&i.Caption,
 			&i.LinkText,
 			&i.LinkUrl,
+			&i.Audience,
 		); err != nil {
 			return nil, err
 		}
@@ -282,7 +388,7 @@ func (q *Queries) ListGalleryPhotos(ctx context.Context, arg ListGalleryPhotosPa
 
 const moveGalleryPhoto = `-- name: MoveGalleryPhoto :one
 UPDATE gallery_photos SET category_id = $1 WHERE id = $2
-RETURNING id, category_id, content_type, size_bytes, width, height, uploaded_by, created_at, caption, link_text, link_url
+RETURNING id, category_id, content_type, size_bytes, width, height, uploaded_by, created_at, caption, link_text, link_url, audience
 `
 
 type MoveGalleryPhotoParams struct {
@@ -305,6 +411,7 @@ func (q *Queries) MoveGalleryPhoto(ctx context.Context, arg MoveGalleryPhotoPara
 		&i.Caption,
 		&i.LinkText,
 		&i.LinkUrl,
+		&i.Audience,
 	)
 	return i, err
 }
@@ -343,9 +450,39 @@ func (q *Queries) SetGalleryCategoryPosition(ctx context.Context, arg SetGallery
 	return result.RowsAffected(), nil
 }
 
+const setGalleryPhotoAudience = `-- name: SetGalleryPhotoAudience :one
+UPDATE gallery_photos SET audience = $1 WHERE id = $2
+RETURNING id, category_id, content_type, size_bytes, width, height, uploaded_by, created_at, caption, link_text, link_url, audience
+`
+
+type SetGalleryPhotoAudienceParams struct {
+	Audience string
+	ID       string
+}
+
+func (q *Queries) SetGalleryPhotoAudience(ctx context.Context, arg SetGalleryPhotoAudienceParams) (GalleryPhoto, error) {
+	row := q.db.QueryRow(ctx, setGalleryPhotoAudience, arg.Audience, arg.ID)
+	var i GalleryPhoto
+	err := row.Scan(
+		&i.ID,
+		&i.CategoryID,
+		&i.ContentType,
+		&i.SizeBytes,
+		&i.Width,
+		&i.Height,
+		&i.UploadedBy,
+		&i.CreatedAt,
+		&i.Caption,
+		&i.LinkText,
+		&i.LinkUrl,
+		&i.Audience,
+	)
+	return i, err
+}
+
 const setGalleryPhotoCaption = `-- name: SetGalleryPhotoCaption :one
 UPDATE gallery_photos SET caption = $1 WHERE id = $2
-RETURNING id, category_id, content_type, size_bytes, width, height, uploaded_by, created_at, caption, link_text, link_url
+RETURNING id, category_id, content_type, size_bytes, width, height, uploaded_by, created_at, caption, link_text, link_url, audience
 `
 
 type SetGalleryPhotoCaptionParams struct {
@@ -368,6 +505,7 @@ func (q *Queries) SetGalleryPhotoCaption(ctx context.Context, arg SetGalleryPhot
 		&i.Caption,
 		&i.LinkText,
 		&i.LinkUrl,
+		&i.Audience,
 	)
 	return i, err
 }
@@ -375,7 +513,7 @@ func (q *Queries) SetGalleryPhotoCaption(ctx context.Context, arg SetGalleryPhot
 const setGalleryPhotoLink = `-- name: SetGalleryPhotoLink :one
 UPDATE gallery_photos SET link_text = $1, link_url = $2
 WHERE id = $3
-RETURNING id, category_id, content_type, size_bytes, width, height, uploaded_by, created_at, caption, link_text, link_url
+RETURNING id, category_id, content_type, size_bytes, width, height, uploaded_by, created_at, caption, link_text, link_url, audience
 `
 
 type SetGalleryPhotoLinkParams struct {
@@ -399,6 +537,7 @@ func (q *Queries) SetGalleryPhotoLink(ctx context.Context, arg SetGalleryPhotoLi
 		&i.Caption,
 		&i.LinkText,
 		&i.LinkUrl,
+		&i.Audience,
 	)
 	return i, err
 }

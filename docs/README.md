@@ -15,6 +15,7 @@
 | [api/chat-v1.md](api/chat-v1.md) | Chat API contract (source of truth for web ↔ api) |
 | [api/profile-v1.md](api/profile-v1.md) | Profile picture: upload, remove, serve |
 | [api/cms-v1.md](api/cms-v1.md) | What the website reads from Mino (content types, token, fallback) |
+| [api/settings-v1.md](api/settings-v1.md) | Team settings: chat history retention (auto-delete) |
 
 | Standards | |
 |---|---|

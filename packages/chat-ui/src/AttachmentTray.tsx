@@ -183,7 +183,7 @@ export function AttachmentTray({
 									{f.name}
 								</span>
 								<span
-									className={`block font-mono text-[0.6875rem] ${f.status === "error" ? "text-error" : "text-ink-2"}`}
+									className={`block tabular-nums text-[0.6875rem] ${f.status === "error" ? "text-error" : "text-ink-2"}`}
 								>
 									{f.status === "error"
 										? "Failed"

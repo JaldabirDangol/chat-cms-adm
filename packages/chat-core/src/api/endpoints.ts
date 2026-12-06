@@ -13,13 +13,16 @@ import {
 	type CustomerNote,
 	type CustomerNotes,
 	type CustomerProfile,
+	type CustomerSummary,
 	chatStatusSchema,
 	conversationPageSchema,
 	conversationResponseSchema,
 	customerNoteSchema,
 	customerResponseSchema,
+	customerSearchResponseSchema,
 	type DevLoginInput,
 	errorBodySchema,
+	type GalleryAudience,
 	type GalleryCategory,
 	type GalleryLink,
 	type GalleryPhoto,
@@ -39,7 +42,9 @@ import {
 	onlineCustomersSchema,
 	type PasswordLoginInput,
 	type SendMessageInput,
+	type Settings,
 	type Stats,
+	settingsResponseSchema,
 	statsSchema,
 	type User,
 	userResponseSchema,
@@ -453,6 +458,43 @@ export function getStats(tz: string, signal?: AbortSignal): Promise<Stats> {
 	);
 }
 
+// --- Customer picker, settings (agent-v1.md, settings-v1.md) ---------------
+
+/** Customers whose name or email contains q; newest first when q is empty. */
+export async function searchCustomers(
+	q: string,
+	signal?: AbortSignal,
+): Promise<CustomerSummary[]> {
+	const params = new URLSearchParams({ q, limit: "20" });
+	const { customers } = await apiFetch(
+		`/api/agent/customers?${params}`,
+		customerSearchResponseSchema,
+		{ signal },
+	);
+	return customers;
+}
+
+export async function getSettings(signal?: AbortSignal): Promise<Settings> {
+	const { settings } = await apiFetch(
+		"/api/agent/settings",
+		settingsResponseSchema,
+		{ signal },
+	);
+	return settings;
+}
+
+/** Delete chat history older than `months` (null = keep forever). */
+export async function setChatRetention(
+	months: Settings["chatRetentionMonths"],
+): Promise<Settings> {
+	const { settings } = await apiFetch(
+		"/api/agent/settings/chat-retention",
+		settingsResponseSchema,
+		{ method: "POST", body: { months } },
+	);
+	return settings;
+}
+
 // --- Gallery (docs/api/gallery-v1.md) ---------------------------------------
 
 /** Public: categories in the team's order. */
@@ -551,6 +593,23 @@ export async function moveGalleryPhoto(
 		`${galleryBase}/photos/${encodeURIComponent(id)}/move`,
 		galleryPhotoResponseSchema,
 		{ method: "POST", body: { categoryId } },
+	);
+	return photo;
+}
+
+/** Show a photo to all customers, or only to the listed customer ids. */
+export async function setGalleryAudience(
+	id: string,
+	audience: GalleryAudience,
+	customerIds: string[] = [],
+): Promise<GalleryPhoto> {
+	const { photo } = await apiFetch(
+		`${galleryBase}/photos/${encodeURIComponent(id)}/audience`,
+		galleryPhotoResponseSchema,
+		{
+			method: "POST",
+			body: audience === "all" ? { audience } : { audience, customerIds },
+		},
 	);
 	return photo;
 }

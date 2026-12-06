@@ -8,6 +8,13 @@ import (
 	"time"
 )
 
+type AppSetting struct {
+	ID                  bool
+	ChatRetentionMonths *int32
+	UpdatedAt           *time.Time
+	UpdatedBy           *string
+}
+
 type Attachment struct {
 	ID          string
 	UploaderID  string
@@ -67,6 +74,12 @@ type GalleryPhoto struct {
 	Caption     *string
 	LinkText    *string
 	LinkUrl     *string
+	Audience    string
+}
+
+type GalleryPhotoViewer struct {
+	PhotoID    string
+	CustomerID string
 }
 
 type Message struct {

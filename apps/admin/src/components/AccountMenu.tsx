@@ -3,11 +3,13 @@ import {
 	BellIcon,
 	BellOffIcon,
 	LogOutIcon,
+	SettingsIcon,
 	VolumeIcon,
 	VolumeOffIcon,
 } from "@lqz/chat-ui/icons";
 import { ProfilePhoto } from "@lqz/chat-ui/ProfilePhoto";
 import { useOutsideClose } from "@lqz/chat-ui/popover";
+import { Link } from "@tanstack/react-router";
 import { useId, useState } from "react";
 import { useInbox } from "./InboxProvider";
 
@@ -61,7 +63,7 @@ export function AccountMenu({
 			<div
 				id={id}
 				hidden={!open}
-				className={`pop-in absolute z-40 w-72 rounded-md border border-line-strong bg-surface p-1.5 shadow-2xl shadow-black/50 ${placement === "rail" ? "bottom-0 left-full ml-2" : "top-full right-0 mt-2"}`}
+				className={`absolute z-40 w-72 rounded-md border border-line-strong bg-surface p-1.5 shadow-2xl shadow-black/50 ${placement === "rail" ? "pop-in bottom-0 left-full ml-2" : "pop-in-down top-full right-0 mt-2"}`}
 			>
 				<div className="px-3 py-2.5">
 					<p className="label mb-2.5">Signed in as agent</p>
@@ -69,7 +71,7 @@ export function AccountMenu({
 						<p className="truncate text-sm text-ink">{user.name}</p>
 						<p className="truncate text-xs text-ink-2">{user.email}</p>
 					</ProfilePhoto>
-					<p className="mt-2 flex items-center gap-1.5 font-mono text-[0.6875rem] text-ink-2">
+					<p className="mt-2 flex items-center gap-1.5 tabular-nums text-[0.6875rem] text-ink-2">
 						<span className={`size-1.5 rounded-full ${conn.dot}`} />
 						{conn.text}
 					</p>
@@ -88,7 +90,7 @@ export function AccountMenu({
 						<VolumeOffIcon className="size-4" />
 					)}
 					<span className="flex-1">Message sound</span>
-					<span className="font-mono text-[0.6875rem] text-ink-2">
+					<span className="tabular-nums text-[0.6875rem] text-ink-2">
 						{sound.enabled ? "On" : "Off"}
 					</span>
 				</button>
@@ -113,6 +115,18 @@ export function AccountMenu({
 						<BellOffIcon className="size-4 shrink-0" />
 						Notifications are blocked in this browser’s site settings.
 					</p>
+				)}
+				{placement === "header" && (
+					// Phones have no rail: Settings lives here.
+					<Link
+						to="/settings"
+						search={(prev) => ({ view: prev.view ?? "all" })}
+						onClick={() => setOpen(false)}
+						className="flex min-h-11 w-full items-center gap-2.5 rounded-[4px] px-3 text-left text-sm text-ink transition-colors hover:bg-bg-2"
+					>
+						<SettingsIcon className="size-4" />
+						Settings
+					</Link>
 				)}
 				<button
 					type="button"

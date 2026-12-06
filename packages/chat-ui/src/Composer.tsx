@@ -206,7 +206,7 @@ export function Composer({
 			{dragging && (
 				<div
 					aria-hidden="true"
-					className="pointer-events-none absolute inset-1 z-20 grid place-items-center rounded-lg border-2 border-dashed border-accent/70 bg-bg/85 font-mono text-[0.8125rem] text-accent"
+					className="pointer-events-none absolute inset-1 z-20 grid place-items-center rounded-lg border-2 border-dashed border-accent/70 bg-bg/85 tabular-nums text-[0.8125rem] text-accent"
 				>
 					Drop files to attach
 				</div>
@@ -237,11 +237,11 @@ export function Composer({
 					title="Attach photos or files"
 					onMouseDown={(e) => e.preventDefault()}
 					onClick={() => fileInput.current?.click()}
-					className="grid size-11 shrink-0 place-items-center rounded-lg text-ink-2 transition-colors hover:bg-surface hover:text-ink"
+					className="grid size-11 shrink-0 place-items-center rounded-full text-ink-2 transition-colors hover:bg-surface hover:text-accent"
 				>
 					<PaperclipIcon />
 				</button>
-				<div className="flex min-w-0 flex-1 items-end rounded-lg border border-line-strong bg-surface transition-colors focus-within:border-accent-2">
+				<div className="flex min-w-0 flex-1 items-end rounded-[22px] border border-line-strong bg-surface transition-colors focus-within:border-accent-2">
 					<label htmlFor={id} className="sr-only">
 						{label}
 					</label>
@@ -262,7 +262,7 @@ export function Composer({
 						aria-describedby={`${id}-meta`}
 						aria-invalid={over || undefined}
 						enterKeyHint="send"
-						className="block min-h-[42px] min-w-0 flex-1 resize-none bg-transparent py-[9px] pl-3.5 text-base leading-6 text-ink placeholder:truncate placeholder:text-ink-2/70 focus:outline-none md:text-[0.9375rem]"
+						className="block min-h-[42px] min-w-0 flex-1 resize-none bg-transparent py-[9px] pl-4 text-base leading-6 text-ink placeholder:truncate placeholder:text-ink-3 focus:outline-none md:text-[0.9375rem]"
 					/>
 					{/* Not positioned: the picker anchors to the form so it never overflows the pane. */}
 					<div ref={pickerRef} className="shrink-0 self-end">
@@ -293,7 +293,7 @@ export function Composer({
 									closePicker(true);
 								}
 							}}
-							className={`grid h-[42px] w-11 place-items-center rounded-lg transition-colors hover:text-ink ${picker !== "closed" ? "text-accent" : "text-ink-2"}`}
+							className={`grid h-[42px] w-11 place-items-center rounded-full transition-colors hover:text-ink ${picker !== "closed" ? "text-accent" : "text-ink-2"}`}
 						>
 							<SmileIcon />
 						</button>
@@ -323,14 +323,14 @@ export function Composer({
 					// Keep focus (and the mobile keyboard) in the textarea.
 					onMouseDown={(e) => e.preventDefault()}
 					aria-label="Send message"
-					className="grid size-11 shrink-0 place-items-center rounded-lg bg-accent text-bg transition-[background-color,transform,opacity] duration-150 hover:bg-[#e4ff7a] active:scale-90 disabled:cursor-not-allowed disabled:bg-surface disabled:text-ink-2 disabled:active:scale-100"
+					className="grid size-11 shrink-0 place-items-center rounded-full bg-accent text-bg transition-[background-color,transform,opacity] duration-150 hover:bg-accent-hi active:scale-90 disabled:cursor-not-allowed disabled:bg-surface disabled:text-ink-2 disabled:active:scale-100"
 				>
 					<SendIcon />
 				</button>
 			</div>
 			<div
 				id={`${id}-meta`}
-				className={`mt-1.5 min-h-4 items-center ${status || length >= COUNTER_FROM ? "flex" : "hidden md:flex"} justify-between gap-3 px-1 font-mono text-[0.6875rem] text-ink-2`}
+				className={`mt-1.5 min-h-4 items-center ${status || length >= COUNTER_FROM ? "flex" : "hidden md:flex"} justify-between gap-3 px-1 tabular-nums text-[0.6875rem] text-ink-2`}
 			>
 				<span
 					aria-live="polite"

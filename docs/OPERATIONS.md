@@ -38,7 +38,9 @@ Production must have: `PUBLIC_URL=https://…`, `DEV_LOGIN=false`, Google client
 
 - Nightly `pg_dump` (custom format) of platform and Mino databases → DigitalOcean Spaces
   (separate bucket), 30 daily + 12 monthly retention.
-- Spaces buckets with versioning for attachments/media.
+- Spaces buckets with versioning for attachments/media. **If chat retention is on**
+  ([api/settings-v1.md](api/settings-v1.md)), add a lifecycle rule that expires non-current
+  versions (e.g. after 30 days); otherwise deleted chat files stay in old versions.
 - **Restore drill** monthly and before launch: restore into a scratch DB and run smoke tests.
 
 ## Monitoring

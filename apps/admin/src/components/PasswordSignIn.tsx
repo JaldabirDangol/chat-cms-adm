@@ -89,7 +89,7 @@ export function PasswordSignIn({
 			{error && (
 				<p
 					role="alert"
-					className="border-l-2 border-error bg-error/10 px-4 py-3 text-sm leading-relaxed text-ink"
+					className="rounded-xl border border-error/40 bg-error/10 px-4 py-3 text-sm leading-relaxed text-ink"
 				>
 					{error}
 				</p>
@@ -97,7 +97,7 @@ export function PasswordSignIn({
 			<button
 				type="submit"
 				disabled={mutation.isPending}
-				className="mt-2 flex min-h-12 w-full items-center justify-center rounded-md bg-accent px-5 text-sm font-medium text-bg transition-[background-color,transform] duration-200 hover:bg-[#e4ff7a] active:scale-[0.98] disabled:opacity-60"
+				className="mt-2 flex min-h-12 w-full items-center justify-center rounded-full bg-accent px-5 text-sm font-semibold text-bg transition-[background-color,transform] duration-200 hover:bg-accent-hi active:scale-[0.98] disabled:opacity-60"
 			>
 				{mutation.isPending ? "Signing in…" : "Sign in"}
 			</button>
