@@ -105,6 +105,19 @@ export function findConversation(
  * pages exist, it is left for those pages to bring in. Returns the same
  * object when nothing changed.
  */
+/** Drop conversation `id` from every page (its customer deleted their account). */
+export function removeConversation(data: InboxPages, id: string): InboxPages {
+	if (!data.pages.some((p) => p.conversations.some((c) => c.id === id)))
+		return data;
+	return {
+		...data,
+		pages: data.pages.map((p) => ({
+			...p,
+			conversations: p.conversations.filter((c) => c.id !== id),
+		})),
+	};
+}
+
 export function upsertConversation(
 	data: InboxPages,
 	conv: Conversation,
@@ -186,6 +199,13 @@ export function previewPrefix(m: Message, myId: string): string {
 }
 
 /** Compact relative time for list rows: "now", "4m", "3h", "2d", "Dec 3". */
+/** "Used just now" / "Used 5m ago" / "Used 3 Dec" (signed-in devices list). */
+export function lastUsedLabel(iso: string, now: Date): string {
+	const rel = relativeTime(iso, now);
+	if (rel === "now") return "Used just now";
+	return /^\d+[mhd]$/.test(rel) ? `Used ${rel} ago` : `Used ${rel}`;
+}
+
 export function relativeTime(iso: string | null, now: Date): string {
 	const t = time(iso);
 	if (t === null) return "";

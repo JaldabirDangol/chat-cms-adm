@@ -28,17 +28,16 @@ var pongFrame = []byte(`{"type":"pong"}`)
 
 func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	// Browsers always send Origin on WebSocket handshakes; a foreign or missing one is a
-	// cross-site WebSocket hijacking attempt.
-	if o := r.Header.Get("Origin"); o == "" || !slices.Contains(h.AllowedOrigins, o) {
+	// cross-site WebSocket hijacking attempt. That attack rides on the ambient cookie, so a
+	// handshake authenticated only by a bearer header (the apps; a browser WebSocket cannot
+	// send one) is exempt. React Native on Android adds its own Origin, so it can't be required
+	// to be missing either.
+	if o := r.Header.Get("Origin"); !auth.BearerOnly(r) && (o == "" || !slices.Contains(h.AllowedOrigins, o)) {
 		slog.Warn("websocket origin rejected", "id", httpx.GetRequestID(r.Context()), "origin", o, "allowed", h.AllowedOrigins)
 		httpx.WriteError(w, r, httpx.ErrForbidden, h.LogErr)
 		return
 	}
-	var token string
-	if c, err := r.Cookie(auth.CookieName); err == nil {
-		token = c.Value
-	}
-	sess, err := h.Sessions.Lookup(r.Context(), token)
+	sess, err := h.Sessions.Lookup(r.Context(), auth.SessionToken(r))
 	if err != nil {
 		if !errors.Is(err, auth.ErrNoSession) {
 			httpx.WriteError(w, r, err, h.LogErr)
@@ -56,15 +55,56 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	defer h.Hub.unregister(cl)
 
-	// Origin was checked above against PUBLIC_URL/ADMIN_URL (the dev proxy changes Host, so the
-	// library's Host-based check does not apply).
+	// Origin was checked above against PUBLIC_URL/ADMIN_URL where it applies (the dev proxy
+	// changes Host, so the library's Host-based check does not apply).
 	conn, err := websocket.Accept(w, r, &websocket.AcceptOptions{InsecureSkipVerify: true})
 	if err != nil {
 		return
 	}
 	conn.SetReadLimit(4096)
-	h.Hub.serve(context.WithoutCancel(r.Context()), conn, cl)
+	ctx, cancel := context.WithCancel(context.WithoutCancel(r.Context()))
+	defer cancel()
+	go h.closeAtExpiry(ctx, cl, sess.ExpiresAt)
+	h.Hub.serve(ctx, conn, cl)
 }
+
+// closeAtExpiry closes the socket with 1008 when its session ends. At the session's expiry
+// time it asks the database again: a sliding (mobile) session renewed meanwhile keeps the
+// socket and the timer moves to the new expiry. Revocation (logout) closes sockets directly
+// through Hub.CloseSession.
+func (h *Handler) closeAtExpiry(ctx context.Context, cl *client, at time.Time) {
+	for {
+		t := time.NewTimer(time.Until(at))
+		select {
+		case <-ctx.Done():
+			t.Stop()
+			return
+		case <-cl.done:
+			t.Stop()
+			return
+		case <-t.C:
+		}
+		next, err := h.Sessions.ExpiresAt(ctx, cl.sessionID)
+		switch {
+		case errors.Is(err, auth.ErrNoSession):
+			cl.kick(websocket.StatusPolicyViolation, "session expired")
+			return
+		case err != nil:
+			if ctx.Err() != nil {
+				return
+			}
+			slog.Warn("websocket session check failed", "session", cl.sessionID, "err", err)
+			next = time.Now().Add(sessionRecheck)
+		case !next.After(time.Now()):
+			// The database clock is behind ours: ask again shortly instead of spinning.
+			next = time.Now().Add(time.Second)
+		}
+		at = next
+	}
+}
+
+// sessionRecheck is how long to wait before asking again after a failed session check.
+const sessionRecheck = 30 * time.Second
 
 // serve runs one connection: a reader (client frames: ping → pong, typing), a pinger (keepalive and
 // idle detection) and the writer (this goroutine). It returns when the connection ends.

@@ -65,6 +65,32 @@ GET /api/lqz/rules?sort=position:asc&fields=title,details,position,updatedAt&pag
 Authorization: Bearer <read-only token>
 ```
 
+## Public JSON routes (for the mobile apps)
+
+The apps can't hold the Mino token, so the **web server** republishes the same content as
+public JSON. These routes call the very same loaders the pages use (`lib/cms/loaders.ts`):
+same Zod validation, same link checks, same 30 s site cache and the **same last-good
+memory** — no second Mino client, and the token never leaves the server. No auth, `GET` only.
+
+| Route | Body when available (`200`) | Same data as |
+|---|---|---|
+| `GET /content/site.json` | `{ "status": "ok", "site": SiteContent }` | `getSiteContent` (every page) |
+| `GET /content/rules.json` | `{ "status": "ok", "rules": [{ "id", "title", "paragraphs": [string] }], "updatedAt": string \| null }` | `/rules` Rules tab |
+| `GET /content/games.json` | `{ "status": "ok", "games": [{ "id", "name", "summary": string \| null, "image": { "url", "width", "height", "alt" } }] }` | `/rules?tab=games` |
+
+`SiteContent` is the type in `apps/web/src/lib/cms/site.ts` (the mapped shape, not Mino's raw
+entries). Text is plain text; never render it as HTML.
+
+Headers on `200`: `Content-Type: application/json; charset=utf-8`,
+`Cache-Control: public, max-age=30`.
+
+Failure (consistent with the pages): when Mino is down, misconfigured or returns something
+unexpected, the route still answers **`200` with the last good content** this server process
+has seen. Only when it has none yet (fresh start while Mino is down, or `MINO_*` not set) it
+answers **`503`** with `{ "status": "unavailable" }` and `Cache-Control: no-store`, so no cache
+keeps the error. Clients show their own "could not be loaded" state and retry; they never
+show invented content.
+
 ## Setting up a Mino site
 
 ```bash

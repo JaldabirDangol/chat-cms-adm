@@ -9,20 +9,46 @@ One DigitalOcean VPS (start 2 vCPU / 4 GB) running Dokploy (Traefik for TLS and 
 
 | Service | Image | Route | Notes |
 |---|---|---|---|
-| web | `apps/web` Dockerfile | `https://<domain>/` | SSR Node/Bun server |
+| web | `apps/web` Dockerfile | `https://<domain>/` | SSR on Bun, port 3000 |
 | api | `apps/api` Dockerfile | `https://<domain>/api/*` (incl. WebSocket) | Same domain → first-party cookies |
-| admin | `apps/admin` Dockerfile | `https://admin.<domain>/` or `/admin` | Phase 3 |
+| admin | `apps/admin` Dockerfile | `https://admin.<domain>/` (own origin = `ADMIN_URL`) | SSR on Bun, port 3001 |
 | postgres | `postgres:17` | internal only | Persistent volume, never exposed publicly |
 | mino | Mino image | `https://cms.<domain>/` | Own database on the same PostgreSQL server |
 | worker | api binary, worker mode | internal | Only when phase 6 needs it |
 
 Traefik must allow WebSocket upgrades and long-lived connections on `/api/ws`.
 
+## Images
+
+| Image | Build | Listens | Health |
+|---|---|---|---|
+| web | `docker build -f apps/web/Dockerfile .` (repo root) | `PORT`, default 3000 | `GET /healthz` |
+| admin | `docker build -f apps/admin/Dockerfile .` (repo root) | `PORT`, default 3001 | `GET /healthz` |
+| api | `docker build apps/api` (or `make docker`) | `ADDR`, default `:8080` | `/healthz`, `/readyz` |
+
+- web/admin: multi-stage. Install only the app's workspace (`bun install --frozen-lockfile
+  --filter <app>`), `vite build`, then `bun build` bundles the SSR server with its npm imports,
+  so the final `oven/bun:<v>-slim` image has no `node_modules` (≈290 MB, mostly Bun itself).
+  A small `serve.ts` (in the Dockerfile) serves `dist/client` (hashed `/assets/*` cached
+  immutable), answers `/healthz`, and hands everything else to TanStack Start. Runs as `bun`
+  (uid 1000). A new workspace `package.json` must be added to the Dockerfiles' manifest
+  `COPY` lines, or the frozen install fails.
+- The images run Bun ≥ 1.4: Bun 1.3.9 crashes importing `react-dom/server` with
+  `NODE_ENV=production`. Local dev is unaffected (Vite's SSR runs on Node).
+- Nothing domain-specific is baked in: no `VITE_*` variables are used; server-side settings
+  (`MINO_URL`, `MINO_SITE`, `MINO_TOKEN`) are read from the environment at runtime.
+- `.env` files are excluded by `.dockerignore` and never enter an image.
+- The website and inbox call the API at same-origin `/api`, so each origin needs Traefik to
+  route `/api/*` (incl. `/api/ws` upgrades) to the api service.
+- CI (`.github/workflows/ci.yml`) builds all three images on every PR and push to `main`
+  (no push to a registry yet).
+
 ## Configuration
 
 All config via environment variables (see `apps/api/.env.example`, `docs/api/chat-v1.md`).
-Production must have: `PUBLIC_URL=https://…`, `DEV_LOGIN=false`, Google client id/secret,
-`AGENT_EMAILS`, `LOG_FORMAT=json`. Google OAuth client: authorized redirect URI
+Production must have: `PUBLIC_URL=https://…`, `ADMIN_URL=https://…`, `DEV_LOGIN=false`,
+Google client id/secret, `AGENT_EMAILS`, `LOG_FORMAT=json`, `TRUST_PROXY=true`. web/admin:
+`MINO_URL`, `MINO_SITE`, `MINO_TOKEN` (read-only Mino token; optional for admin). Google OAuth client: authorized redirect URI
 `https://<domain>/api/auth/google/callback`.
 
 ## Deploys

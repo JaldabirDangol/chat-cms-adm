@@ -21,6 +21,10 @@ Status: ⬜ planned. Depends on phase 3.
   restrict it to owner/admin when the roles above are built.
   ✅ 2026-12-06 (early, owner's request): **Live wins banner** switch + **Live** page where
   agents add/delete wins ([api/live-wins-v1.md](../api/live-wins-v1.md)). Same role note.
+- ✅ 2026-12-06 (early, owner's request): **Quiet players** page (rail **Quiet**): players who
+  haven't written for 7/14/30/60/90 days, linking to their chat
+  (`GET /api/agent/customers/quiet`, [api/agent-v1.md](../api/agent-v1.md)). First piece of the
+  "Customers" list above.
 - Confirmation dialogs for every destructive action.
 
 Original brief items "password recovery" and "admin-initiated password reset" are **dropped**:

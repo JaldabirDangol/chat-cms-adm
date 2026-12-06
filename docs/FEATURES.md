@@ -91,6 +91,7 @@ Phases are defined in [PLAN.md](PLAN.md) and detailed in [phases/](phases/).
 | Gallery management (categories + photo upload) | 3 | ✅ | Inbox rail item; create/rename/reorder/delete categories, upload/move/delete photos, **text under each photo** (“Add text”, ≤ 500 chars; shown in the customers’ grid and viewer, migration 0008), **optional link per photo** (text shown + http(s) address, opens in a new tab, migration 0009), **who sees each photo** (everyone, or only customers picked by name/email; others never see it — migration 0011), confirm dialogs |
 | Settings page: delete chat history older than 3 / 6 / 12 / 24 months (one limit for all chats; off by default) | 5 | ✅ | Inbox rail item (phones: account menu); typed confirmation to turn on or shorten; hourly job deletes messages + their files; [settings-v1](api/settings-v1.md), migration 0012 |
 | Live wins banner: agents post who won how much on which game (Live page, rail; phones: account menu); player field searches customers, game field searches the website's games (Mino) and past wins; delete with confirmation; Settings switch (off by default); website shows the newest 20 in a scrolling strip above the header | 5 | 🟡 | [live-wins-v1](api/live-wins-v1.md), migration 0013; Go integration test written but not yet run; not checked in a browser |
+| Quiet players: customers whose own last message is older than 7 / 14 / 30 / 60 / 90 days (agent replies don't count; never-wrote customers not listed), most recently quiet first, with count, online dot and **Open chat**; rail item **Quiet** → `/quiet?days=`; phones: account menu | 5 | 🟡 | `GET /api/agent/customers/quiet` ([agent-v1](api/agent-v1.md)), no migration; Go integration test written but not yet run (the test DB was unreachable from the dev tool's sandbox); SQL checked by hand in a rolled-back transaction; not checked in a browser |
 | Dashboard (stats) | 3 | ✅ | Rail item → `/dashboard`: people who texted us today / this week / this month vs the same point of the previous period, new customers, messages in/out, waiting now, 30-day daily chart, busiest hours, median first reply, team this week. `GET /api/agent/stats` ([stats-v1](api/stats-v1.md)); viewer's time zone |
 | Customer list + profiles | 5 | ⬜ | |
 | Internal notes on customers | 5 | ✅ | “Team note” in the customer panel and the **Note** button in the conversation header (dot when a note exists); never sent to customers. Shows who edited it and when ([api/notes-v1.md](api/notes-v1.md)) |
@@ -132,4 +133,13 @@ Phases are defined in [PLAN.md](PLAN.md) and detailed in [phases/](phases/).
 | Automated backups + restore drill | 8 | ⬜ | |
 | Monitoring + alerting | 8 | ⬜ | |
 | Security testing | 8 | ⬜ | |
-| Mobile app (Expo) | 9 | ⬜ | |
+| Customer app (Expo, Android) | 9 | 🟡 | Sign-in, chat with offline queue, attachments, gallery, rules & games, account, forced update; installed on the phone, not yet checked end to end there |
+| Team app (Expo) | 9 | ⬜ | Step 10 |
+| API bearer sessions for the apps (CSRF/WebSocket rules, sliding mobile sessions) | 9 | ✅ | `docs/api/chat-v1.md` "Auth" |
+| Sockets closed when their session expires | 2/9 | ✅ | Re-checked at expiry; a renewed mobile session keeps its socket |
+| Phone Google sign-in (handoff code + PKCE, no new Google client) | 9 | ✅ | API only; the app screens come in step 8 |
+| Account deletion (customers; website control + API) | 9 | ✅ | `docs/api/profile-v1.md`; inbox drops the conversation live |
+| Signed-in devices list + per-device sign-out | 9 | ✅ | API + inbox Settings; team app in step 10 |
+| Password change signs out all agent-login devices | 9 | ✅ | PBKDF2 fingerprint checked at start-up |
+| App minimum version (`/api/app/config`) | 9 | ✅ | API only |
+| Public CMS JSON for the apps (`/content/site.json`, `rules.json`, `games.json`) | 9 | ✅ | `docs/api/cms-v1.md`; last-good fallback, 503 when none |

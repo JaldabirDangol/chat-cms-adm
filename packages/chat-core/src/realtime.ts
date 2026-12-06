@@ -5,7 +5,8 @@ import {
 	type SocketEvent,
 	socketEventSchema,
 } from "./api/schemas";
-import { backoffDelay, socketUrl } from "./chat/urls";
+import { backoffDelay } from "./chat/urls";
+import { getPlatform } from "./platform";
 
 export type ConnectionState = "connecting" | "online" | "offline";
 
@@ -30,9 +31,9 @@ export type Realtime = {
 };
 
 /**
- * Native WebSocket to `/api/ws` with keepalive pings, exponential backoff with
- * jitter (0.5 s → 15 s), and immediate reconnects when the browser comes back
- * online or the tab becomes visible. Returns honest connection state and a
+ * WebSocket to `/api/ws` with keepalive pings, exponential backoff with
+ * jitter (0.5 s → 15 s), and immediate reconnects when the device comes back
+ * online or the tab/app becomes visible (host signals from platform.ts). Returns honest connection state and a
  * `send` for ephemeral frames (typing) — anything that must arrive goes over
  * HTTP with the outbox, not the socket.
  */
@@ -56,6 +57,7 @@ export function useRealtime(enabled: boolean, handlers: Handlers): Realtime {
 
 	useEffect(() => {
 		if (!enabled) return;
+		const platform = getPlatform();
 		let ws: WebSocket | null = null;
 		let attempt = 0;
 		let disposed = false;
@@ -73,7 +75,7 @@ export function useRealtime(enabled: boolean, handlers: Handlers): Realtime {
 			ws = null;
 			socketRef.current = null;
 			if (disposed) return;
-			setState(!navigator.onLine || attempt >= 2 ? "offline" : "connecting");
+			setState(!platform.isOnline() || attempt >= 2 ? "offline" : "connecting");
 			ref.current.onClose?.();
 			clearTimeout(retryTimer);
 			retryTimer = setTimeout(connect, backoffDelay(attempt++));
@@ -93,14 +95,14 @@ export function useRealtime(enabled: boolean, handlers: Handlers): Realtime {
 		function connect() {
 			clearTimeout(retryTimer);
 			if (disposed || ws) return;
-			if (!navigator.onLine) {
+			if (!platform.isOnline()) {
 				setState("offline");
-				return; // the `online` event reconnects
+				return; // the `online` signal reconnects
 			}
 			setState((s) => (s === "offline" ? s : "connecting"));
 			let socket: WebSocket;
 			try {
-				socket = new WebSocket(socketUrl(window.location));
+				socket = platform.createSocket(platform.socketUrl());
 			} catch {
 				handleClosed();
 				return;
@@ -146,27 +148,21 @@ export function useRealtime(enabled: boolean, handlers: Handlers): Realtime {
 			if (ws) drop();
 			else connect();
 		};
-		const onOnline = () => reconnectNow();
-		const onOffline = () => {
-			setState("offline");
-			drop();
-		};
-		const onVisible = () => {
-			if (document.visibilityState === "visible") reconnectNow();
-		};
-
-		window.addEventListener("online", onOnline);
-		window.addEventListener("offline", onOffline);
-		document.addEventListener("visibilitychange", onVisible);
+		const unsubscribe = platform.subscribe({
+			online: reconnectNow,
+			offline: () => {
+				setState("offline");
+				drop();
+			},
+			visible: reconnectNow,
+		});
 		connect();
 
 		return () => {
 			disposed = true;
 			clearTimeout(retryTimer);
 			stopTimers();
-			window.removeEventListener("online", onOnline);
-			window.removeEventListener("offline", onOffline);
-			document.removeEventListener("visibilitychange", onVisible);
+			unsubscribe();
 			if (ws) {
 				ws.onopen = ws.onmessage = ws.onclose = ws.onerror = null;
 				ws.close();

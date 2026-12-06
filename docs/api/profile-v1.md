@@ -35,6 +35,25 @@ type User = { /* chat-v1 fields */ customAvatar: boolean }; // true when avatarU
 |---|---|---|
 | POST | `/api/me/avatar` | `multipart/form-data`, one part `file` (an image). → `{ user }`. Not an image / unreadable → 422; > 2 MB → 413; 429 when rate limited. |
 | POST | `/api/me/avatar/delete` | Back to the Google picture (or none). → `{ user }`. Idempotent. |
+
+## Signed-in devices (phase 9 §5.7, any role)
+
+| Method | Path | Notes |
+|---|---|---|
+| GET | `/api/me/sessions` | `{ "sessions": Session[] }`, active sessions of the signed-in user, most recently used first. `Session = { id, client: "web" \| "mobile", deviceName: string \| null, createdAt, lastSeenAt, expiresAt, current: boolean }` (`current` = the session making this request). While the team shares one agent login, this lists every team member's devices. |
+| POST | `/api/me/sessions/{id}/revoke` | Signs that session out: revoked, its sockets closed with 1008. 204. Not one of the user's active sessions (or malformed id) → 404. Revoking the current session works like logout (the cookie is also cleared). |
+
+**Password change signs devices out.** At start-up the API compares the configured agent login
+(`AGENT_LOGIN_EMAIL` + `AGENT_LOGIN_PASSWORD`) with a fingerprint stored in the database
+(PBKDF2-SHA256, random salt; migration 0016). If the password or email changed, or password login
+was turned off, every session of the previous agent-login user is revoked (all phones and browsers
+must sign in again). The first start with this feature only stores the fingerprint.
+
+## Account deletion (phase 9 §5.6; owner default: delete)
+
+| Method | Path | Notes |
+|---|---|---|
+| POST | `/api/me/delete` | **Customers only** (agents 403: the shared agent account must not delete itself). Body `{ "confirm": true }`, anything else → 422. Deletes the customer's conversation with all its messages (both sides) and attachment files, their uploaded profile picture, notes and gallery visibility rows, all their sessions (every device is signed out, sockets closed with 1008), then the user. Agents receive `{ "type": "conversation.deleted", "conversationId": string }`. 204, clears the cookie. Signing in with Google again later creates a new, empty account. |
 | GET | `/api/avatars/{id}` | The image. `Cache-Control: private, max-age=31536000, immutable`, `nosniff`, sandbox CSP. 404 if unknown or not visible to the caller. |
 
 ## Database — migration 0010

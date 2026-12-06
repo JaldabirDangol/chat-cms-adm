@@ -1,4 +1,11 @@
 import type { z } from "zod";
+import {
+	abortError,
+	apiUrl,
+	appendFile,
+	getPlatform,
+	type UploadFile,
+} from "../platform";
 import { ApiError, apiFetch, isApiError } from "./client";
 import {
 	type AgentLiveWin,
@@ -23,7 +30,9 @@ import {
 	customerNoteSchema,
 	customerResponseSchema,
 	customerSearchResponseSchema,
+	type DeviceSession,
 	type DevLoginInput,
+	deviceSessionsResponseSchema,
 	errorBodySchema,
 	type GalleryAudience,
 	type GalleryCategory,
@@ -47,6 +56,9 @@ import {
 	type PasswordLoginInput,
 	type PublicLiveWins,
 	publicLiveWinsSchema,
+	type QuietDays,
+	type QuietPage,
+	quietPageSchema,
 	type SendMessageInput,
 	type Settings,
 	type Stats,
@@ -75,12 +87,12 @@ export async function getMe(signal?: AbortSignal): Promise<User | null> {
 
 /** Replace the signed-in user's picture (docs/api/profile-v1.md). */
 export async function uploadAvatar(
-	file: Blob,
+	file: UploadFile,
 	name: string,
 	options: UploadOptions = {},
 ): Promise<User> {
 	const form = new FormData();
-	form.append("file", file, name);
+	appendFile(form, "file", file, name);
 	const { user } = await uploadForm(
 		"/api/me/avatar",
 		form,
@@ -117,6 +129,37 @@ export async function passwordLogin(input: PasswordLoginInput): Promise<User> {
 
 export function logout(): Promise<void> {
 	return apiFetch("/api/auth/logout", undefined, { method: "POST" });
+}
+
+/** The signed-in user's active sessions, most recently used first (profile-v1.md). */
+export async function listMySessions(
+	signal?: AbortSignal,
+): Promise<DeviceSession[]> {
+	const { sessions } = await apiFetch(
+		"/api/me/sessions",
+		deviceSessionsResponseSchema,
+		{ signal },
+	);
+	return sessions;
+}
+
+/** Sign one of the user's sessions out (its sockets close too). */
+export function revokeSession(id: string): Promise<void> {
+	return apiFetch(
+		`/api/me/sessions/${encodeURIComponent(id)}/revoke`,
+		undefined,
+		{
+			method: "POST",
+		},
+	);
+}
+
+/** Delete the signed-in customer's account and everything in it (profile-v1.md). */
+export function deleteAccount(): Promise<void> {
+	return apiFetch("/api/me/delete", undefined, {
+		method: "POST",
+		body: { confirm: true },
+	});
 }
 
 // --- Messages (shared shape) ------------------------------------------------
@@ -178,17 +221,21 @@ function uploadForm<T>(
 	{ onProgress, signal }: UploadOptions = {},
 ): Promise<T> {
 	return new Promise((resolve, reject) => {
+		const platform = getPlatform();
 		const xhr = new XMLHttpRequest();
-		xhr.open("POST", path);
-		xhr.withCredentials = true;
+		xhr.open("POST", apiUrl(path));
+		xhr.withCredentials = platform.credentials !== "omit";
 		xhr.setRequestHeader("Accept", "application/json");
+		for (const [name, value] of Object.entries(platform.authHeaders())) {
+			xhr.setRequestHeader(name, value);
+		}
 		xhr.responseType = "text";
 		xhr.upload.onprogress = (e) => {
 			if (e.lengthComputable && e.total > 0) onProgress?.(e.loaded / e.total);
 		};
 		xhr.onerror = () =>
 			reject(new ApiError(0, "network", "Could not reach the chat service."));
-		xhr.onabort = () => reject(new DOMException("Aborted", "AbortError"));
+		xhr.onabort = () => reject(abortError());
 		xhr.onload = () => {
 			let json: unknown = null;
 			try {
@@ -228,7 +275,7 @@ function uploadForm<T>(
 		};
 		if (signal) {
 			if (signal.aborted) {
-				reject(new DOMException("Aborted", "AbortError"));
+				reject(abortError());
 				return;
 			}
 			signal.addEventListener("abort", () => xhr.abort(), { once: true });
@@ -242,12 +289,12 @@ function uploadForm<T>(
  * composer. Rejects with ApiError like apiFetch.
  */
 export async function uploadAttachment(
-	file: Blob,
+	file: UploadFile,
 	name: string,
 	options: UploadOptions = {},
 ): Promise<Attachment> {
 	const form = new FormData();
-	form.append("file", file, name);
+	appendFile(form, "file", file, name);
 	const { attachment } = await uploadForm(
 		"/api/attachments",
 		form,
@@ -480,6 +527,25 @@ export async function searchCustomers(
 	return customers;
 }
 
+/** Players whose own last message is older than `days` days, most recently quiet first. */
+export function listQuietCustomers(
+	{
+		days,
+		cursor,
+		limit = 30,
+	}: { days: QuietDays; cursor?: string | null; limit?: number },
+	signal?: AbortSignal,
+): Promise<QuietPage> {
+	const params = new URLSearchParams({
+		days: String(days),
+		limit: String(limit),
+	});
+	if (cursor) params.set("cursor", cursor);
+	return apiFetch(`/api/agent/customers/quiet?${params}`, quietPageSchema, {
+		signal,
+	});
+}
+
 export async function getSettings(signal?: AbortSignal): Promise<Settings> {
 	const { settings } = await apiFetch(
 		"/api/agent/settings",
@@ -624,13 +690,13 @@ export function deleteGalleryCategory(id: string): Promise<void> {
 /** Upload one photo into a category, with progress. */
 export async function uploadGalleryPhoto(
 	categoryId: string,
-	file: Blob,
+	file: UploadFile,
 	name: string,
 	options: UploadOptions = {},
 ): Promise<GalleryPhoto> {
 	const form = new FormData();
 	form.append("category", categoryId); // must come before the file
-	form.append("file", file, name);
+	appendFile(form, "file", file, name);
 	const { photo } = await uploadForm(
 		`${galleryBase}/photos`,
 		form,

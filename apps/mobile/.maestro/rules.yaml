@@ -1,0 +1,11 @@
+# Rules & games from the CMS JSON (or the "couldn't load" state with Try again).
+appId: com.lqz.customer
+---
+- runFlow: sign-in.yaml
+- tapOn: "Rules"
+- extendedWaitUntil:
+    visible: ".+"
+    timeout: 10000
+- assertNotVisible: "Loading the rules"
+- tapOn: "Games"
+- assertNotVisible: "Loading the games"

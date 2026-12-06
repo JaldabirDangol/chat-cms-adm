@@ -30,8 +30,21 @@ Change this file first, then both sides. Extended by [agent-v1.md](agent-v1.md) 
   `bad_request` 400, `rate_limited` 429, `internal` 500.
 - Auth: session cookie `lqz_session` (HttpOnly, SameSite=Lax, Secure when `PUBLIC_URL` is https).
   Only the SHA-256 of the token is stored.
+- Auth (apps): `Authorization: Bearer <token>`, where the token is a session token from the
+  same `sessions` table (mobile sign-in: step 5 of `docs/phases/09-mobile-plan.md`). When the
+  header uses the `Bearer` scheme it is the request's credential, even if a cookie is also sent;
+  an invalid bearer token is 401 (no fallback to the cookie). Other schemes are ignored.
+- Sessions have a `client` (`web` | `mobile`). Web sessions end at an absolute `SESSION_TTL`;
+  mobile sessions slide: each use (at most once a minute) moves their expiry to now + `SESSION_TTL`.
 - CSRF: every non-GET request must have an `Origin` header equal to `PUBLIC_URL`'s origin
-  (or `Sec-Fetch-Site: same-origin`). Otherwise 403 `forbidden`.
+  (or `Sec-Fetch-Site: same-origin`). Otherwise 403 `forbidden`. **Exception:** a request with a
+  `Bearer` header and **no** `lqz_session` cookie skips this check. Browsers never attach a
+  bearer header on their own (and the API answers no CORS preflight, so a foreign page can't
+  add one), so CSRF doesn't apply. A request carrying the cookie is always checked.
+  Likewise a request with **no** `lqz_session` cookie and an `X-Client: lqz-mobile/<version> (<platform>)`
+  header (the apps send it on every request) skips the check: a foreign page can't add a custom
+  header without a CORS preflight, which the API never grants. This is how the apps' sign-in
+  calls (`/api/auth/password`, dev-login, the handoff exchange) work without an `Origin`.
 
 ## Types
 
@@ -69,7 +82,13 @@ type Conversation = {
 | POST | `/api/auth/dev-login` | Only when `DEV_LOGIN=true`, else 404. Body `{ "email": string, "name": string }`. Returns `{ "user": User }` and sets cookie. |
 | POST | `/api/auth/password` | Only when agent password login is configured, else 404. Body `{ "email": string, "password": string }` (password 1..200 chars). Wrong email or password → 401 `unauthorized` "Email or password is incorrect." (same message for both). Success: user upserted by email with role `agent`, returns `{ "user": User }` and sets cookie. Rate limit 10 / min per IP → 429. |
 | POST | `/api/auth/logout` | Revokes session, clears cookie. 204. |
+| POST | `/api/auth/password` with `"client": "mobile"` | Team app (phase 9 step 9). Same body, checks, messages and rate limit as the cookie login, plus `client` and optional `deviceName`. Returns `{ "user": User, "token": string }` and creates a mobile session; **no cookie**. Agents only by construction (the configured agent login). `client` other than `web`/`mobile` → 422. |
 | GET | `/api/me` | `{ "user": User }` or 401. |
+| GET | `/api/auth/google/start?app=mobile&challenge=<S256>` | Customer app (phase 9). `challenge` = base64url(SHA-256(verifier)), exactly 43 chars, required for `app=mobile` (else 422). The app opens this in a Custom Tab / auth session. Same Google flow as the website (same callback URL `PUBLIC_URL/api/auth/google/callback`, no new Google client). |
+| — | callback, `app=mobile` | Sets **no** session cookie. Stores a single-use **handoff code** (random, 60 s, bound to the challenge) and redirects to `lqzone://auth?code=<code>`. On failure redirects to `lqzone://auth?error=1`. |
+| POST | `/api/auth/mobile/exchange` | Body `{ "code": string, "verifier": string, "deviceName"?: string }`. `verifier` is the PKCE verifier (43–128 chars of `A–Z a–z 0–9 - . _ ~`, else 422). Returns `{ "token": string, "user": User }` and creates a **mobile** session (sliding). The token is in the body only: **never** `Set-Cookie`. Unknown, expired or already-used code, or a verifier that doesn't match → 401 `unauthorized` "Sign-in expired. Please try again." The code is used up by the first attempt, right or wrong. Not subject to the Origin check (no cookie involved). Rate limit 10 / min per IP → 429. |
+| POST | `/api/auth/dev-login` with `"client": "mobile"` | Development only (`DEV_LOGIN=true`). Same body plus `client`, optional `deviceName`. Returns `{ "user": User, "token": string }`, mobile session, no cookie. Lets the apps be tested without a Google client. |
+| GET | `/api/app/config` | Public. `{ "minVersion": { "customer": string, "team": string } }` (`x.y.z`, from `MOBILE_MIN_VERSION_CUSTOMER` / `MOBILE_MIN_VERSION_TEAM`, default `0.0.0`). An app older than its `minVersion` asks the user to update. `Cache-Control: public, max-age=300`. |
 | GET | `/api/auth/config` | `{ "google": boolean, "devLogin": boolean, "passwordLogin": boolean, "supportName": string }` — which sign-in options to show, and the name customers see for the team (`SUPPORT_NAME`). |
 
 ## Customer chat
@@ -93,8 +112,16 @@ type Conversation = {
 `GET /api/ws` — upgrade; requires session cookie and same-origin `Origin`. 401 without a valid
 session, 403 for a missing/foreign `Origin` (checked first).
 
-Close codes sent by the server: 1001 server shutting down, 1008 session ended (logout) or idle
-timeout, 1013 send queue overflow (reconnect and catch up with `after`).
+Apps: a handshake with a `Bearer` header and no `lqz_session` cookie is authenticated by the
+header and its `Origin` is **not** checked. Cross-site WebSocket hijacking needs an ambient
+credential (the cookie), and a browser's `WebSocket` can't send an `Authorization` header.
+React Native on Android adds its own `Origin` (derived from the socket URL), so "missing
+Origin" alone would not be a usable rule.
+
+Close codes sent by the server: 1001 server shutting down, 1008 session ended (logout,
+revocation or expiry) or idle timeout, 1013 send queue overflow (reconnect and catch up with
+`after`). A socket is closed when its session expires: the server re-checks the session at its
+expiry time (a sliding mobile session that was renewed meanwhile keeps its socket).
 
 Server → client events (JSON text frames):
 
@@ -132,7 +159,7 @@ Server:
   **closes that connection** (code 1013/1008) rather than silently dropping events — the client
   reconnects and catches up with `after`. Write timeout 10 s. Server sends WebSocket pings every
   25 s; closes after 60 s with no pong/frames.
-- Session checked on WS connect; WS closed when the session is revoked (logout).
+- Session checked on WS connect; WS closed when the session is revoked (logout) or expires.
 - Graceful shutdown on SIGTERM: stop accepting, close sockets with 1001 (going away), drain HTTP
   (timeout 15 s), close DB pool.
 - `GET /healthz` (process up) and `GET /readyz` (DB reachable). Request IDs, structured JSON
@@ -173,7 +200,8 @@ Notifications (in-browser, this iteration):
 users(id uuid pk, google_sub text unique null, email citext unique, name text, avatar_url text null,
       role text check in (customer, agent), created_at, updated_at)
 sessions(id uuid pk, user_id fk→users on delete cascade, token_hash bytea unique,
-         created_at, last_seen_at, expires_at, revoked_at null)
+         created_at, last_seen_at, expires_at, revoked_at null,
+         client text check in (web, mobile) default web, device_name text null (≤ 100 chars))
 conversations(id uuid pk, customer_id fk→users unique, status text check in (open, closed),
               last_message_at null, created_at)
 messages(id uuid pk, conversation_id fk→conversations on delete cascade, sender_id fk→users,
@@ -196,6 +224,7 @@ and a plain unique constraint; `messages.created_at` defaults to `clock_timestam
 | `AGENT_EMAILS` | — | Comma-separated agent allowlist |
 | `DEV_LOGIN` | `false` | Enables dev login. Refuse to start if true and `PUBLIC_URL` is https. |
 | `SESSION_TTL` | `720h` | Absolute session lifetime |
+| `MOBILE_MIN_VERSION_CUSTOMER`, `MOBILE_MIN_VERSION_TEAM` | `0.0.0` | Oldest app versions accepted (`GET /api/app/config`) |
 | `LOG_FORMAT` | `text` | `text` or `json` (production) |
 | `SUPPORT_NAME` | `Lucy Queen Zone` | Shown to customers for every agent. Everything sent to a customer (messages, `lastMessage`, `assignedAgent`, `message.created`, `conversation.updated`, `typing`) carries this name and no avatar for agents; agents see real names. Max 60 characters. |
 | `TRUST_PROXY` | `false` | Take the client IP (rate limits, logs) from the right-most `X-Forwarded-For` entry; enable behind exactly one reverse proxy |

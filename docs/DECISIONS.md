@@ -2,6 +2,158 @@
 
 Newest first. Each entry: decision, why, consequences. Add one for every significant choice.
 
+## 2026-12-06 — Mobile sign-in, app CSRF rule, account deletion, devices (steps 5 and 9)
+- **Phone Google sign-in = handoff code + PKCE** (`docs/api/chat-v1.md`), not native Google
+  Sign-In. It reuses the website's Google client and callback (no new client IDs, no
+  per-build signing fingerprints). The callback stores a hashed, single-use, 60 s code bound to
+  the app's S256 challenge (migration 0015); the exchange returns the token in the body only.
+  A stolen code is useless without the verifier and is used up by the first attempt, right or
+  wrong. Native one-tap sign-in stays a later option; it would need JWKS signature checks.
+- **Cookieless app requests carrying `X-Client: lqz-mobile/…` skip the Origin check.** Native
+  requests have no Origin, so the apps' sign-in calls were rejected as cross-site. A foreign
+  page can't add a custom header without a CORS preflight, which the API never grants.
+  Requests with the session cookie are always checked. Both apps must send this header, so
+  the team app's `X-Client` must also start with `lqz-mobile/`.
+- **Dev sign-in for the apps** (`client: "mobile"` on dev-login): only with `DEV_LOGIN=true`,
+  which the config already refuses on https. It exists because local dev has no Google client.
+- **Account deletion deletes, it doesn't anonymise** (owner default, plan §10 Q2). Customers
+  only: the shared agent account must not delete itself. One transaction, then files are
+  deleted from storage after the commit (a failure there is logged; the rows are gone, so the
+  files are unreachable). It lives in its own `internal/account` package. Agents get
+  `conversation.deleted`.
+- **Password change signs devices out** via a stored PBKDF2-SHA256 fingerprint
+  (600k iterations, random salt; `crypto/pbkdf2` from Go's standard library, so no new
+  dependency) compared at start-up (migration 0016). Not a plain hash, because the database
+  would then reveal the password to an offline guess. The first start only stores the
+  fingerprint, so the team isn't signed out when this ships.
+- **`/api/app/config` minimum versions come from env** (`MOBILE_MIN_VERSION_*`), not a
+  database setting: raising them is a deploy-time decision, made together with a release.
+
+## 2026-12-06 — Customer app (mobile step 8): navigation, storage, sign-in; its dependencies
+Step 8 of [phases/09-mobile-plan.md](phases/09-mobile-plan.md). All added to `apps/mobile`
+with `expo install`, at the versions Expo SDK 58 pins:
+- `expo-router` 58.0.34 (+ its required peers `react-native-screens` 4.30.1, `expo-linking`
+  58.0.17, `expo-constants` 58.0.16): file-based screens in `src/app`, native stack,
+  `Stack.Protected` for signed-in / signed-out, native tabs (the plan's navigation choice).
+  `expo-constants` also gives the app version for `X-Client` and the forced-update check.
+- `expo-symbols` 58.0.5: icons of the native tab bar (Material Symbols on Android, SF Symbols on
+  iOS later). Native tabs need it for `md` icons; it ships the Material Symbols font (about
+  1 MB). Chosen over drawing PNG icon sets by hand.
+- `expo-secure-store` 58.0.3: the session token (+ last known user) in the Android Keystore /
+  iOS Keychain (`AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY`), never in plain storage.
+- `expo-web-browser` 58.1.0: Google sign-in in an auth session (Custom Tab / system sheet),
+  returning to `lqzone://auth` (plan §5.2).
+- `expo-sqlite` 58.0.18, **instead of MMKV** for the outbox: chat-core's `OutboxStore` needs a
+  synchronous key-value store, and `expo-sqlite/kv-store` has one (`getItemSync`/`setItemSync`).
+  MMKV isn't pinned by SDK 58 and needs a second native library (nitro-modules); one Expo
+  module the SDK pins and upgrades with the app is less risk. The outbox is small, so speed is
+  not a concern. The React Query cache is not persisted yet (polish step).
+- `expo-image` 58.0.19: gallery, attachments and game pictures with disk cache, fade-in and the
+  bearer header for private files.
+- `expo-image-picker` 58.0.10, `expo-document-picker` 58.0.5, `expo-image-manipulator` 58.0.16:
+  attach photos (library / camera) and files; photos above 2048 px are resized and HEIC becomes
+  JPEG before upload (plan §6.3); profile pictures are cropped square and sent as 256 px JPEG
+  like on the website. Camera permission text set in app.json; microphone blocked.
+- `expo-system-ui` 58.0.7: applies `userInterfaceStyle: "dark"` and the plum root background on
+  Android (without it Android ignores both: light system dialogs, white flashes).
+- `react-native-gesture-handler` 3.3.0: not used by our code yet, but expo-router's drawer
+  layout has it as a required peer, so without a direct dependency bun installed an unpinned
+  3.5.1 that autolinking then compiled into the app. Pinning it to the SDK version keeps one
+  known native copy (it is also the plan's gesture library for the polish step).
+- `@tanstack/react-query` 5.108.5 as a direct dependency (the same version web and admin use;
+  before, only the kit had it as a dev dependency).
+Other choices: the app talks to the API with the bearer token only (fetch credentials
+`omit`), sends `X-Client: lqz-mobile/<version> (<platform>)` on every request and the socket
+(built in `@lqz/mobile-kit/platform`); any 401 signs out locally. Explicit sign-out and account
+deletion also remove that user's queued outbox from the phone; a 401 keeps it for the same
+person's next sign-in. Developer sign-in is compiled in only when `__DEV__` and shown only when
+the API reports `devLogin`. Not added yet: keyboard-controller, expo-audio,
+expo-notifications, Sentry (polish and push steps). The installed app must be rebuilt
+(`bun run android:mobile`) because of the new native modules.
+
+## 2026-12-06 — Web/admin images and CI (phase 8 preparation)
+- **Images** (`apps/web/Dockerfile`, `apps/admin/Dockerfile`): built from the repo root and
+  installed with `bun install --frozen-lockfile --filter <app>`, so only the app's workspace
+  is installed. The server is bundled with `bun build --target=bun`, so the final image has
+  no `node_modules`: 287 MB instead of 532 MB, most of it Bun itself. A small inline
+  `Bun.serve` wrapper serves `dist/client` (hashed assets immutable), `/healthz`, and hands
+  everything else to TanStack Start. This avoids adding nitro or a server adapter as a
+  dependency. Every new workspace `package.json` must be added to the manifest `COPY` lines
+  in both Dockerfiles (see OPERATIONS.md).
+- **Runtime Bun is pinned to 1.4.5 in the images.** Bun 1.3.9 crashes when the production
+  server imports `react-dom/server` ("Expected CommonJS module to have a function wrapper").
+  Local dev doesn't see it because Vite renders on Node. CI and dev are still on 1.3.9:
+  align them.
+- `/healthz` on web and admin is a liveness check only; readiness stays the API's `/readyz`.
+- **CI on GitHub Actions** (`.github/workflows/ci.yml`): JS tests, typecheck, lint and build
+  per workspace; the API's `make test` against a `postgres:17` service, `make vet`, and
+  `govulncheck` (via `go run …@latest`: a CI tool, not an app dependency); then all three
+  images are built with buildx and the Actions cache, **not pushed**. Actions used: checkout,
+  setup-bun, setup-go, setup-buildx, build-push. Read-only permissions, no secrets.
+
+## 2026-12-06 — Mobile: bearer sessions; bearer-only requests skip the Origin checks
+The apps send the same session token as `Authorization: Bearer` (same `sessions` table, which
+gains `client` and `device_name`, migration 0014). A request with a bearer header and **no**
+session cookie skips the CSRF Origin check and the WebSocket Origin check. Both attacks rely
+on the browser attaching the cookie by itself; a browser never adds a bearer header by itself,
+and the API answers no CORS preflight. Chosen over "allow a missing Origin only with a bearer"
+(the plan's first idea) because React Native on Android sends its own Origin on WebSockets.
+Consequences: the app must never also hold the cookie (step 5 returns the token in the body,
+never `Set-Cookie`). A bad bearer token is 401 with no fallback to the cookie. Mobile sessions
+slide (renewed on use); web sessions keep the absolute `SESSION_TTL`. Sockets are re-checked
+when their session expires and closed with 1008 if it has ended.
+
+## 2026-12-06 — Mobile: `@lqz/mobile-kit` holds the shared native code; its dependencies
+Step 7 of [phases/09-mobile-plan.md](phases/09-mobile-plan.md). The customer and team apps
+share one chat thread, composer, theme, motion, haptics and chat-core platform adapter in
+`packages/mobile-kit`, so the two apps can't drift. Logic is kept in pure modules (rows,
+composer rules, motion presets, haptic map, platform adapter with injected NetInfo/AppState/
+WebSocket) tested with `bun test`; a portability test keeps DOM globals and web packages out
+and React Native out of the pure modules. The Metro rules moved into the kit
+(`@lqz/mobile-kit/metro`) so both apps use the same ones; they now also keep Reanimated,
+worklets and safe-area to one copy and let workspace packages use the app's installed
+(autolinked) native modules. Native libraries are **peer** dependencies of the kit (the app
+installs them, so autolinking finds them) and dev dependencies at the app's exact versions
+for typecheck. Added to `apps/mobile`, all at the versions Expo SDK 58 pins (`expo install`):
+- `react-native-reanimated` 4.7.1 + `react-native-worklets` 0.13.0: UI-thread springs and
+  entrances (§8); the plan's animation choice. Babel plugin is applied by babel-preset-expo.
+- `@legendapp/list` 3.9.3: the chat list. Pure JS, built for chat (starts at the end,
+  bottom-aligned without inverting, follows new messages, keeps position when older history
+  loads). The plan's first choice; FlashList stays the alternative if it measures worse on
+  the phone (step 12 polish pass).
+- `expo-haptics` 58.0.8: the shared event → haptic map (§8.3).
+- `@react-native-community/netinfo` 12.0.1: online/offline for the outbox and socket
+  (chat-core's `isOnline`/`online`/`offline`).
+- `expo-crypto` 58.0.9: message clientIds (Hermes has no `crypto.randomUUID`).
+- `react-native-safe-area-context` 5.11.1: insets for the edge-to-edge header and composer
+  (also required by Expo Router in step 8).
+- `expo-font` 58.0.12 + `@expo-google-fonts/bricolage-grotesque` 0.4.1 and
+  `@expo-google-fonts/inter` 0.4.2: the brand fonts as static weights (variable fonts are
+  unreliable in React Native). Only the five faces used are imported (deep imports), about
+  1.2 MB of font files.
+Not added yet: keyboard-controller, gesture-handler, MMKV, SecureStore, expo-image (step 8,
+with the screens that need them). The installed app must be rebuilt once
+(`bun run android:mobile`) because of the new native modules.
+
+## 2026-12-06 — chat-core gets a platform interface instead of separate web/mobile copies
+The reliability code (API client, uploads, socket, outbox) must behave the same in the
+browser and the apps, so it stays in one place. What differs (API address, cookie vs bearer
+header, socket creation, online/foreground signals, storage, UUIDs) sits behind
+`ChatPlatform` in `packages/chat-core/src/platform.ts`, whose defaults are exactly the old
+browser code: web and admin need no change. The apps configure it once at startup. A
+portability test keeps DOM globals out of shared modules. Chosen over splitting chat-core
+into the five packages first suggested (types / validation / api-client / utils): the Zod
+schemas already are the types and the validation, and splitting would churn every import
+in web and admin for no gain.
+
+## 2026-12-06 — Mobile: Metro pins React, React Native, React Query and zod to the app
+bun installs are isolated, so `packages/chat-core` has its own dev copies of React (19.3.1,
+same as web) for its tests, while Expo SDK 58 requires exactly React 19.3.0 in the app. Two
+Reacts in one bundle fail with "Invalid hook call". `apps/mobile/metro.config.js` resolves
+those four packages from the app for any file outside the app. Chosen over a root
+`resolutions` pin, which would also move web's React. Checked in the bundle's source map.
+`expo-doctor` keeps reporting the test-only copy as a duplicate; that warning is expected.
+
 ## 2026-12-06 — Mobile: two Expo apps, Android first, portfolio, everything deployed
 Owner's decisions for phase 9: two React Native (Expo) apps in the monorepo, `apps/mobile`
 for customers and `apps/mobile-admin` for the team, on the same Go API (bearer-token sessions

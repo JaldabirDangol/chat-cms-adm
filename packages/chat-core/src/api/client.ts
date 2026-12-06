@@ -1,4 +1,5 @@
 import type { z } from "zod";
+import { apiUrl, getPlatform, isAbortError } from "../platform";
 import { errorBodySchema } from "./schemas";
 
 /** Error codes from the API contract, plus client-side ones. */
@@ -48,7 +49,8 @@ type RequestOptions = {
 };
 
 /**
- * Same-origin JSON fetch against `/api`. Throws `ApiError` for non-2xx answers
+ * JSON fetch against `/api` (same origin in browsers; the configured API address and
+ * bearer header in the apps, see platform.ts). Throws `ApiError` for non-2xx answers
  * (using the `{error:{code,message}}` body when present) and for network failures.
  * Pass a Zod schema to validate the response; omit it for empty (204) responses.
  */
@@ -67,20 +69,22 @@ export async function apiFetch<T>(
 	schema?: z.ZodType<T>,
 	{ method = "GET", body, signal }: RequestOptions = {},
 ): Promise<T | undefined> {
+	const platform = getPlatform();
 	let res: Response;
 	try {
-		res = await fetch(path, {
+		res = await fetch(apiUrl(path), {
 			method,
-			credentials: "same-origin",
+			credentials: platform.credentials,
 			headers: {
 				Accept: "application/json",
 				...(body !== undefined ? { "Content-Type": "application/json" } : {}),
+				...platform.authHeaders(),
 			},
 			body: body !== undefined ? JSON.stringify(body) : undefined,
 			signal,
 		});
 	} catch (e) {
-		if (e instanceof DOMException && e.name === "AbortError") throw e;
+		if (isAbortError(e)) throw e;
 		throw new ApiError(0, "network", "Could not reach the chat service.");
 	}
 

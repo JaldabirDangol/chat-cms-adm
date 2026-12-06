@@ -497,6 +497,27 @@ func (h *Hub) CustomerUpdated(customerID string) {
 	}
 }
 
+type conversationDeletedEvent struct {
+	Type           string `json:"type"`
+	ConversationID string `json:"conversationId"`
+}
+
+// ConversationDeleted tells agents a conversation is gone (its customer deleted their account,
+// docs/api/profile-v1.md).
+func (h *Hub) ConversationDeleted(conversationID string) {
+	b := h.marshal(conversationDeletedEvent{Type: "conversation.deleted", ConversationID: conversationID})
+	if b == nil {
+		return
+	}
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	for c := range h.clients {
+		if c.agent {
+			c.enqueue(b)
+		}
+	}
+}
+
 // CloseSession disconnects every socket opened with sessionID (after logout/revocation).
 func (h *Hub) CloseSession(sessionID string) {
 	h.mu.Lock()

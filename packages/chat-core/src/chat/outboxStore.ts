@@ -1,4 +1,5 @@
 import type { Message } from "../api/schemas";
+import { cryptoUuid, getPlatform, type KeyValueStorage } from "../platform";
 import {
 	enqueue,
 	markAttemptFailed,
@@ -15,10 +16,11 @@ import {
 const EMPTY: OutboxItem[] = [];
 
 /**
- * localStorage-backed outbox for one user, observable with
+ * Storage-backed outbox for one user (localStorage in browsers, the app's
+ * storage on phones; see platform.ts), observable with
  * `useSyncExternalStore`. Every change is written to storage synchronously,
  * so a message survives a reload or crash the moment it is enqueued.
- * Other tabs' changes are picked up through the `storage` event.
+ * Other browser tabs' changes are picked up through the `storage` event.
  */
 export class OutboxStore {
 	private items: OutboxItem[];
@@ -27,7 +29,7 @@ export class OutboxStore {
 
 	constructor(
 		private readonly userId: string,
-		private readonly storage: Storage | null = safeStorage(),
+		private readonly storage: KeyValueStorage | null = getPlatform().storage(),
 		key: string = outboxStorageKey(userId),
 	) {
 		this.key = key;
@@ -38,19 +40,13 @@ export class OutboxStore {
 
 	subscribe = (fn: () => void): (() => void) => {
 		this.listeners.add(fn);
-		const onStorage = (e: StorageEvent) => {
-			if (e.key !== this.key) return;
-			this.items = parseOutbox(e.newValue);
+		const stopSync = getPlatform().onStorageChange(this.key, (value) => {
+			this.items = parseOutbox(value);
 			fn();
-		};
-		if (typeof window !== "undefined") {
-			window.addEventListener("storage", onStorage);
-		}
+		});
 		return () => {
 			this.listeners.delete(fn);
-			if (typeof window !== "undefined") {
-				window.removeEventListener("storage", onStorage);
-			}
+			stopSync();
 		};
 	};
 
@@ -91,20 +87,5 @@ export class OutboxStore {
 
 export const emptyOutbox = (): OutboxItem[] => EMPTY;
 
-function safeStorage(): Storage | null {
-	try {
-		return typeof window !== "undefined" ? window.localStorage : null;
-	} catch {
-		return null;
-	}
-}
-
-/** RFC 4122 v4 UUID; falls back to getRandomValues outside secure contexts. */
-export function uuid(): string {
-	if (typeof crypto.randomUUID === "function") return crypto.randomUUID();
-	const b = crypto.getRandomValues(new Uint8Array(16));
-	b[6] = ((b[6] ?? 0) & 0x0f) | 0x40;
-	b[8] = ((b[8] ?? 0) & 0x3f) | 0x80;
-	const h = [...b].map((x) => x.toString(16).padStart(2, "0")).join("");
-	return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
-}
+/** RFC 4122 v4 UUID. Kept for existing imports; new code uses `getPlatform().uuid()`. */
+export const uuid = cryptoUuid;

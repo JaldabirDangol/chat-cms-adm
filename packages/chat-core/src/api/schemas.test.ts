@@ -8,6 +8,8 @@ import {
 	conversationPageSchema,
 	conversationSchema,
 	customerProfileSchema,
+	deviceLabel,
+	deviceSessionsResponseSchema,
 	devLoginInputSchema,
 	galleryCategoriesResponseSchema,
 	galleryPhotoPageSchema,
@@ -21,6 +23,7 @@ import {
 	messageSchema,
 	passwordLoginInputSchema,
 	publicLiveWinsSchema,
+	quietPageSchema,
 	sendMessageInputSchema,
 	settingsSchema,
 	socketEventSchema,
@@ -265,6 +268,12 @@ describe("schemas", () => {
 
 	test("socket events", () => {
 		expect(socketEventSchema.parse({ type: "pong" }).type).toBe("pong");
+		expect(
+			socketEventSchema.parse({
+				type: "conversation.deleted",
+				conversationId: "c1",
+			}),
+		).toEqual({ type: "conversation.deleted", conversationId: "c1" });
 		const ev = socketEventSchema.parse({ type: "message.created", message });
 		expect(ev.type === "message.created" && ev.message.id).toBe(message.id);
 		const up = socketEventSchema.parse({
@@ -581,10 +590,69 @@ describe("gallery schemas", () => {
 		).toBe(false);
 	});
 
+	test("quiet players page", () => {
+		const row = {
+			id: "u1",
+			name: "Alice",
+			email: "alice@example.com",
+			avatarUrl: null,
+			conversationId: "c1",
+			lastMessageAt: "2026-11-20T10:00:00Z",
+		};
+		const page = quietPageSchema.parse({
+			customers: [row],
+			total: 12,
+			nextCursor: "abc",
+		});
+		expect(page.customers[0]?.conversationId).toBe("c1");
+		expect(page.total).toBe(12);
+		expect(
+			quietPageSchema.safeParse({
+				customers: [{ ...row, lastMessageAt: "yesterday" }],
+				total: 1,
+				nextCursor: null,
+			}).success,
+		).toBe(false);
+		expect(
+			quietPageSchema.safeParse({ customers: [], total: -1, nextCursor: null })
+				.success,
+		).toBe(false);
+	});
+
 	test("isWebUrl", () => {
 		expect(isWebUrl("https://example.com")).toBe(true);
 		expect(isWebUrl("http://example.com/a?b=1")).toBe(true);
 		expect(isWebUrl("example.com")).toBe(false);
 		expect(isWebUrl("ftp://example.com")).toBe(false);
+	});
+});
+
+describe("signed-in devices", () => {
+	const base = {
+		id: "s1",
+		createdAt: "2026-12-05T10:00:00Z",
+		lastSeenAt: "2026-12-05T11:00:00Z",
+		expiresAt: "2027-01-05T10:00:00Z",
+		current: false,
+	};
+	test("parses a list; unknown client degrades to web", () => {
+		const { sessions } = deviceSessionsResponseSchema.parse({
+			sessions: [
+				{ ...base, client: "mobile", deviceName: "Pixel" },
+				{ ...base, id: "s2", client: "tv", deviceName: null },
+			],
+		});
+		expect(sessions.map((s) => s.client)).toEqual(["mobile", "web"]);
+	});
+	test("label: own name, else the kind of client", () => {
+		expect(deviceLabel({ client: "mobile", deviceName: "Pixel" })).toBe(
+			"Pixel",
+		);
+		expect(deviceLabel({ client: "mobile", deviceName: null })).toBe(
+			"Phone app",
+		);
+		expect(deviceLabel({ client: "web", deviceName: null })).toBe(
+			"Web browser",
+		);
 	});
 });

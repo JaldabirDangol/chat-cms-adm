@@ -14,6 +14,9 @@ import { Route as AboutRouteImport } from './routes/about'
 import { Route as ChatRouteImport } from './routes/chat'
 import { Route as RulesRouteImport } from './routes/rules'
 import { Route as ChatGalleryRouteImport } from './routes/chat_.gallery'
+import { Route as ContentGamesDotjsonRouteImport } from './routes/content/games[.]json'
+import { Route as ContentRulesDotjsonRouteImport } from './routes/content/rules[.]json'
+import { Route as ContentSiteDotjsonRouteImport } from './routes/content/site[.]json'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -40,6 +43,21 @@ const ChatGalleryRoute = ChatGalleryRouteImport.update({
   path: '/chat/gallery',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ContentGamesDotjsonRoute = ContentGamesDotjsonRouteImport.update({
+  id: '/content/games.json',
+  path: '/content/games.json',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ContentRulesDotjsonRoute = ContentRulesDotjsonRouteImport.update({
+  id: '/content/rules.json',
+  path: '/content/rules.json',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ContentSiteDotjsonRoute = ContentSiteDotjsonRouteImport.update({
+  id: '/content/site.json',
+  path: '/content/site.json',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -47,6 +65,9 @@ export interface FileRoutesByFullPath {
   '/chat': typeof ChatRoute
   '/rules': typeof RulesRoute
   '/chat/gallery': typeof ChatGalleryRoute
+  '/content/games.json': typeof ContentGamesDotjsonRoute
+  '/content/rules.json': typeof ContentRulesDotjsonRoute
+  '/content/site.json': typeof ContentSiteDotjsonRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -54,6 +75,9 @@ export interface FileRoutesByTo {
   '/chat': typeof ChatRoute
   '/rules': typeof RulesRoute
   '/chat/gallery': typeof ChatGalleryRoute
+  '/content/games.json': typeof ContentGamesDotjsonRoute
+  '/content/rules.json': typeof ContentRulesDotjsonRoute
+  '/content/site.json': typeof ContentSiteDotjsonRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -62,13 +86,41 @@ export interface FileRoutesById {
   '/chat': typeof ChatRoute
   '/rules': typeof RulesRoute
   '/chat_/gallery': typeof ChatGalleryRoute
+  '/content/games.json': typeof ContentGamesDotjsonRoute
+  '/content/rules.json': typeof ContentRulesDotjsonRoute
+  '/content/site.json': typeof ContentSiteDotjsonRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/about' | '/chat' | '/rules' | '/chat/gallery'
+  fullPaths:
+    | '/'
+    | '/about'
+    | '/chat'
+    | '/rules'
+    | '/chat/gallery'
+    | '/content/games.json'
+    | '/content/rules.json'
+    | '/content/site.json'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/about' | '/chat' | '/rules' | '/chat/gallery'
-  id: '__root__' | '/' | '/about' | '/chat' | '/rules' | '/chat_/gallery'
+  to:
+    | '/'
+    | '/about'
+    | '/chat'
+    | '/rules'
+    | '/chat/gallery'
+    | '/content/games.json'
+    | '/content/rules.json'
+    | '/content/site.json'
+  id:
+    | '__root__'
+    | '/'
+    | '/about'
+    | '/chat'
+    | '/rules'
+    | '/chat_/gallery'
+    | '/content/games.json'
+    | '/content/rules.json'
+    | '/content/site.json'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -77,6 +129,9 @@ export interface RootRouteChildren {
   ChatRoute: typeof ChatRoute
   RulesRoute: typeof RulesRoute
   ChatGalleryRoute: typeof ChatGalleryRoute
+  ContentGamesDotjsonRoute: typeof ContentGamesDotjsonRoute
+  ContentRulesDotjsonRoute: typeof ContentRulesDotjsonRoute
+  ContentSiteDotjsonRoute: typeof ContentSiteDotjsonRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -116,6 +171,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ChatGalleryRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/content/games.json': {
+      id: '/content/games.json'
+      path: '/content/games.json'
+      fullPath: '/content/games.json'
+      preLoaderRoute: typeof ContentGamesDotjsonRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/content/rules.json': {
+      id: '/content/rules.json'
+      path: '/content/rules.json'
+      fullPath: '/content/rules.json'
+      preLoaderRoute: typeof ContentRulesDotjsonRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/content/site.json': {
+      id: '/content/site.json'
+      path: '/content/site.json'
+      fullPath: '/content/site.json'
+      preLoaderRoute: typeof ContentSiteDotjsonRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -125,6 +201,9 @@ const rootRouteChildren: RootRouteChildren = {
   ChatRoute: ChatRoute,
   RulesRoute: RulesRoute,
   ChatGalleryRoute: ChatGalleryRoute,
+  ContentGamesDotjsonRoute: ContentGamesDotjsonRoute,
+  ContentRulesDotjsonRoute: ContentRulesDotjsonRoute,
+  ContentSiteDotjsonRoute: ContentSiteDotjsonRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

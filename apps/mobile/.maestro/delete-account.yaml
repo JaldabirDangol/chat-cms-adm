@@ -1,0 +1,17 @@
+# Delete account: confirmation states the consequences; afterwards the sign-in screen says
+# the account was deleted.
+appId: com.lqz.customer
+---
+- runFlow: sign-in.yaml
+- tapOn: "Account"
+- scrollUntilVisible:
+    element: "Delete account"
+- tapOn: "Delete account"
+- assertVisible: "Delete your account?"
+- assertVisible: ".*can’t be undone.*"
+- tapOn:
+    text: "Delete account"
+    index: 1
+- extendedWaitUntil:
+    visible: "Your account was deleted."
+    timeout: 15000

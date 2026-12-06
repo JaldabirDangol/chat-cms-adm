@@ -19,11 +19,8 @@ export function googleStartHref(
 	return `/api/auth/google/start?${params}`;
 }
 
-/** Same-origin WebSocket URL: ws:// on http, wss:// on https. */
-export function socketUrl(loc: Pick<Location, "protocol" | "host">): string {
-	const proto = loc.protocol === "https:" ? "wss:" : "ws:";
-	return `${proto}//${loc.host}/api/ws`;
-}
+/** Moved to platform.ts (it also builds socket URLs for the apps); re-exported here. */
+export { socketUrl } from "../platform";
 
 /**
  * Exponential backoff with jitter. Attempt 0 → ~0.5 s, doubling up to a 15 s

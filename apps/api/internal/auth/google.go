@@ -47,7 +47,10 @@ type Flow struct {
 	Verifier string `json:"v"`
 	Nonce    string `json:"n"`
 	Redirect string `json:"r"`
-	App      string `json:"a"` // AppWeb or AppAdmin: picks the callback URL and landing pages
+	App      string `json:"a"` // AppWeb, AppAdmin or AppMobile: picks the callback URL and landing pages
+	// Challenge is the customer app's PKCE S256 challenge (AppMobile only): the handoff code
+	// is bound to it.
+	Challenge string `json:"c,omitempty"`
 }
 
 // NewFlow creates fresh state, PKCE verifier and nonce for app (AppWeb or AppAdmin).
@@ -83,6 +86,9 @@ func DecodeFlow(v string) (Flow, error) {
 	}
 	if !ValidApp(f.App) {
 		return f, errors.New("unknown app in flow cookie")
+	}
+	if f.App == AppMobile && !ValidChallenge(f.Challenge) {
+		return f, errors.New("mobile flow without a valid challenge")
 	}
 	f.Redirect = SafeRedirectFor(f.App, f.Redirect)
 	return f, nil

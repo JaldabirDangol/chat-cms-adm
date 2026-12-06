@@ -1,7 +1,10 @@
 # Phase 9 — Mobile apps (customer + team): analysis and plan
 
-Status: **plan; owner decisions recorded (below and DECISIONS.md, 2026-12-06).** Nothing in
-this document has been built yet. Scope summary: [09-mobile.md](09-mobile.md).
+Status: **plan agreed (owner decisions below and in DECISIONS.md, 2026-12-06). Steps 1–9
+done (step 8 not yet checked end to end on the phone), step 1b's script added** (branch `mobile/step-1-spike`); see
+STATUS.md. Additions made while building: dev sign-in for the apps (`client: "mobile"`), the
+`X-Client` CSRF rule for cookieless app requests, `conversation.deleted` for the inbox, and
+account deletion on the website. Scope summary: [09-mobile.md](09-mobile.md).
 
 _Written 2026-12-06 from a read of the repository as it is today._
 
@@ -196,8 +199,13 @@ updated in `docs/api/*.md` first (PLAN §6 rule 13).
 - **CSRF:** the Origin check stays for cookie requests. A request authenticated **only** by a
   bearer header skips it: a bearer header is never sent automatically by a browser, so CSRF
   doesn't apply. A request that has a cookie is still checked.
-- **WebSocket:** allow a missing `Origin` only when a valid bearer header is present. React
-  Native's `WebSocket` can send headers.
+- **WebSocket:** a handshake authenticated only by a bearer header (no session cookie) skips the
+  `Origin` check. (Built 2026-12-06. The first idea, "allow a *missing* Origin only with a
+  bearer", doesn't work: React Native on Android adds its own `Origin` derived from the socket
+  URL.) React Native's `WebSocket` can send headers.
+- **Step 5 must return the token in the response body only, never `Set-Cookie`:** React Native
+  on Android shares one cookie store, and its WebSocket would then send the cookie, which turns
+  the handshake back into a cookie request and fails the Origin check.
 - Migration: `sessions` gains `client` (`web` | `mobile`), `device_name`, `last_seen_at`.
   Mobile sessions slide (renewed on use), so users stay signed in like in other apps.
 - Close sockets when a session expires (already open item 3 in STATUS.md). Needed before

@@ -8,12 +8,13 @@ import (
 // Apps that can start a Google sign-in (?app=). Each has its own callback URL (on its own
 // origin) and landing pages.
 const (
-	AppWeb   = "web"   // customer website, PUBLIC_URL
-	AppAdmin = "admin" // agent dashboard, ADMIN_URL
+	AppWeb    = "web"    // customer website, PUBLIC_URL
+	AppAdmin  = "admin"  // agent dashboard, ADMIN_URL
+	AppMobile = "mobile" // customer app: website's callback, then a handoff code (handoff.go)
 )
 
-// ValidApp reports whether app is AppWeb or AppAdmin.
-func ValidApp(app string) bool { return app == AppWeb || app == AppAdmin }
+// ValidApp reports whether app is AppWeb, AppAdmin or AppMobile.
+func ValidApp(app string) bool { return app == AppWeb || app == AppAdmin || app == AppMobile }
 
 // DefaultRedirect is where website users land after signing in when no valid redirect is given.
 const DefaultRedirect = "/chat"
@@ -28,8 +29,11 @@ func DefaultRedirectFor(app string) string {
 
 // AuthErrorRedirect is where a failed sign-in for app lands.
 func AuthErrorRedirect(app string) string {
-	if app == AppAdmin {
+	switch app {
+	case AppAdmin:
 		return "/?auth_error=1"
+	case AppMobile:
+		return MobileCallbackURL + "?error=1"
 	}
 	return "/chat?auth_error=1"
 }

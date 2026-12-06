@@ -1,10 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
-import { createGamesLoader } from "./games";
-import { minoConfig } from "./mino";
-import { createRulesLoader } from "./rules";
-
-const loadRules = createRulesLoader(() => minoConfig());
-const loadGames = createGamesLoader(() => minoConfig());
+import { loadGames, loadRules } from "./loaders";
 
 /**
  * Rules and games for the Rules & Games page, fetched in parallel. Server function:

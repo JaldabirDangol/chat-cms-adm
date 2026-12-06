@@ -1,0 +1,18 @@
+# Developer sign-in → the chat opens (development build, API with DEV_LOGIN=true).
+appId: com.lqz.customer
+env:
+  EMAIL: maestro-customer@example.com
+---
+- launchApp:
+    clearState: true
+- assertVisible: "Continue with Google"
+- tapOn: "Developer sign-in"
+- tapOn: "Email"
+- inputText: ${EMAIL}
+- tapOn: "Name"
+- inputText: "Maestro"
+- tapOn: "Sign in (development)"
+- extendedWaitUntil:
+    visible: "New conversation|Start of your conversation"
+    timeout: 15000
+- assertVisible: "Chat"

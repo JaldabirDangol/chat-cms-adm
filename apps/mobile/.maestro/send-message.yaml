@@ -1,0 +1,11 @@
+# Send a message; it appears at once and is confirmed (time shown under it).
+appId: com.lqz.customer
+---
+- runFlow: sign-in.yaml
+- tapOn: "Message .*"
+- inputText: "Hello from Maestro"
+- tapOn: "Send message"
+- assertVisible: "Hello from Maestro"
+- extendedWaitUntil:
+    notVisible: "Sending…"
+    timeout: 10000

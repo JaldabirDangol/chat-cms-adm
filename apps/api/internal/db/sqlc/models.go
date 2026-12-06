@@ -8,6 +8,13 @@ import (
 	"time"
 )
 
+type AgentLoginFingerprint struct {
+	ID          bool
+	Email       string
+	Fingerprint string
+	UpdatedAt   time.Time
+}
+
 type AppSetting struct {
 	ID                  bool
 	ChatRetentionMonths *int32
@@ -28,6 +35,14 @@ type Attachment struct {
 	Width       *int32
 	Height      *int32
 	CreatedAt   time.Time
+}
+
+type AuthHandoff struct {
+	CodeHash  []byte
+	UserID    string
+	Challenge string
+	ExpiresAt time.Time
+	CreatedAt time.Time
 }
 
 type Conversation struct {
@@ -109,6 +124,8 @@ type Session struct {
 	LastSeenAt time.Time
 	ExpiresAt  time.Time
 	RevokedAt  *time.Time
+	Client     string
+	DeviceName *string
 }
 
 type User struct {

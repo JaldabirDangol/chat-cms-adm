@@ -1,0 +1,22 @@
+# Send while offline: the message waits in the outbox, the offline banner shows, and it is
+# delivered after reconnecting (no duplicate).
+appId: com.lqz.customer
+---
+- runFlow: sign-in.yaml
+- setAirplaneMode: enabled
+- extendedWaitUntil:
+    visible: "You’re offline.*"
+    timeout: 10000
+- tapOn: "Message .*"
+- inputText: "Sent while offline"
+- tapOn: "Send message"
+- assertVisible: "Sent while offline"
+- assertVisible: "Sending…|Not delivered yet — retrying…"
+- setAirplaneMode: disabled
+- extendedWaitUntil:
+    visible: "Back online"
+    timeout: 20000
+- extendedWaitUntil:
+    notVisible: "Sending…|Not delivered yet — retrying…"
+    timeout: 20000
+- assertVisible: "Sent while offline"

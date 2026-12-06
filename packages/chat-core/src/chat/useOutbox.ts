@@ -10,6 +10,7 @@ import {
 	type Message,
 	sendMessageInputSchema,
 } from "../api/schemas";
+import { getPlatform } from "../platform";
 import {
 	classifySendError,
 	createOutboxItem,
@@ -17,7 +18,7 @@ import {
 	nextPending,
 	type OutboxItem,
 } from "./outbox";
-import { emptyOutbox, OutboxStore, uuid } from "./outboxStore";
+import { emptyOutbox, OutboxStore } from "./outboxStore";
 import { backoffDelay } from "./urls";
 
 /**
@@ -96,7 +97,7 @@ export function useOutbox({
 			conversationId?: string,
 			attachments: readonly Attachment[] = [],
 		): string | null => {
-			const clientId = uuid();
+			const clientId = getPlatform().uuid();
 			const parsed = sendMessageInputSchema.safeParse({
 				body: text,
 				clientId,
@@ -138,19 +139,20 @@ export function useOutbox({
 		[store],
 	);
 
-	// Retry pending sends on page load, `online` and tab focus.
+	// Retry pending sends on load, `online` and tab/app focus (only while visible).
 	useEffect(() => {
 		void flushRef.current();
+		const platform = getPlatform();
 		const kick = () => {
-			if (document.visibilityState === "visible") void flushRef.current();
+			if (platform.isVisible()) void flushRef.current();
 		};
-		window.addEventListener("online", kick);
-		window.addEventListener("focus", kick);
-		document.addEventListener("visibilitychange", kick);
+		const unsubscribe = platform.subscribe({
+			online: kick,
+			focus: kick,
+			visible: kick,
+		});
 		return () => {
-			window.removeEventListener("online", kick);
-			window.removeEventListener("focus", kick);
-			document.removeEventListener("visibilitychange", kick);
+			unsubscribe();
 			clearTimeout(retryTimer.current);
 		};
 	}, []);

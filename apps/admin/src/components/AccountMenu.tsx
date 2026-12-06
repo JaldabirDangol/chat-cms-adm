@@ -4,6 +4,7 @@ import {
 	BellOffIcon,
 	LiveIcon,
 	LogOutIcon,
+	MoonIcon,
 	SettingsIcon,
 	VolumeIcon,
 	VolumeOffIcon,
@@ -118,7 +119,18 @@ export function AccountMenu({
 					</p>
 				)}
 				{placement === "header" && (
-					// Phones have no rail: Live and Settings live here.
+					// Phones have no rail: Quiet players, Live and Settings live here.
+					<Link
+						to="/quiet"
+						search={(prev) => ({ view: prev.view ?? "all" })}
+						onClick={() => setOpen(false)}
+						className="flex min-h-11 w-full items-center gap-2.5 rounded-[4px] px-3 text-left text-sm text-ink transition-colors hover:bg-bg-2"
+					>
+						<MoonIcon className="size-4" />
+						Quiet players
+					</Link>
+				)}
+				{placement === "header" && (
 					<Link
 						to="/live"
 						search={(prev) => ({ view: prev.view ?? "all" })}

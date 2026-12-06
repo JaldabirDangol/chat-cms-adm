@@ -11,6 +11,10 @@
     "build:web": "bun --filter web build",
     "check": "bun --filter '*' check",
     "dev:admin": "bun --filter admin dev",
-    "build:admin": "bun --filter admin build"
+    "build:admin": "bun --filter admin build",
+    "dev:mobile": "./scripts/dev-mobile.sh",
+    "android:mobile": "cd apps/mobile && JAVA_HOME=${JAVA_HOME:-/usr/lib/jvm/java-17-openjdk-amd64} bunx expo run:android --no-bundler",
+    "dev:team": "./scripts/dev-team.sh",
+    "android:team": "cd apps/mobile-admin && JAVA_HOME=${JAVA_HOME:-/usr/lib/jvm/java-17-openjdk-amd64} bunx expo run:android --no-bundler"
   }
 }

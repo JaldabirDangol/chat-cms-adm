@@ -5,6 +5,7 @@ import (
 	"crypto/subtle"
 	"encoding/json"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 
@@ -50,10 +51,17 @@ func (a *App) googleStart(w http.ResponseWriter, r *http.Request) {
 		app = auth.AppWeb
 	}
 	if !auth.ValidApp(app) {
-		a.fail(w, r, httpx.Validation("app must be web or admin."))
+		a.fail(w, r, httpx.Validation("app must be web, admin or mobile."))
 		return
 	}
 	flow := auth.NewFlow(app, r.URL.Query().Get("redirect"))
+	if app == auth.AppMobile {
+		flow.Challenge = r.URL.Query().Get("challenge")
+		if !auth.ValidChallenge(flow.Challenge) {
+			a.fail(w, r, httpx.Validation("challenge must be the S256 PKCE challenge (43 characters)."))
+			return
+		}
+	}
 	// SameSite=Lax: the cookie must accompany the top-level redirect back from Google.
 	http.SetCookie(w, &http.Cookie{Name: auth.FlowCookieName, Value: flow.Encode(), Path: "/api/auth/google",
 		HttpOnly: true, Secure: a.Cfg.SecureCookies(), SameSite: http.SameSiteLaxMode, MaxAge: int(auth.FlowTTL.Seconds())})
@@ -102,6 +110,10 @@ func (a *App) googleCallback(w http.ResponseWriter, r *http.Request) {
 		failed("upsert user", err)
 		return
 	}
+	if flow.App == auth.AppMobile {
+		a.mobileHandoff(w, r, flow, u)
+		return
+	}
 	token, err := a.Sessions.Create(r.Context(), u.ID)
 	if err != nil {
 		failed("create session", err)
@@ -122,16 +134,26 @@ func (a *App) devLogin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var in struct {
-		Email string `json:"email"`
-		Name  string `json:"name"`
+		Email      string `json:"email"`
+		Name       string `json:"name"`
+		Client     string `json:"client"`     // "" | web | mobile
+		DeviceName string `json:"deviceName"` // mobile only
 	}
 	if err := httpx.Decode(w, r, &in); err != nil {
 		a.fail(w, r, err)
 		return
 	}
+	if in.Client != "" && in.Client != auth.ClientWeb && in.Client != auth.ClientMobile {
+		a.fail(w, r, httpx.Validation("client must be web or mobile."))
+		return
+	}
 	u, err := a.Users.DevLogin(r.Context(), in.Email, in.Name)
 	if err != nil {
 		a.fail(w, r, err)
+		return
+	}
+	if in.Client == auth.ClientMobile {
+		a.issueMobileSession(w, r, u, in.DeviceName, "dev")
 		return
 	}
 	token, err := a.Sessions.Create(r.Context(), u.ID)
@@ -159,11 +181,17 @@ func (a *App) passwordLogin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var in struct {
-		Email    string `json:"email"`
-		Password string `json:"password"`
+		Email      string `json:"email"`
+		Password   string `json:"password"`
+		Client     string `json:"client"`     // "" | web | mobile (team app: token, no cookie)
+		DeviceName string `json:"deviceName"` // mobile only
 	}
 	if err := httpx.Decode(w, r, &in); err != nil {
 		a.fail(w, r, err)
+		return
+	}
+	if in.Client != "" && in.Client != auth.ClientWeb && in.Client != auth.ClientMobile {
+		a.fail(w, r, httpx.Validation("client must be web or mobile."))
 		return
 	}
 	if strings.TrimSpace(in.Email) == "" || in.Password == "" {
@@ -187,6 +215,10 @@ func (a *App) passwordLogin(w http.ResponseWriter, r *http.Request) {
 		a.fail(w, r, err)
 		return
 	}
+	if in.Client == auth.ClientMobile {
+		a.issueMobileSession(w, r, u, in.DeviceName, "password")
+		return
+	}
 	token, err := a.Sessions.Create(r.Context(), u.ID)
 	if err != nil {
 		a.fail(w, r, err)
@@ -204,7 +236,7 @@ func secretEqual(got, want string) bool {
 }
 
 func (a *App) logout(w http.ResponseWriter, r *http.Request) {
-	id, err := a.Sessions.Revoke(r.Context(), sessionToken(r))
+	id, err := a.Sessions.Revoke(r.Context(), auth.SessionToken(r))
 	if err != nil {
 		a.fail(w, r, err)
 		return
@@ -439,6 +471,27 @@ func (a *App) agentCustomer(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	httpx.JSON(w, http.StatusOK, map[string]chat.CustomerProfile{"customer": p})
+}
+
+// agentQuietCustomers lists players who have not written for a while (docs/api/agent-v1.md).
+func (a *App) agentQuietCustomers(w http.ResponseWriter, r *http.Request) {
+	limit, err := queryLimit(r)
+	if err != nil {
+		a.fail(w, r, err)
+		return
+	}
+	q := r.URL.Query()
+	days, err := strconv.Atoi(q.Get("days"))
+	if err != nil {
+		days = 0 // rejected by the service with the list of valid values
+	}
+	cs, total, next, err := a.Chat.QuietCustomers(r.Context(),
+		chat.QuietQuery{Days: days, Cursor: q.Get("cursor"), Limit: limit}, time.Now())
+	if err != nil {
+		a.fail(w, r, err)
+		return
+	}
+	httpx.JSON(w, http.StatusOK, map[string]any{"customers": cs, "total": total, "nextCursor": next})
 }
 
 func (a *App) agentOnlineCustomers(w http.ResponseWriter, r *http.Request) {

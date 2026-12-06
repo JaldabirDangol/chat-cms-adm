@@ -1,6 +1,6 @@
 # Phase 8 — Production
 
-Status: ⬜ planned. Details: [../OPERATIONS.md](../OPERATIONS.md), [../SECURITY.md](../SECURITY.md).
+Status: 🟡 build artifacts done (Dockerfiles, CI); hosting, domain, backups and monitoring not started. Details: [../OPERATIONS.md](../OPERATIONS.md), [../SECURITY.md](../SECURITY.md).
 
 ## Scope
 
@@ -14,6 +14,18 @@ Status: ⬜ planned. Details: [../OPERATIONS.md](../OPERATIONS.md), [../SECURITY
 - Security testing checklist (SECURITY.md), load test of sockets and sends.
 - Privacy: retention policy, data deletion/export procedure.
 - SEO meta, sitemap, Open Graph images.
+
+## Progress
+
+- [x] `apps/web/Dockerfile`, `apps/admin/Dockerfile` (build context = repo root; installs only the
+  app's workspace; server bundled → no `node_modules` in the image; non-root; `/healthz`).
+  Root `.dockerignore` keeps `.env` files, `node_modules`, `dist`, `.git` out of the context.
+- [x] `.github/workflows/ci.yml`: bun test / typecheck / Biome / build per workspace; api
+  `make test` against a PostgreSQL 17 service, `make vet` (vet + gofmt), `govulncheck`;
+  docker builds of the three images (no push).
+- [ ] Dokploy services, domain + HTTPS, `/api` + WebSocket routing (domain is an open owner question).
+- [ ] Production env and Google OAuth client for the real domain.
+- [ ] Backups + restore drill, uptime checks/alerts, security checklist, load test, privacy, SEO.
 
 ## Done when
 

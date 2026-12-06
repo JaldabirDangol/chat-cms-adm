@@ -64,3 +64,18 @@ describe("apiFetch", () => {
 		);
 	});
 });
+
+describe("deleteAccount", () => {
+	test("POSTs an explicit confirmation to /api/me/delete", async () => {
+		let seen: { url: string; init?: RequestInit } | undefined;
+		globalThis.fetch = (async (url: string, init?: RequestInit) => {
+			seen = { url, init };
+			return new Response(null, { status: 204 });
+		}) as unknown as typeof fetch;
+		const { deleteAccount } = await import("./endpoints");
+		await deleteAccount();
+		expect(seen?.url).toBe("/api/me/delete");
+		expect(seen?.init?.method).toBe("POST");
+		expect(JSON.parse(String(seen?.init?.body))).toEqual({ confirm: true });
+	});
+});

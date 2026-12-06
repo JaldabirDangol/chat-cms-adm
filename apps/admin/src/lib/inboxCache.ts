@@ -8,6 +8,7 @@ import {
 	type InboxPages,
 	matchesQuery,
 	matchesView,
+	removeConversation,
 	upsertConversation,
 	withMessage,
 } from "@lqz/chat-core/chat/inbox";
@@ -71,6 +72,22 @@ export function applyConversation(
 			return upsertConversation(data, conv, belongs);
 		});
 	}
+}
+
+/**
+ * `conversation.deleted`: the customer deleted their account. Remove the
+ * conversation from every list and forget its cached detail and thread.
+ */
+export function deleteConversation(qc: QueryClient, uid: string, id: string) {
+	for (const [key] of qc.getQueriesData<InboxPages>({
+		queryKey: inboxKeys.lists(uid),
+	})) {
+		qc.setQueryData<InboxPages>(key, (data) =>
+			data ? removeConversation(data, id) : data,
+		);
+	}
+	qc.removeQueries({ queryKey: inboxKeys.conversation(uid, id) });
+	qc.removeQueries({ queryKey: inboxKeys.thread(uid, id) });
 }
 
 /** Patch a conversation we already know (e.g. read marker moved locally). */

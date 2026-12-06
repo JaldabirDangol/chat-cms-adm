@@ -8,6 +8,7 @@ import (
 	"net/mail"
 	"net/url"
 	"os"
+	"regexp"
 	"slices"
 	"strings"
 	"time"
@@ -35,6 +36,10 @@ type Config struct {
 	// SupportName is what customers see for every agent (header, reply labels, typing,
 	// notifications). Agents' own names are never sent to customers.
 	SupportName string
+
+	// Oldest app versions still accepted (x.y.z), GET /api/app/config.
+	MobileMinVersionCustomer string
+	MobileMinVersionTeam     string
 
 	// Attachment storage (docs/api/attachments-v1.md): "disk" (default) or "spaces".
 	Storage   string
@@ -108,6 +113,14 @@ func parse(get func(string) string) (*Config, error) {
 	if c.DatabaseURL == "" {
 		return nil, errors.New("DATABASE_URL is required")
 	}
+	c.MobileMinVersionCustomer = orDefault(get("MOBILE_MIN_VERSION_CUSTOMER"), "0.0.0")
+	c.MobileMinVersionTeam = orDefault(get("MOBILE_MIN_VERSION_TEAM"), "0.0.0")
+	for name, v := range map[string]string{"MOBILE_MIN_VERSION_CUSTOMER": c.MobileMinVersionCustomer,
+		"MOBILE_MIN_VERSION_TEAM": c.MobileMinVersionTeam} {
+		if !versionRe.MatchString(v) {
+			return nil, fmt.Errorf("%s must be a version like 1.2.0, got %q", name, v)
+		}
+	}
 	if Origin(c.PublicURL) == "" {
 		return nil, fmt.Errorf("PUBLIC_URL %q must be an absolute http(s) URL", c.PublicURL)
 	}
@@ -170,6 +183,9 @@ func parse(get func(string) string) (*Config, error) {
 	}
 	return c, nil
 }
+
+// versionRe matches an app version x.y.z (no leading zeros beyond a single 0).
+var versionRe = regexp.MustCompile(`^(0|[1-9][0-9]{0,3})\.(0|[1-9][0-9]{0,3})\.(0|[1-9][0-9]{0,3})$`)
 
 // ParseEmailList splits a comma-separated list into trimmed, lowercased, non-empty emails.
 func ParseEmailList(s string) []string {

@@ -1,0 +1,111 @@
+# Checks from CLAUDE.md "Commands" plus image builds. No secrets, no pushes, no deploys.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # Same Bun as local development; the images pin their own (see apps/web/Dockerfile).
+  BUN_VERSION: "1.3.9"
+
+jobs:
+  js:
+    name: ${{ matrix.workspace }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { workspace: apps/web, build: true }
+          - { workspace: apps/admin, build: true }
+          - { workspace: packages/chat-core, build: false }
+          - { workspace: packages/chat-ui, build: false }
+          - { workspace: packages/design-tokens, build: false }
+          - { workspace: packages/mobile-kit, build: false }
+    defaults:
+      run:
+        working-directory: ${{ matrix.workspace }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: ${{ env.BUN_VERSION }}
+      - name: Install
+        working-directory: .
+        run: bun install --frozen-lockfile
+      - name: Test
+        run: bun test
+      - name: Typecheck
+        run: bun run typecheck
+      - name: Lint and format (Biome)
+        run: bun run check
+      - name: Build
+        if: matrix.build
+        run: bun run build
+
+  api:
+    name: apps/api
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: lqz
+          POSTGRES_PASSWORD: lqz
+          POSTGRES_DB: lqz
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U lqz -d lqz"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    defaults:
+      run:
+        working-directory: apps/api
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: apps/api/go.mod
+          cache-dependency-path: apps/api/go.sum
+      - name: Test (integration, PostgreSQL service)
+        # The Makefile default points at the dev compose database on :5434.
+        run: make test TEST_DB="postgres://lqz:lqz@localhost:5432/lqz?sslmode=disable"
+      - name: go vet + gofmt
+        run: make vet
+      - name: govulncheck
+        run: go run golang.org/x/vuln/cmd/govulncheck@latest ./...
+
+  images:
+    name: image ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # web/admin build from the repo root (workspace packages); api from apps/api.
+          - { name: web, context: ., file: apps/web/Dockerfile }
+          - { name: admin, context: ., file: apps/admin/Dockerfile }
+          - { name: api, context: apps/api, file: apps/api/Dockerfile }
+    steps:
+      - uses: actions/checkout@v5
+      - uses: docker/setup-buildx-action@v3
+      - name: Build (no push)
+        uses: docker/build-push-action@v6
+        with:
+          context: ${{ matrix.context }}
+          file: ${{ matrix.file }}
+          push: false
+          build-args: VERSION=${{ github.sha }}
+          cache-from: type=gha,scope=${{ matrix.name }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.name }}

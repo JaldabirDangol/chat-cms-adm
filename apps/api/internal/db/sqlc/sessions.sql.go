@@ -11,21 +11,39 @@ import (
 )
 
 const createSession = `-- name: CreateSession :one
-INSERT INTO sessions (user_id, token_hash, expires_at) VALUES ($1, $2, $3)
+INSERT INTO sessions (user_id, token_hash, expires_at, client, device_name)
+VALUES ($1, $2, $3, $4, $5)
 RETURNING id
 `
 
 type CreateSessionParams struct {
-	UserID    string
-	TokenHash []byte
-	ExpiresAt time.Time
+	UserID     string
+	TokenHash  []byte
+	ExpiresAt  time.Time
+	Client     string
+	DeviceName *string
 }
 
 func (q *Queries) CreateSession(ctx context.Context, arg CreateSessionParams) (string, error) {
-	row := q.db.QueryRow(ctx, createSession, arg.UserID, arg.TokenHash, arg.ExpiresAt)
+	row := q.db.QueryRow(ctx, createSession,
+		arg.UserID,
+		arg.TokenHash,
+		arg.ExpiresAt,
+		arg.Client,
+		arg.DeviceName,
+	)
 	var id string
 	err := row.Scan(&id)
 	return id, err
+}
+
+const deleteAgentLoginFingerprint = `-- name: DeleteAgentLoginFingerprint :exec
+DELETE FROM agent_login_fingerprint
+`
+
+func (q *Queries) DeleteAgentLoginFingerprint(ctx context.Context) error {
+	_, err := q.db.Exec(ctx, deleteAgentLoginFingerprint)
+	return err
 }
 
 const deleteExpiredSessions = `-- name: DeleteExpiredSessions :exec
@@ -37,8 +55,36 @@ func (q *Queries) DeleteExpiredSessions(ctx context.Context) error {
 	return err
 }
 
+const getActiveSessionExpiry = `-- name: GetActiveSessionExpiry :one
+SELECT expires_at FROM sessions
+WHERE id = $1 AND revoked_at IS NULL AND expires_at > now()
+`
+
+func (q *Queries) GetActiveSessionExpiry(ctx context.Context, id string) (time.Time, error) {
+	row := q.db.QueryRow(ctx, getActiveSessionExpiry, id)
+	var expires_at time.Time
+	err := row.Scan(&expires_at)
+	return expires_at, err
+}
+
+const getAgentLoginFingerprint = `-- name: GetAgentLoginFingerprint :one
+SELECT email, fingerprint FROM agent_login_fingerprint WHERE id
+`
+
+type GetAgentLoginFingerprintRow struct {
+	Email       string
+	Fingerprint string
+}
+
+func (q *Queries) GetAgentLoginFingerprint(ctx context.Context) (GetAgentLoginFingerprintRow, error) {
+	row := q.db.QueryRow(ctx, getAgentLoginFingerprint)
+	var i GetAgentLoginFingerprintRow
+	err := row.Scan(&i.Email, &i.Fingerprint)
+	return i, err
+}
+
 const getSessionUser = `-- name: GetSessionUser :one
-SELECT s.id AS session_id, s.last_seen_at, u.id, u.google_sub, u.email, u.name, u.avatar_url, u.role, u.created_at, u.updated_at, u.google_avatar_url, u.avatar_file_id, u.avatar_content_type
+SELECT s.id AS session_id, s.last_seen_at, s.expires_at, s.client, u.id, u.google_sub, u.email, u.name, u.avatar_url, u.role, u.created_at, u.updated_at, u.google_avatar_url, u.avatar_file_id, u.avatar_content_type
 FROM sessions s JOIN users u ON u.id = s.user_id
 WHERE s.token_hash = $1 AND s.revoked_at IS NULL AND s.expires_at > now()
 `
@@ -46,6 +92,8 @@ WHERE s.token_hash = $1 AND s.revoked_at IS NULL AND s.expires_at > now()
 type GetSessionUserRow struct {
 	SessionID  string
 	LastSeenAt time.Time
+	ExpiresAt  time.Time
+	Client     string
 	User       User
 }
 
@@ -55,6 +103,8 @@ func (q *Queries) GetSessionUser(ctx context.Context, tokenHash []byte) (GetSess
 	err := row.Scan(
 		&i.SessionID,
 		&i.LastSeenAt,
+		&i.ExpiresAt,
+		&i.Client,
 		&i.User.ID,
 		&i.User.GoogleSub,
 		&i.User.Email,
@@ -70,6 +120,74 @@ func (q *Queries) GetSessionUser(ctx context.Context, tokenHash []byte) (GetSess
 	return i, err
 }
 
+const listActiveSessions = `-- name: ListActiveSessions :many
+SELECT id, client, device_name, created_at, last_seen_at, expires_at FROM sessions
+WHERE user_id = $1 AND revoked_at IS NULL AND expires_at > now()
+ORDER BY last_seen_at DESC, created_at DESC
+`
+
+type ListActiveSessionsRow struct {
+	ID         string
+	Client     string
+	DeviceName *string
+	CreatedAt  time.Time
+	LastSeenAt time.Time
+	ExpiresAt  time.Time
+}
+
+func (q *Queries) ListActiveSessions(ctx context.Context, userID string) ([]ListActiveSessionsRow, error) {
+	rows, err := q.db.Query(ctx, listActiveSessions, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListActiveSessionsRow
+	for rows.Next() {
+		var i ListActiveSessionsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Client,
+			&i.DeviceName,
+			&i.CreatedAt,
+			&i.LastSeenAt,
+			&i.ExpiresAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const revokeAllSessionsOfEmail = `-- name: RevokeAllSessionsOfEmail :many
+UPDATE sessions SET revoked_at = now()
+WHERE revoked_at IS NULL AND user_id = (SELECT id FROM users WHERE email = $1)
+RETURNING id
+`
+
+func (q *Queries) RevokeAllSessionsOfEmail(ctx context.Context, email string) ([]string, error) {
+	rows, err := q.db.Query(ctx, revokeAllSessionsOfEmail, email)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const revokeSession = `-- name: RevokeSession :one
 UPDATE sessions SET revoked_at = now() WHERE token_hash = $1 AND revoked_at IS NULL
 RETURNING id
@@ -82,11 +200,56 @@ func (q *Queries) RevokeSession(ctx context.Context, tokenHash []byte) (string, 
 	return id, err
 }
 
-const touchSession = `-- name: TouchSession :exec
-UPDATE sessions SET last_seen_at = now() WHERE id = $1
+const revokeUserSession = `-- name: RevokeUserSession :one
+UPDATE sessions SET revoked_at = now()
+WHERE id = $1 AND user_id = $2 AND revoked_at IS NULL AND expires_at > now()
+RETURNING id
 `
 
-func (q *Queries) TouchSession(ctx context.Context, id string) error {
-	_, err := q.db.Exec(ctx, touchSession, id)
+type RevokeUserSessionParams struct {
+	ID     string
+	UserID string
+}
+
+func (q *Queries) RevokeUserSession(ctx context.Context, arg RevokeUserSessionParams) (string, error) {
+	row := q.db.QueryRow(ctx, revokeUserSession, arg.ID, arg.UserID)
+	var id string
+	err := row.Scan(&id)
+	return id, err
+}
+
+const setAgentLoginFingerprint = `-- name: SetAgentLoginFingerprint :exec
+INSERT INTO agent_login_fingerprint (email, fingerprint) VALUES ($1, $2)
+ON CONFLICT (id) DO UPDATE SET email = EXCLUDED.email, fingerprint = EXCLUDED.fingerprint, updated_at = now()
+`
+
+type SetAgentLoginFingerprintParams struct {
+	Email       string
+	Fingerprint string
+}
+
+func (q *Queries) SetAgentLoginFingerprint(ctx context.Context, arg SetAgentLoginFingerprintParams) error {
+	_, err := q.db.Exec(ctx, setAgentLoginFingerprint, arg.Email, arg.Fingerprint)
 	return err
+}
+
+const touchSession = `-- name: TouchSession :one
+UPDATE sessions
+SET last_seen_at = now(),
+    expires_at = CASE WHEN client = 'mobile' THEN $1::timestamptz ELSE expires_at END
+WHERE id = $2
+RETURNING expires_at
+`
+
+type TouchSessionParams struct {
+	SlideUntil time.Time
+	ID         string
+}
+
+// Records activity. Mobile sessions slide: their expiry moves to now + TTL.
+func (q *Queries) TouchSession(ctx context.Context, arg TouchSessionParams) (time.Time, error) {
+	row := q.db.QueryRow(ctx, touchSession, arg.SlideUntil, arg.ID)
+	var expires_at time.Time
+	err := row.Scan(&expires_at)
+	return expires_at, err
 }

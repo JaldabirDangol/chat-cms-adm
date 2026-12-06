@@ -159,6 +159,26 @@ export const errorBodySchema = z.object({
 });
 
 export const userResponseSchema = z.object({ user: userSchema });
+
+/** One signed-in device (docs/api/profile-v1.md, "Signed-in devices"). */
+export const deviceSessionSchema = z.object({
+	id: z.string(),
+	client: z.enum(["web", "mobile"]).catch("web"),
+	deviceName: z.string().nullable(),
+	createdAt: z.string(),
+	lastSeenAt: z.string(),
+	expiresAt: z.string(),
+	current: z.boolean(),
+});
+export type DeviceSession = z.infer<typeof deviceSessionSchema>;
+export const deviceSessionsResponseSchema = z.object({
+	sessions: z.array(deviceSessionSchema),
+});
+
+/** How a device is named in the list: its own name, else what kind of client it is. */
+export function deviceLabel(s: Pick<DeviceSession, "client" | "deviceName">) {
+	return s.deviceName ?? (s.client === "mobile" ? "Phone app" : "Web browser");
+}
 export const conversationResponseSchema = z.object({
 	conversation: conversationSchema,
 });
@@ -237,6 +257,21 @@ export type CustomerSummary = z.infer<typeof customerSummarySchema>;
 export const customerSearchResponseSchema = z.object({
 	customers: z.array(customerSummarySchema),
 });
+
+/** Quiet players: docs/api/agent-v1.md. */
+export const quietDayChoices = [7, 14, 30, 60, 90] as const;
+export type QuietDays = (typeof quietDayChoices)[number];
+export const quietCustomerSchema = customerSummarySchema.extend({
+	conversationId: z.string(),
+	lastMessageAt: timestamp,
+});
+export type QuietCustomer = z.infer<typeof quietCustomerSchema>;
+export const quietPageSchema = z.object({
+	customers: z.array(quietCustomerSchema),
+	total: z.number().int().nonnegative(),
+	nextCursor: z.string().nullable(),
+});
+export type QuietPage = z.infer<typeof quietPageSchema>;
 
 /** docs/api/settings-v1.md */
 export const chatRetentionChoices = [3, 6, 12, 24] as const;
@@ -358,6 +393,11 @@ export const socketEventSchema = z.discriminatedUnion("type", [
 	z.object({
 		type: z.literal("customer.updated"),
 		customerId: z.string(),
+	}),
+	/** To agents: the customer deleted their account (profile-v1.md). */
+	z.object({
+		type: z.literal("conversation.deleted"),
+		conversationId: z.string(),
 	}),
 	z.object({
 		type: z.literal("customer.presence"),

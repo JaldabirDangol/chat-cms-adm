@@ -1,0 +1,20 @@
+# A message that can't be sent (too long for the API is blocked client-side, so use the
+# rate limit): 25 quick sends → some fail with "Not sent", Retry sends them later.
+appId: com.lqz.customer
+---
+- runFlow: sign-in.yaml
+- repeat:
+    times: 25
+    commands:
+      - tapOn: "Message .*"
+      - inputText: "burst"
+      - tapOn: "Send message"
+- extendedWaitUntil:
+    visible: "Not sent.*|Not delivered yet — retrying…"
+    timeout: 20000
+- tapOn:
+    text: "Retry"
+    optional: true
+- extendedWaitUntil:
+    notVisible: "Not sent.*"
+    timeout: 30000

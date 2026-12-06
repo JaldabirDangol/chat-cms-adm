@@ -26,7 +26,9 @@ import {
 	applyConversation,
 	applyCustomerPresence,
 	applyMessage,
+	deleteConversation,
 	getOpenConversation,
+	setOpenConversation,
 } from "#/lib/inboxCache";
 import {
 	countsQuery,
@@ -158,6 +160,17 @@ export function InboxProvider({
 					return;
 				case "agent.presence":
 					applyAgentPresence(qc, uid, ev.agentId, ev.online);
+					return;
+				case "conversation.deleted":
+					deleteConversation(qc, uid, ev.conversationId);
+					refreshCounts();
+					if (getOpenConversation() === ev.conversationId) {
+						setOpenConversation(null);
+						navigate({
+							to: "/",
+							search: (prev) => ({ view: prev.view ?? "all" }),
+						});
+					}
 					return;
 				case "customer.updated":
 					void qc.invalidateQueries({

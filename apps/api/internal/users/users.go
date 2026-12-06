@@ -244,3 +244,12 @@ func (s *Service) SearchCustomers(ctx context.Context, q string, limit int) ([]C
 	}
 	return out, nil
 }
+
+// Get returns the user with id.
+func (s *Service) Get(ctx context.Context, id string) (User, error) {
+	row, err := sqlc.New(s.pool).GetUser(ctx, id)
+	if err != nil {
+		return User{}, err
+	}
+	return FromRow(row), nil
+}

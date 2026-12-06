@@ -6,10 +6,12 @@ import {
 	compareConversations,
 	flattenPages,
 	type InboxPages,
+	lastUsedLabel,
 	matchesQuery,
 	matchesView,
 	previewPrefix,
 	relativeTime,
+	removeConversation,
 	upsertConversation,
 	withMessage,
 } from "./inbox";
@@ -184,5 +186,32 @@ describe("list row helpers", () => {
 		expect(relativeTime("2026-12-05T09:00:00Z", now)).toBe("3h");
 		expect(relativeTime("2026-12-03T12:00:00Z", now)).toBe("2d");
 		expect(relativeTime("2026-11-01T12:00:00Z", now)).toMatch(/Nov/);
+	});
+});
+
+describe("removeConversation (account deleted)", () => {
+	test("drops it from whichever page holds it", () => {
+		const data = pages(
+			{ list: [conv("a", t(9)), conv("b", t(8))], next: "x" },
+			{ list: [conv("c", t(7))], next: null },
+		);
+		expect(ids(removeConversation(data, "c"))).toEqual(["a", "b"]);
+		expect(ids(removeConversation(data, "a"))).toEqual(["b", "c"]);
+	});
+	test("unknown id returns the same object", () => {
+		const data = pages({ list: [conv("a", t(9))], next: null });
+		expect(removeConversation(data, "zz")).toBe(data);
+	});
+});
+
+describe("lastUsedLabel (signed-in devices)", () => {
+	const now = new Date("2026-12-05T12:00:00Z");
+	test("recent, minutes, hours, days, then a date", () => {
+		expect(lastUsedLabel("2026-12-05T11:59:40Z", now)).toBe("Used just now");
+		expect(lastUsedLabel("2026-12-05T11:55:00Z", now)).toBe("Used 5m ago");
+		expect(lastUsedLabel("2026-12-05T09:00:00Z", now)).toBe("Used 3h ago");
+		expect(lastUsedLabel("2026-12-03T12:00:00Z", now)).toBe("Used 2d ago");
+		expect(lastUsedLabel("2026-11-01T12:00:00Z", now)).toMatch(/^Used \S/);
+		expect(lastUsedLabel("2026-11-01T12:00:00Z", now)).not.toMatch(/ago$/);
 	});
 });

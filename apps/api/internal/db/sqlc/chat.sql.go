@@ -110,6 +110,20 @@ func (q *Queries) CountInbox(ctx context.Context, agentID string) (CountInboxRow
 	return i, err
 }
 
+const countQuietCustomers = `-- name: CountQuietCustomers :one
+SELECT count(*)::int FROM conversations c
+JOIN users u ON u.id = c.customer_id AND u.role = 'customer'
+WHERE (SELECT max(m.created_at) FROM messages m
+       WHERE m.conversation_id = c.id AND m.sender_id = c.customer_id) < $1::timestamptz
+`
+
+func (q *Queries) CountQuietCustomers(ctx context.Context, cutoff time.Time) (int32, error) {
+	row := q.db.QueryRow(ctx, countQuietCustomers, cutoff)
+	var column_1 int32
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const ensureConversation = `-- name: EnsureConversation :exec
 INSERT INTO conversations (customer_id) VALUES ($1)
 ON CONFLICT (customer_id) DO NOTHING
@@ -684,6 +698,72 @@ func (q *Queries) ListMessagesBefore(ctx context.Context, arg ListMessagesBefore
 			&i.SenderName,
 			&i.SenderAvatarUrl,
 			&i.SenderRole,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listQuietCustomers = `-- name: ListQuietCustomers :many
+SELECT u.id, u.name, u.email, u.avatar_url, c.id AS conversation_id,
+       q.last_at::timestamptz AS last_message_at
+FROM conversations c
+JOIN users u ON u.id = c.customer_id AND u.role = 'customer'
+CROSS JOIN LATERAL (
+    SELECT max(m.created_at) AS last_at FROM messages m
+    WHERE m.conversation_id = c.id AND m.sender_id = c.customer_id
+) q
+WHERE q.last_at < $1::timestamptz
+  AND ($2::timestamptz IS NULL
+       OR (q.last_at, u.id) < ($2::timestamptz, $3::uuid))
+ORDER BY q.last_at DESC, u.id DESC
+LIMIT $4
+`
+
+type ListQuietCustomersParams struct {
+	Cutoff   time.Time
+	CursorAt *time.Time
+	CursorID *string
+	RowLimit int32
+}
+
+type ListQuietCustomersRow struct {
+	ID             string
+	Name           string
+	Email          string
+	AvatarUrl      *string
+	ConversationID string
+	LastMessageAt  time.Time
+}
+
+// Customers whose own last message is older than the cutoff, most recently quiet first
+// (docs/api/agent-v1.md, quiet players). Cursor = (last_message_at, id) of the previous row.
+func (q *Queries) ListQuietCustomers(ctx context.Context, arg ListQuietCustomersParams) ([]ListQuietCustomersRow, error) {
+	rows, err := q.db.Query(ctx, listQuietCustomers,
+		arg.Cutoff,
+		arg.CursorAt,
+		arg.CursorID,
+		arg.RowLimit,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListQuietCustomersRow
+	for rows.Next() {
+		var i ListQuietCustomersRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.Email,
+			&i.AvatarUrl,
+			&i.ConversationID,
+			&i.LastMessageAt,
 		); err != nil {
 			return nil, err
 		}

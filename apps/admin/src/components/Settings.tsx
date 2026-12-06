@@ -13,6 +13,7 @@ import { Link } from "@tanstack/react-router";
 import { useEffect, useId, useRef, useState } from "react";
 import { inboxKeys } from "#/lib/inboxQueries";
 import { retentionLabel, shortensRetention } from "#/lib/retention";
+import { DevicesSection } from "./Devices";
 import { useInbox } from "./InboxProvider";
 
 type Months = SettingsData["chatRetentionMonths"];
@@ -63,6 +64,7 @@ export function Settings() {
 					<>
 						<LiveWinsSection current={settings.data} />
 						<RetentionSection current={settings.data} />
+						<DevicesSection />
 					</>
 				)}
 			</div>

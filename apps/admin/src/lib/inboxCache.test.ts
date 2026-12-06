@@ -8,6 +8,7 @@ import {
 	applyConversation,
 	applyCustomerPresence,
 	applyMessage,
+	deleteConversation,
 	patchConversation,
 	setOpenConversation,
 	visibleInView,
@@ -223,4 +224,21 @@ test("customer presence updates the loaded online list only", () => {
 	expect(qc.getQueryData(inboxKeys.onlineCustomers(ME))).toEqual(["c0", "c1"]);
 	applyCustomerPresence(qc, ME, "c0", false);
 	expect(qc.getQueryData(inboxKeys.onlineCustomers(ME))).toEqual(["c1"]);
+});
+
+describe("deleteConversation (customer deleted their account)", () => {
+	test("removed from every cached view; detail and thread forgotten", () => {
+		const qc = new QueryClient();
+		const a = conv("a", 9);
+		const b = conv("b", 8, { unreadCount: 1 });
+		seed(qc, "all", [a, b]);
+		seed(qc, "unread", [b]);
+		qc.setQueryData(inboxKeys.conversation(ME, "b"), b);
+		qc.setQueryData(inboxKeys.thread(ME, "b"), { messages: [] });
+		deleteConversation(qc, ME, "b");
+		expect(ids(qc, "all")).toEqual(["a"]);
+		expect(ids(qc, "unread")).toEqual([]);
+		expect(qc.getQueryData(inboxKeys.conversation(ME, "b"))).toBeUndefined();
+		expect(qc.getQueryData(inboxKeys.thread(ME, "b"))).toBeUndefined();
+	});
 });

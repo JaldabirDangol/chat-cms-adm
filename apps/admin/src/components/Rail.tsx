@@ -4,6 +4,7 @@ import {
 	ImageIcon,
 	InboxIcon,
 	LiveIcon,
+	MoonIcon,
 	SettingsIcon,
 } from "@lqz/chat-ui/icons";
 import { RailItemBody, railItemClass, railNavClass } from "@lqz/chat-ui/Rail";
@@ -17,7 +18,7 @@ export function Rail({
 	onSignOut,
 	signingOut,
 }: {
-	section: "inbox" | "dashboard" | "gallery" | "live" | "settings";
+	section: "inbox" | "dashboard" | "quiet" | "gallery" | "live" | "settings";
 	unread: number;
 	onSignOut: () => void;
 	signingOut: boolean;
@@ -50,6 +51,17 @@ export function Rail({
 						className={railItemClass(section === "dashboard")}
 					>
 						<RailItemBody icon={<ChartIcon />} label="Dashboard" />
+					</Link>
+				</li>
+				<li>
+					<Link
+						to="/quiet"
+						search={(prev) => ({ view: prev.view ?? "all" })}
+						aria-current={section === "quiet" ? "page" : undefined}
+						aria-label="Quiet players"
+						className={railItemClass(section === "quiet")}
+					>
+						<RailItemBody icon={<MoonIcon />} label="Quiet" />
 					</Link>
 				</li>
 				<li>

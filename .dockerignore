@@ -1,0 +1,27 @@
+# Build context = repo root for apps/web and apps/admin (see their Dockerfiles).
+# apps/api builds with context apps/api and uses apps/api/.dockerignore, not this file.
+
+# Dependencies and build output are recreated inside the image.
+**/node_modules
+**/dist
+**/.output
+**/.tanstack
+**/.vite
+apps/api/bin
+
+# Secrets and local config: never in an image. Configuration comes from the environment.
+**/.env
+**/.env.*
+!**/.env.example
+**/*.local
+
+# Not needed by any image.
+.git
+.github
+.mino
+docs
+**/*.md
+apps/mobile/android
+apps/mobile/ios
+apps/mobile/.expo
+graphify-out

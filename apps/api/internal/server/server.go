@@ -14,6 +14,7 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"lqz/api/internal/account"
 	"lqz/api/internal/auth"
 	"lqz/api/internal/avatars"
 	"lqz/api/internal/chat"
@@ -40,7 +41,9 @@ type App struct {
 	LiveWins *livewins.Service
 	Avatars  *avatars.Service
 	Hub      *realtime.Hub
-	Google   *auth.Google // nil when Google sign-in is not configured
+	Handoffs *auth.Handoffs   // mobile sign-in codes
+	Account  *account.Service // account deletion
+	Google   *auth.Google     // nil when Google sign-in is not configured
 	Store    storage.Store
 
 	ipLimiter *auth.Limiter // dev-login and OAuth start: 10 / min per IP
@@ -60,13 +63,17 @@ func NewApp(cfg *config.Config, pool *pgxpool.Pool, store storage.Store, log *sl
 		Avatars:   avatars.NewService(pool, store, log),
 		ipLimiter: auth.NewLimiter(10, time.Minute),
 	}
+	a.Handoffs = auth.NewHandoffs(pool)
+	a.Account = account.NewService(pool, store, hub, log)
 	hub.Directory = a.Chat
 	hub.SupportName = cfg.SupportName
 	a.Chat.SupportName = cfg.SupportName
 	if cfg.GoogleEnabled() {
 		const callback = "/api/auth/google/callback"
 		a.Google = &auth.Google{ClientID: cfg.GoogleClientID, ClientSecret: cfg.GoogleClientSecret,
-			RedirectURIs: map[string]string{auth.AppWeb: cfg.PublicURL + callback, auth.AppAdmin: cfg.AdminURL + callback}}
+			RedirectURIs: map[string]string{auth.AppWeb: cfg.PublicURL + callback, auth.AppAdmin: cfg.AdminURL + callback,
+				// The customer app signs in through the website's callback, then a handoff code.
+				auth.AppMobile: cfg.PublicURL + callback}}
 	}
 	return a
 }
@@ -105,7 +112,12 @@ func (a *App) Handler() http.Handler {
 		r.Post("/auth/dev-login", a.devLogin)
 		r.Post("/auth/password", a.passwordLogin)
 		r.Post("/auth/logout", a.logout)
+		r.Post("/auth/mobile/exchange", a.mobileExchange) // no Origin check, see csrf
+		r.Get("/app/config", a.appConfig)                 // public (mobile apps)
 		r.With(a.requireUser).Get("/me", a.me)
+		r.With(a.requireUser).Post("/me/delete", a.meDelete)
+		r.With(a.requireUser).Get("/me/sessions", a.meSessions)
+		r.With(a.requireUser).Post("/me/sessions/{id}/revoke", a.meRevokeSession)
 		r.Get("/live-wins", a.publicLiveWins) // public (docs/api/live-wins-v1.md)
 
 		r.Method(http.MethodGet, "/ws", &realtime.Handler{Hub: a.Hub, Sessions: a.Sessions,
@@ -150,6 +162,7 @@ func (a *App) Handler() http.Handler {
 			r.Post("/conversations/{id}/messages", a.agentSend)
 			r.Get("/customers", a.agentSearchCustomers)
 			r.Get("/customers/online", a.agentOnlineCustomers)
+			r.Get("/customers/quiet", a.agentQuietCustomers)
 			r.Get("/customers/{id}", a.agentCustomer)
 			r.Post("/customers/{id}/notes", a.agentSetNotes)
 			r.Post("/customers/{id}/scam", a.agentSetScam)
@@ -185,13 +198,15 @@ func (a *App) fail(w http.ResponseWriter, r *http.Request, err error) {
 }
 
 // csrf rejects state-changing requests that do not come from the website's or the agent
-// dashboard's origin.
+// dashboard's origin. Requests authenticated only by a bearer header (the apps) are exempt:
+// a browser never attaches one by itself, so there is no ambient credential to forge with.
 func (a *App) csrf(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.Method {
 		case http.MethodGet, http.MethodHead, http.MethodOptions:
 		default:
-			if !auth.SameOrigin(r, a.Cfg.AllowedOrigins()) {
+			if !auth.BearerOnly(r) && !auth.AppRequestWithoutCookie(r) && !csrfExempt[r.URL.Path] &&
+				!auth.SameOrigin(r, a.Cfg.AllowedOrigins()) {
 				a.Log.Warn("cross-origin request rejected", "id", httpx.GetRequestID(r.Context()),
 					"path", r.URL.Path, "origin", r.Header.Get("Origin"), "allowed", a.Cfg.AllowedOrigins())
 				a.fail(w, r, httpx.Errorf(http.StatusForbidden, httpx.CodeForbidden, "Cross-origin request rejected."))
@@ -202,16 +217,13 @@ func (a *App) csrf(next http.Handler) http.Handler {
 	})
 }
 
-func sessionToken(r *http.Request) string {
-	if c, err := r.Cookie(auth.CookieName); err == nil {
-		return c.Value
-	}
-	return ""
-}
+// csrfExempt are state-changing endpoints that read no cookie and set none, so a forged
+// cross-site request gains nothing: the app's handoff exchange (a native app sends no Origin).
+var csrfExempt = map[string]bool{"/api/auth/mobile/exchange": true}
 
 func (a *App) requireUser(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		sess, err := a.Sessions.Lookup(r.Context(), sessionToken(r))
+		sess, err := a.Sessions.Lookup(r.Context(), auth.SessionToken(r))
 		if errors.Is(err, auth.ErrNoSession) {
 			a.fail(w, r, httpx.ErrUnauthorized)
 			return

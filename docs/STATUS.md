@@ -13,6 +13,7 @@ _Last updated: 2026-12-06_
 | 2 Backend + Google sign-in + chat | 🟡 built, tested, verified end to end locally — see open items |
 | 3+ | ⬜ not started (except below) |
 | 7 CMS (Mino) | 🟡 Rules page from Mino |
+| 9 Mobile apps | 🟡 plan agreed; steps 1–9 done (Expo app on a real Android phone, design tokens, portable chat-core, API bearer sessions, phone sign-in, CMS JSON, mobile-kit, team login + devices, customer app); device end-to-end check and team app next |
 
 Feature-level status: [FEATURES.md](FEATURES.md).
 
@@ -38,10 +39,237 @@ Current focus (owner's request): **the website**.
 
 1. Push to GitHub once the remote is added (`git remote add origin <url>`).
 2. **Google OAuth client** — owner creates it (steps in `apps/api/README.md`); then test real sign-in.
-3. Close sockets when a session expires (only logout does today).
+3. ~~Close sockets when a session expires~~ done 2026-12-06 (mobile step 4).
 4. Browser-check failed-message Retry/Delete and real system notifications; real phone keyboard test.
 5. Decide Enter-to-send on mobile (currently sends).
 6. Then **phase 3 — agent inbox** ([phases/03-agent-inbox.md](phases/03-agent-inbox.md)).
+
+## Changed 2026-12-06 — admin: Quiet players
+
+- Owner's request: a rail item showing players who haven't texted us for 7 days, 30 days, etc.
+- Admin **Quiet** (moon icon) → `/quiet?days=7|14|30|60|90` (default 7; phones: account menu).
+  Lists customers whose **own** last message is older than the period (our replies don't
+  count; customers who never wrote aren't listed), most recently quiet first, with the total,
+  online dot, last-message date and an **Open chat** link. Paged ("Show more", 30 a page).
+- API: `GET /api/agent/customers/quiet` (contract in `docs/api/agent-v1.md`); queries
+  `ListQuietCustomers` / `CountQuietCustomers` in `chat.sql`; service `chat/quiet.go`. No
+  migration (lateral `max(created_at)` per conversation over the existing index).
+- Caveat: chat retention deletes old messages, so with a 3-month limit the 90-day list misses
+  players whose every message was deleted.
+- Tests: `internal/server/quiet_test.go` (periods, agent replies ignored, paging, validation,
+  403/401) — **not run yet**: from this session the Go tests couldn't reach the dev DB (port
+  5434 resets the connection; `docker exec psql` works). Run `cd apps/api && make test`. The
+  two queries were checked by hand in a rolled-back transaction (expected rows). Admin helper
+  tests (`lib/quiet.test.ts`) and chat-core schema test pass; admin typecheck/lint/build OK.
+  Not yet checked in a browser.
+
+## Changed 2026-12-06 — mobile step 8: the customer app (`apps/mobile`)
+
+- **Screens** (Expo Router, `apps/mobile/src/app`): sign-in, Chat, Gallery, Rules & Games,
+  Account, plus a forced-update screen. Signed-in and signed-out screens are separated with
+  `Stack.Protected`.
+- **Sign-in:** Google via the handoff (PKCE from expo-crypto, `openAuthSessionAsync`, exchange).
+  - Developer sign-in (dashed box) appears only in dev builds when the API runs with
+    `DEV_LOGIN=true`.
+  - Team (agent) accounts are refused: the app says to use the team app and revokes that
+    token.
+  - **To test locally:** sign in with any email that is *not* an agent (not in `AGENT_EMAILS`
+    or the agent login).
+- **Session:** the token and the last known user live in SecureStore. Any 401 signs out
+  locally. Signing out revokes the session on the server and deletes that user's queued
+  messages from the phone.
+- **Chat:** chat-core's `useThread`, `useOutbox` and `useRealtime` on the kit's thread and
+  composer.
+  - Sending (shown at once), offline queue (expo-sqlite key-value store, chosen instead of
+    MMKV; see DECISIONS), retry/delete, catch-up, typing, read receipts, presence.
+  - Attachments: photo, camera or file; resized, upload progress, send blocked until uploads
+    finish.
+- **Gallery:** read-only, category chips, infinite grid, full-screen viewer.
+- **Rules & Games:** from the website's `/content/*.json`.
+- **Account:** picture, note for the team, sign out, delete account (same text as the
+  website).
+- **Every request and the socket** send `X-Client: lqz-mobile/<version> (<platform>)`.
+- **Config:** `EXPO_PUBLIC_API_URL` (default `http://localhost:8080`) and
+  `EXPO_PUBLIC_SITE_URL` (default `http://localhost:3000`).
+- **Kit additions:** `ui` (`Button`, `StateView`, `ConfirmDialog`, `ConnectionBanner`), version
+  compare, the `X-Client` header, avatars loaded with the bearer header.
+- **Dependencies** are in DECISIONS.md. The only change to an existing `bun.lock` line is
+  top-level `react-is` (needed by expo-router); web and admin versions are unchanged.
+- **Tests:** mobile 33 (new), mobile-kit 105, chat-core 141, chat-ui 20, tokens 6, web 30,
+  admin 37. All typechecks and root lint pass.
+- **Bundle:** the Android bundle compiles (4.3 MB Hermes) with one copy of each package. The
+  debug app is rebuilt and installed on the phone.
+- **Maestro flows** are written (`apps/mobile/.maestro/`) but **not run**: Maestro isn't
+  installed.
+- **Checked on the phone:** only the sign-in screen (CMS text, badge).
+- **Not yet checked on the phone:** sign-in through to chat, the outbox and offline queue,
+  attachments, gallery, rules, account, delete, the forced-update screen, the keyboard with
+  the composer.
+- `scripts/dev-mobile.sh` now also reverses port 1338: the game images are absolute Mino URLs.
+- **Recommended chat-core changes** (not done yet):
+  - Mobile auth endpoints (`mobileExchange`, `devLogin` returning the token, `getAppConfig`);
+    the app defines these itself in `src/auth/api.ts`.
+  - Put `useDocumentVisible` behind the platform layer.
+  - Move `formatBytes`, `fitImage`, `precheckFile` and `typingLabel` into chat-core.
+- **Dev machine:** the database was unreachable from the host because **NordVPN's firewall
+  and kill switch** block Docker's `172.x` networks. Fix (owner's choice):
+  `nordvpn allowlist add subnet 172.16.0.0/12`.
+
+## Changed 2026-12-06 — mobile steps 5 and 9 (phone sign-in, account deletion, team login, devices)
+
+- **Step 5, phone Google sign-in** (contract `docs/api/chat-v1.md` auth table):
+  - `GET /api/auth/google/start?app=mobile&challenge=<S256>` runs the normal Google flow
+    through the website's callback (no new Google client).
+  - The callback sets no cookie. It stores a single-use 60 s handoff code (migration
+    `0015_auth_handoffs.sql`, hashed, bound to the PKCE challenge) and redirects to
+    `lqzone://auth?code=…` (`?error=1` on failure).
+  - `POST /api/auth/mobile/exchange {code, verifier, deviceName}` → `{token, user}`, a mobile
+    session. The token is returned in the body only, never as a cookie.
+  - The code is used up by the first attempt, right or wrong. Rate limit: 10 / min per IP.
+- **Dev sign-in for the apps:** dev-login accepts `"client": "mobile"` → `{user, token}`, no
+  cookie. Only when `DEV_LOGIN=true`. Needed because Google isn't configured locally.
+- **`GET /api/app/config`** → `{minVersion: {customer, team}}`, from
+  `MOBILE_MIN_VERSION_CUSTOMER` / `MOBILE_MIN_VERSION_TEAM` (default `0.0.0`, validated `x.y.z`).
+- **Account deletion** (`POST /api/me/delete {confirm: true}`, customers only; owner default
+  "delete"): one transaction removes the customer's conversation, all its messages (both
+  sides), attachments, unsent uploads, profile picture, notes, sessions and the user. Files
+  are deleted from storage after the commit, every device is signed out, sockets close, and
+  agents get the new `conversation.deleted` event.
+  - Code: `internal/account/` (new package, kept out of `chat`).
+  - The inbox drops the conversation live (`deleteConversation` in admin's `inboxCache.ts`,
+    `removeConversation` in chat-core).
+  - The website's chat details panel has "Delete account", under Sign out, with a
+    confirmation that states what is deleted (`apps/web/src/components/chat/DeleteAccount.tsx`).
+- **Step 9, team-app login:** `POST /api/auth/password` with `"client": "mobile"` →
+  `{user, token}`, no cookie, same checks and rate limit as the cookie login.
+- **CSRF rule for apps:** a request with no session cookie and `X-Client: lqz-mobile/…`
+  skips the Origin check. A foreign page can't add that header without a CORS preflight, and
+  the API grants none. Requests that carry the cookie are always checked. Without this rule
+  the team app's login got a 403, because native requests have no Origin.
+- **Signed-in devices:** `GET /api/me/sessions` and `POST /api/me/sessions/{id}/revoke`
+  (404 if the session isn't yours; sockets closed; revoking the current one clears the
+  cookie).
+  - The inbox Settings page has a "Signed-in devices" section with per-device sign-out
+    (`apps/admin/src/components/Devices.tsx`).
+- **Password change signs everyone out:** at start-up the API compares the agent login with a
+  PBKDF2-SHA256 fingerprint (Go standard library, 600k iterations, random salt; migration
+  `0016_agent_login_fingerprint.sql`).
+  - If the email or password changed, or password login was turned off, every session of
+    that login is revoked and its sockets closed.
+  - The first start only stores the fingerprint. Google-signed agents and customers are not
+    affected.
+- **Fixed two existing test failures:**
+  - `TestGalleryAudience`: a test bug; the reused struct kept `viewers`.
+  - `TestChatRetention`: an API bug. `"12"` as a string now gives 422 as the contract says;
+    it used to give 400.
+- Tests: the API server package passes in full (static test binaries run inside the DB
+  container's network, no race detector, because Docker port forwarding is still broken).
+  - New Go tests: `bearer_test.go`, `mobile_test.go`, `devices_test.go`.
+  - chat-core 141 tests, admin 37, web 30, mobile-kit 89. Typecheck and lint pass
+    everywhere; web and admin production builds pass.
+- The debug app was rebuilt and installed on the phone with the mobile-kit's native modules.
+- **Running now:** step 8 (the customer app), by a separate agent, in `apps/mobile` and
+  `packages/mobile-kit`.
+- **Next:** step 10 (team app) once step 8 is in, then step 11 (push).
+
+## Changed 2026-12-06 — mobile steps 4, 6, 7 (API bearer sessions, CMS JSON, mobile-kit)
+
+- **Step 4, API bearer sessions** (contract: `docs/api/chat-v1.md` "Auth" + WebSocket):
+  - `Authorization: Bearer <session token>` works on every endpoint and on `/api/ws`. It is the
+    same `sessions` table and the same hashed token. A bad bearer token is 401, with no
+    fallback to the cookie.
+  - CSRF: a bearer-only request (no `lqz_session` cookie) skips the Origin check, on HTTP and on
+    the WebSocket. A request with the cookie is always checked.
+  - Migration `0014_session_client.sql`: `sessions.client` (`web` | `mobile`) and
+    `device_name`. `Sessions.CreateMobile(ctx, userID, deviceName)` is ready for step 5. Mobile
+    sessions slide (renewed on use, at most once a minute).
+  - **Sockets now close (1008) when their session expires.** The server re-checks at expiry
+    time, and a renewed mobile session keeps its socket. This was open item 3.
+  - Code: `internal/auth/credentials.go` (new), `session.go`, `realtime/ws.go`,
+    `server/server.go`. Tests: `internal/server/bearer_test.go` (8 tests).
+- **Step 6, public CMS JSON** (`docs/api/cms-v1.md`): `/content/site.json`, `/content/rules.json`,
+  `/content/games.json` as web server routes. The pages and the routes share one set of loaders
+  (`apps/web/src/lib/cms/loaders.ts`), so there is one last-good copy. They return 200 +
+  `Cache-Control: public, max-age=30`; 503 `{"status":"unavailable"}` + `no-store` when there
+  is no content yet. Checked against the real local Mino. Web tests 26 → 30.
+- **Step 7, `packages/mobile-kit`** (`@lqz/mobile-kit`): theme (from design-tokens), motion
+  (springs, entrances, reduced motion), haptics map, `configureNativePlatform()` (chat-core
+  platform for React Native: bearer header, NetInfo, AppState, RN WebSocket headers),
+  `ChatThread` (Legend List) + `Composer` + bubbles, a sample thread for development, and the
+  Metro helper (`apps/mobile/metro.config.js` now uses it).
+  - `apps/mobile` opens a screen labelled "Development preview · sample data".
+  - New dependencies are recorded in DECISIONS.md.
+  - Kit tests: 89.
+  - The Android bundle compiles (`expo export`) with one copy of React and of each native
+    library.
+  - **Not yet run on the phone:** new native modules, so run `bun run android:mobile` once.
+- Recommended later (from step 7): move `formatBytes`, `fitImage` and `typingLabel` from
+  chat-ui into chat-core (the kit copies them today).
+- **Existing test failures (also on the last commit, not caused by this work):**
+  `TestGalleryAudience` (decoding into a reused struct keeps the old `Viewers`) and
+  `TestChatRetention` (`"12"` as a string now gives 400 `bad_request`, the test expects 422).
+- **Dev machine: Docker's port forwarding stopped working** (host → `127.0.0.1:5434` and the
+  container IP both time out; `make test` hangs). Workaround used for the API tests: build
+  static test binaries (`CGO_ENABLED=0 go test -c -o <dir>/ ./...`) and run them in a container
+  with `--network container:chat-cms-site-db-1` and
+  `TEST_DATABASE_URL=postgres://lqz:lqz@localhost:5432/lqz?sslmode=disable`. No race detector in
+  that mode; re-run `make test` once Docker networking works again (a Docker restart is the
+  likely fix).
+- Another session is working on the API at the same time (quiet-players list:
+  `internal/chat/quiet.go`, `docs/api/agent-v1.md`). Step 5 waits for it, because it touches
+  the same handler files.
+- **Deploy preparation (phase 8, part of step 12b):** `apps/web/Dockerfile`, `apps/admin/Dockerfile`,
+  root `.dockerignore`, `.github/workflows/ci.yml` (actionlint clean; not run on GitHub yet).
+  Images built and checked from a container (pages, `/healthz`, static files, traversal 404,
+  healthy, uid 1000). Images pin Bun 1.4.5 (1.3.9 crashes the production server, see
+  DECISIONS). Still needed: domain, Dokploy services and routing, secrets, backups, uptime.
+  Progress list in `phases/08-production.md`; images in `OPERATIONS.md`.
+- **Next:** step 5 (phone sign-in handoff, `app/config`, account deletion). Then step 8 (the
+  customer app) and step 9 (agent token login, device list).
+
+## Changed 2026-12-06 — mobile apps: plan + step 1 (Expo spike on a real phone)
+
+- Owner's decisions: **two Expo apps** (customer `apps/mobile`, team `apps/mobile-admin`),
+  portfolio project to production standard, **not published to stores**, Android first, iOS
+  later, everything connected; **localhost for now**. Full plan:
+  [phases/09-mobile-plan.md](phases/09-mobile-plan.md); decision in DECISIONS.md.
+- Branch **`mobile/step-1-spike`** (not committed). `apps/mobile`: Expo SDK 58, React Native
+  0.88, React 19.3.0 (exact, as Expo requires; web keeps 19.3.1). Spike screen imports
+  `userSchema` and the `useTypingIndicators` hook from `@lqz/chat-core`.
+- `apps/mobile/metro.config.js`: React, React Native, React Query and zod always resolve to
+  the app's copy (chat-core has its own dev copies). Verified in the Android bundle's source
+  map: one React (19.3.0), one zod. `expo-doctor` still lists chat-core's React 19.3.1 as a
+  duplicate: expected, it is a test-only copy that never reaches the bundle.
+- **Running on the owner's phone** (Oppo CPH2487, Android 16): both checks green. Debug build
+  8 min the first time.
+- New: `bun run android:mobile` (build + install the debug app; once, and after native
+  changes) and `bun run dev:mobile` (`adb reverse` 8081/8080/3000/3001 + Metro).
+- Dev machine: Android SDK in `~/Android/Sdk` (platform 36, build-tools 36, emulator + Play
+  image as fallback), JDK 17 (`/usr/lib/jvm/java-17-openjdk-amd64`), env in `~/.zshrc`, udev
+  rules from `android-sdk-platform-tools-common`.
+- Unchanged and re-checked: typecheck + tests for web (26), admin (33), chat-core (103),
+  chat-ui (20); root lint (now includes mobile). Web/admin dependency versions unchanged in
+  `bun.lock`.
+- **Step 2 done: `packages/design-tokens`** (`@lqz/design-tokens`): colors, fonts, radii,
+  easing, durations, springs, distances, spacing as plain TS. `tokens.test.ts` reads
+  `packages/chat-ui/src/theme.css` and fails if any shared color, radius, easing curve or
+  font family differs (checked by changing one color: test fails, restored: passes). The web
+  still uses theme.css; nothing there changed. The spike screen uses the tokens.
+- Note: after adding a workspace package to the app, restart Metro with `--clear`.
+- **Step 3 done: chat-core is portable.** New `packages/chat-core/src/platform.ts`: API address,
+  credentials, auth headers, socket URL/creation, online/visible/focus signals, cross-tab
+  sync, storage and UUIDs behind one `ChatPlatform`; **defaults = the old browser behaviour**
+  (same-origin `/api`, cookie, `window`/`document` events, localStorage, crypto). `apiFetch`,
+  uploads (now also take React Native's `{ uri, name, type }`), `useRealtime`, `useOutbox`
+  and `OutboxStore` go through it; abort errors are recognised by name (Hermes has no
+  DOMException). The apps will call `configurePlatform()` at startup (step 7).
+- `portability.test.ts` fails if a shared module uses browser globals; web-only modules
+  (sound, notifications, mark-read, and platform.ts itself) are listed there. Checked by
+  planting `window.innerWidth` in typing.ts: test fails, removed: passes.
+- Tests: chat-core 134 (103 before + 31 new), web 26, admin 33, chat-ui 20, tokens 6;
+  typecheck all; web and admin production builds pass.
+- **Next: step 4** (API bearer sessions + CSRF/WebSocket rules), then step 5 (phone sign-in). The app can't call the API until step 4: native requests have no
+  `Origin`, so the API answers 403 today.
 
 ## Changed 2026-12-06 — glitch sweep (website + chat + inbox)
 

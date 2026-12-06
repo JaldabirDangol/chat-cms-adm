@@ -1,6 +1,7 @@
 package server
 
 import (
+	"encoding/json"
 	"net/http"
 
 	"github.com/go-chi/chi/v5"
@@ -22,14 +23,25 @@ func (a *App) agentSettings(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *App) agentSetChatRetention(w http.ResponseWriter, r *http.Request) {
+	// Months is decoded by hand so a wrong type ("12") is a 422 like any other wrong value
+	// (docs/api/settings-v1.md), not a 400 from the JSON decoder.
 	var in struct {
-		Months *int `json:"months"`
+		Months json.RawMessage `json:"months"`
 	}
 	if err := httpx.Decode(w, r, &in); err != nil {
 		a.fail(w, r, err)
 		return
 	}
-	s, err := a.Settings.SetChatRetention(r.Context(), currentUser(r), in.Months)
+	var months *int
+	if len(in.Months) > 0 && string(in.Months) != "null" {
+		var m int
+		if err := json.Unmarshal(in.Months, &m); err != nil {
+			a.fail(w, r, httpx.Validation("months must be 3, 6, 12, 24 or null."))
+			return
+		}
+		months = &m
+	}
+	s, err := a.Settings.SetChatRetention(r.Context(), currentUser(r), months)
 	if err != nil {
 		a.fail(w, r, err)
 		return

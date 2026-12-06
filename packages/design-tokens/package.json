@@ -1,0 +1,21 @@
+{
+  "name": "@lqz/design-tokens",
+  "private": true,
+  "type": "module",
+  "description": "Brand tokens (colors, type, radii, motion) as plain TypeScript for the mobile apps. The website's source stays packages/chat-ui/src/theme.css; a test keeps both in step. No dependencies, no build step.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "test": "bun test",
+    "typecheck": "tsc --noEmit",
+    "format": "biome format",
+    "lint": "biome lint",
+    "check": "biome check"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.4.5",
+    "@types/bun": "^1.4.5",
+    "typescript": "^6.0.2"
+  }
+}

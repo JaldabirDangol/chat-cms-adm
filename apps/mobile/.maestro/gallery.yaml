@@ -1,0 +1,21 @@
+# Gallery tab: shows photos (category chips) or the CMS empty text; the viewer opens and
+# closes.
+appId: com.lqz.customer
+---
+- runFlow: sign-in.yaml
+- tapOn: "Gallery"
+- extendedWaitUntil:
+    visible: "All · .*|No photos yet"
+    timeout: 15000
+- runFlow:
+    when:
+      visible: "All · .*"
+    commands:
+      - tapOn:
+          id: ".*"
+          text: "Photo|.+"
+          below: "All · .*"
+          index: 0
+      - assertVisible: "Close"
+      - tapOn: "Close"
+      - assertVisible: "All · .*"

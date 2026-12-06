@@ -8,6 +8,7 @@ import type { ReactNode } from "react";
 import { useSite } from "#/lib/cms/useSite";
 import { navItems } from "../nav";
 import { ConnectionStatus } from "./ChatHeader";
+import { DeleteAccount } from "./DeleteAccount";
 import { YourNote } from "./YourNote";
 
 /**
@@ -134,6 +135,7 @@ export function ChatDetails({
 				>
 					{signingOut ? "Signing out…" : "Sign out"}
 				</button>
+				<DeleteAccount />
 			</div>
 		</div>
 	);

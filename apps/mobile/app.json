@@ -1,0 +1,52 @@
+{
+  "expo": {
+    "name": "Lucy's Queen Zone",
+    "slug": "lqz-customer",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "dark",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.lqz.customer"
+    },
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#140e1d",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false,
+      "package": "com.lqz.customer"
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
+    "scheme": "lqzone",
+    "backgroundColor": "#140e1d",
+    "plugins": [
+      "expo-font",
+      "expo-router",
+      "expo-secure-store",
+      "expo-web-browser",
+      "expo-image",
+      "expo-sqlite",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Choose photos to send in the chat or to use as your profile picture.",
+          "cameraPermission": "Take a photo to send in the chat.",
+          "microphonePermission": false,
+          "colors": {
+            "cropToolbarColor": "#1b1328",
+            "cropToolbarIconColor": "#f4ecdf",
+            "cropToolbarActionTextColor": "#f5c23a",
+            "cropBackButtonIconColor": "#f4ecdf",
+            "cropBackgroundColor": "#140e1d"
+          }
+        }
+      ]
+    ]
+  }
+}

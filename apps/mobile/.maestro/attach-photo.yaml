@@ -1,0 +1,23 @@
+# Attach a photo from the library, wait for the upload, send it.
+appId: com.lqz.customer
+---
+- runFlow: sign-in.yaml
+- addMedia:
+    - "fixtures/photo.png"
+- tapOn: "Attach photos or files"
+- tapOn: "Photos"
+# System photo picker: pick the newest image.
+- tapOn:
+    id: ".*icon_thumbnail.*|.*image.*"
+    index: 0
+    optional: true
+- tapOn:
+    text: "Add|Done|Select"
+    optional: true
+- extendedWaitUntil:
+    notVisible: "Uploading.*"
+    timeout: 30000
+- tapOn: "Send message"
+- extendedWaitUntil:
+    notVisible: "Sending…"
+    timeout: 15000

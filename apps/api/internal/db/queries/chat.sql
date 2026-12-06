@@ -187,3 +187,26 @@ WHERE m.conversation_id = sqlc.arg(conversation_id)
   AND (m.created_at, m.id) > (sqlc.arg(after_created_at)::timestamptz, sqlc.arg(after_id)::uuid)
 ORDER BY m.created_at ASC, m.id ASC
 LIMIT sqlc.arg(row_limit);
+
+-- name: ListQuietCustomers :many
+-- Customers whose own last message is older than the cutoff, most recently quiet first
+-- (docs/api/agent-v1.md, quiet players). Cursor = (last_message_at, id) of the previous row.
+SELECT u.id, u.name, u.email, u.avatar_url, c.id AS conversation_id,
+       q.last_at::timestamptz AS last_message_at
+FROM conversations c
+JOIN users u ON u.id = c.customer_id AND u.role = 'customer'
+CROSS JOIN LATERAL (
+    SELECT max(m.created_at) AS last_at FROM messages m
+    WHERE m.conversation_id = c.id AND m.sender_id = c.customer_id
+) q
+WHERE q.last_at < sqlc.arg(cutoff)::timestamptz
+  AND (sqlc.narg(cursor_at)::timestamptz IS NULL
+       OR (q.last_at, u.id) < (sqlc.narg(cursor_at)::timestamptz, sqlc.narg(cursor_id)::uuid))
+ORDER BY q.last_at DESC, u.id DESC
+LIMIT sqlc.arg(row_limit);
+
+-- name: CountQuietCustomers :one
+SELECT count(*)::int FROM conversations c
+JOIN users u ON u.id = c.customer_id AND u.role = 'customer'
+WHERE (SELECT max(m.created_at) FROM messages m
+       WHERE m.conversation_id = c.id AND m.sender_id = c.customer_id) < sqlc.arg(cutoff)::timestamptz;

@@ -94,7 +94,9 @@ func TestGalleryAudience(t *testing.T) {
 		t.Errorf("customer sets audience: %d", st)
 	}
 
-	// Back to everyone: Bob sees it again and the list is cleared.
+	// Back to everyone: Bob sees it again and the list is cleared ("viewers" is then left
+	// out of the JSON, so decode into a fresh value).
+	out.Photo.Viewers = nil
 	if st := agent.call("POST", path, map[string]any{"audience": "all"}, &out); st != 200 || out.Photo.Audience != "all" || out.Photo.Viewers != nil {
 		t.Fatalf("set all: %d %+v", st, out.Photo)
 	}
