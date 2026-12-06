@@ -1,6 +1,6 @@
 import { BrandBadge } from "@lqz/chat-ui/BrandBadge";
 import { createFileRoute } from "@tanstack/react-router";
-import { useRef } from "react";
+import { type CSSProperties, useRef } from "react";
 import { usePageMotion } from "#/components/PageMotion";
 import { ButtonLink, EmptyState, SectionLabel } from "#/components/ui";
 import { useSite } from "#/lib/cms/useSite";
@@ -154,15 +154,19 @@ function Offerings() {
 					</h2>
 				</div>
 
-				<ol className="mt-14 grid gap-x-8 gap-y-12 md:grid-cols-[repeat(auto-fit,minmax(15rem,1fr))]">
+				<ol
+					className="mt-14 grid gap-x-8 gap-y-12 md:grid-cols-[repeat(auto-fit,minmax(15rem,1fr))] lg:grid-cols-[repeat(var(--steps),minmax(0,1fr))]"
+					style={{ "--steps": steps.items.length } as CSSProperties}
+				>
 					{steps.items.map((o, i) => (
 						<li
 							key={o.id}
 							data-reveal-item
 							data-reel
-							className="group flex gap-5 md:flex-col"
+							className="group relative flex gap-5 md:flex-col"
 						>
 							<Reel n={i + 1} />
+							{i < steps.items.length - 1 && <ReelLink dip={i % 2 === 0} />}
 							<div>
 								<h3 className="font-display text-2xl font-bold tracking-[-0.015em] sm:text-[1.75rem]">
 									{o.title}
@@ -176,6 +180,32 @@ function Offerings() {
 				</ol>
 			</div>
 		</section>
+	);
+}
+
+/**
+ * Curve from one reel to the next, alternating U and ∩ so the row reads as a
+ * wave. Only on lg, where all steps sit on one row; it spans the rest of the
+ * column plus the 2rem gap (gap-x-8) up to the next reel.
+ */
+function ReelLink({ dip }: { dip: boolean }) {
+	return (
+		<svg
+			aria-hidden="true"
+			viewBox="0 0 100 40"
+			preserveAspectRatio="none"
+			className="pointer-events-none absolute top-0 left-[calc(3.5rem+0.75rem)] hidden h-[4.5rem] w-[calc(100%-3.5rem+2rem-1.5rem)] overflow-visible text-accent/60 lg:block"
+		>
+			<path
+				d={dip ? "M0 20 Q50 60 100 20" : "M0 10 Q50 -30 100 10"}
+				fill="none"
+				stroke="currentColor"
+				strokeWidth="2"
+				strokeLinecap="round"
+				strokeDasharray="2 7"
+				vectorEffect="non-scaling-stroke"
+			/>
+		</svg>
 	);
 }
 
