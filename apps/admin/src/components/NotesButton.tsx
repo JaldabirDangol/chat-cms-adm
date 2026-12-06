@@ -60,7 +60,9 @@ export function NotesButton({ conversation }: { conversation: Conversation }) {
 							close(true);
 						}
 					}}
-					className="pop-in absolute top-full right-0 z-40 mt-2 max-h-[min(36rem,calc(100dvh-6rem))] w-[min(22rem,calc(100vw-1.5rem))] overflow-y-auto rounded-md border border-line-strong bg-surface p-4 shadow-2xl shadow-black/50"
+					// Phones: pinned to the screen under the header (the button isn't at the right
+					// edge, so a panel anchored to it ran off the left side). sm+: under the button.
+					className="pop-in fixed inset-x-3 top-[3.75rem] z-40 max-h-[calc(100dvh-4.5rem)] overflow-y-auto rounded-md border border-line-strong bg-surface p-4 shadow-2xl shadow-black/50 sm:absolute sm:inset-x-auto sm:top-full sm:right-0 sm:mt-2 sm:max-h-[min(36rem,calc(100dvh-6rem))] sm:w-[22rem]"
 				>
 					{profile.isPending ? (
 						<div aria-busy="true" className="space-y-3">

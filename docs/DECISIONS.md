@@ -2,6 +2,16 @@
 
 Newest first. Each entry: decision, why, consequences. Add one for every significant choice.
 
+## 2026-12-06 — Mobile: two Expo apps, Android first, portfolio, everything deployed
+Owner's decisions for phase 9: two React Native (Expo) apps in the monorepo, `apps/mobile`
+for customers and `apps/mobile-admin` for the team, on the same Go API (bearer-token sessions
+added next to cookies). Portfolio project built to production standard, **not published to
+any store**; no real money involved. Android first (APKs from EAS on GitHub Releases), iOS
+later. Everything (website, web inbox, both apps, API) runs live and connected on one
+deployed backend, so phase 8 is done before the apps. Why Expo: reuses `@lqz/chat-core`
+(TypeScript, Zod, React Query) and gives native motion and gestures. Plan, stack and
+open questions: [phases/09-mobile-plan.md](phases/09-mobile-plan.md).
+
 ## 2026-12-06 — Admin reads game names from Mino (server function)
 The Live page's Game field suggests the website's games (owner's request). Game names live
 only in Mino, so the admin app gets the same **read-only** Mino token as the website

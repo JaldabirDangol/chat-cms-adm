@@ -108,9 +108,9 @@ function DashboardBody({ stats }: { stats: Stats }) {
 	return (
 		<>
 			<section aria-labelledby="dash-who" className="mt-8">
-				<SectionHead id="dash-who" index="01" title="Who texted us" />
+				<SectionHead id="dash-who" title="Who texted us" />
 				<div className="grid gap-px overflow-hidden rounded-md border border-line bg-line lg:grid-cols-[1.35fr_1fr]">
-					<div className="frame velvet bg-bg p-6 sm:p-8">
+					<div className="velvet bg-bg p-6 sm:p-8">
 						<PeriodFigure
 							hero
 							title="Today"
@@ -145,7 +145,7 @@ function DashboardBody({ stats }: { stats: Stats }) {
 			</section>
 
 			<section aria-labelledby="dash-now" className="mt-12">
-				<SectionHead id="dash-now" index="02" title="Right now" />
+				<SectionHead id="dash-now" title="Right now" />
 				<div className="stagger grid grid-cols-2 gap-px overflow-hidden rounded-md border border-line bg-line md:grid-cols-4">
 					<NowCell
 						label="Waiting for a reply"
@@ -180,7 +180,6 @@ function DashboardBody({ stats }: { stats: Stats }) {
 			<section aria-labelledby="dash-daily" className="mt-12">
 				<SectionHead
 					id="dash-daily"
-					index="03"
 					title="People who texted us"
 					note="Last 30 days"
 				/>
@@ -193,7 +192,6 @@ function DashboardBody({ stats }: { stats: Stats }) {
 				<section aria-labelledby="dash-hours">
 					<SectionHead
 						id="dash-hours"
-						index="04"
 						title="Busiest hours"
 						note="Customer messages · last 30 days"
 					/>
@@ -203,7 +201,7 @@ function DashboardBody({ stats }: { stats: Stats }) {
 				</section>
 
 				<section aria-labelledby="dash-reply">
-					<SectionHead id="dash-reply" index="05" title="First reply time" />
+					<SectionHead id="dash-reply" title="First reply time" />
 					<div className="rounded-md border border-line">
 						<dl className="divide-y divide-line">
 							{(
@@ -243,7 +241,6 @@ function DashboardBody({ stats }: { stats: Stats }) {
 			<section aria-labelledby="dash-team" className="mt-12">
 				<SectionHead
 					id="dash-team"
-					index="06"
 					title="Team this week"
 					note={`Since ${dayFmt.format(new Date(stats.week.from))}`}
 				/>
@@ -255,19 +252,16 @@ function DashboardBody({ stats }: { stats: Stats }) {
 
 function SectionHead({
 	id,
-	index,
 	title,
 	note,
 }: {
 	id: string;
-	index: string;
 	title: string;
 	note?: string;
 }) {
 	return (
 		<div className="mb-4 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
 			<h2 id={id} className="label">
-				<span aria-hidden="true">[ {index} ] </span>
 				{title}
 			</h2>
 			{note && <p className="font-mono text-[0.6875rem] text-ink-2">{note}</p>}

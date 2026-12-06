@@ -1,6 +1,6 @@
 import { BrandBadge } from "@lqz/chat-ui/BrandBadge";
-import { createFileRoute } from "@tanstack/react-router";
-import { type CSSProperties, useRef } from "react";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { type CSSProperties, useId, useRef } from "react";
 import { usePageMotion } from "#/components/PageMotion";
 import { ButtonLink, EmptyState, SectionLabel } from "#/components/ui";
 import { useSite } from "#/lib/cms/useSite";
@@ -304,39 +304,87 @@ function formatDate(day: string): string {
 
 function ClosingBand() {
 	const { closing } = useSite().home;
+	const headingId = useId();
 	return (
-		<section>
-			<div className="mx-auto max-w-7xl px-5 py-20 sm:px-8 lg:py-24">
-				<div data-parallax="18">
-					<div data-reveal="wipe" data-lights data-shine className="marquee">
-						<div
-							data-spotlight
-							className="velvet spotlight relative z-10 flex flex-col gap-8 overflow-hidden rounded-[1.1rem] border border-accent/30 bg-bg-2 p-8 sm:p-12 md:flex-row md:items-end md:justify-between"
-						>
-							<div>
-								<p data-reveal="label" className="label text-accent">
-									{closing.label}
-								</p>
-								<p
-									data-reveal="heading"
-									className="mt-4 max-w-xl font-display text-[clamp(1.75rem,4vw,2.75rem)] leading-[1.04] font-bold tracking-[-0.025em] text-balance"
+		<section aria-labelledby={headingId}>
+			<div className="mx-auto max-w-7xl px-5 py-16 sm:px-8 sm:py-20 lg:py-28">
+				<div
+					data-reveal="up"
+					data-shine
+					data-spotlight
+					className="closing-panel spotlight relative overflow-hidden rounded-lg border border-line-strong"
+				>
+					{/* Gold hairline along the top edge, drawn in on arrival. */}
+					<span
+						aria-hidden="true"
+						data-reveal="line"
+						className="absolute inset-x-0 top-0 h-px bg-[linear-gradient(90deg,transparent,rgb(245_194_58/0.55)_30%,rgb(245_194_58/0.55)_70%,transparent)]"
+					/>
+					<div className="grid gap-9 px-6 py-11 sm:px-10 sm:py-14 md:grid-cols-[minmax(0,1fr)_auto] md:items-center md:gap-14 lg:px-16 lg:py-16">
+						<div>
+							<p
+								data-reveal="label"
+								className="flex items-center gap-3 text-xs font-semibold tracking-[0.2em] text-accent uppercase"
+							>
+								<span aria-hidden="true" className="h-px w-7 bg-accent/60" />
+								{closing.label}
+							</p>
+							<h2
+								id={headingId}
+								data-reveal="heading"
+								className="mt-5 max-w-[26ch] font-display text-[clamp(2.1rem,5vw,3.6rem)] leading-[1.02] font-bold tracking-[-0.03em] text-balance"
+							>
+								{closing.heading}
+								{closing.text && (
+									<span className="mt-1.5 block font-semibold text-ink-2">
+										{closing.text}
+									</span>
+								)}
+							</h2>
+						</div>
+						<div data-magnetic="0.2" className="md:justify-self-end">
+							<Link
+								to="/chat"
+								className="btn-shine group flex min-h-14 w-full items-center justify-between gap-6 rounded-full bg-accent py-2 pr-2 pl-7 text-base font-semibold tracking-[-0.01em] text-bg shadow-[0_18px_40px_-18px_rgb(245_194_58/0.65),inset_0_1px_0_rgb(255_255_255/0.35),inset_0_-2px_0_rgb(0_0_0/0.16)] transition-[background-color,box-shadow,transform] duration-300 ease-[var(--ease-out-quart)] hover:bg-accent-hi hover:shadow-[0_22px_48px_-16px_rgb(245_194_58/0.8),inset_0_1px_0_rgb(255_255_255/0.4),inset_0_-2px_0_rgb(0_0_0/0.16)] active:scale-[0.98] md:w-auto"
+							>
+								{closing.cta}
+								<span
+									aria-hidden="true"
+									className="grid size-10 place-items-center overflow-hidden rounded-full bg-bg text-accent transition-colors duration-300 group-hover:bg-[#241933]"
 								>
-									{closing.heading}
-									{closing.text && (
-										<>
-											{" "}
-											<span className="text-ink-2">{closing.text}</span>
-										</>
-									)}
-								</p>
-							</div>
-							<div data-magnetic className="shrink-0">
-								<ButtonLink to="/chat">{closing.cta}</ButtonLink>
-							</div>
+									<ArrowIcon />
+								</span>
+							</Link>
 						</div>
 					</div>
 				</div>
 			</div>
 		</section>
+	);
+}
+
+/** Arrow that slides out right and back in from the left on hover. */
+function ArrowIcon() {
+	return (
+		<span className="relative block size-4">
+			{[
+				"transition-transform duration-300 ease-[var(--ease-out-quart)] group-hover:translate-x-7",
+				"-translate-x-7 transition-transform duration-300 ease-[var(--ease-out-quart)] group-hover:translate-x-0",
+			].map((cls) => (
+				<svg
+					key={cls}
+					aria-hidden="true"
+					viewBox="0 0 16 16"
+					fill="none"
+					stroke="currentColor"
+					strokeWidth="1.75"
+					strokeLinecap="round"
+					strokeLinejoin="round"
+					className={`absolute inset-0 size-4 ${cls}`}
+				>
+					<path d="M3 8h10M9 4l4 4-4 4" />
+				</svg>
+			))}
+		</span>
 	);
 }

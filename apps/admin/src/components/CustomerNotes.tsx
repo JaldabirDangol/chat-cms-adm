@@ -238,8 +238,11 @@ function TeamNote({
 	const by = notes.agentNoteUpdatedBy;
 	return (
 		<form onSubmit={submit} className="mt-4">
-			<label htmlFor={id} className="label mb-2 flex items-center gap-2">
-				Team note
+			<label
+				htmlFor={id}
+				className="label mb-2 flex flex-wrap items-baseline gap-x-2 gap-y-0.5"
+			>
+				<span className="whitespace-nowrap">Team note</span>
 				<span className="font-sans text-[0.6875rem] tracking-normal text-ink-2/80 normal-case">
 					private — the customer never sees it
 				</span>

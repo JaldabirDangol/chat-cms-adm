@@ -83,16 +83,24 @@ html.lenis body {
 	}
 }
 
-/* Marquee bulbs wait dim until the box scrolls into view, then light up. */
-.marquee[data-lights="off"]::before,
-.marquee[data-lights="off"]::after {
-	animation-play-state: paused;
-	opacity: 0.3;
-}
-
-.marquee[data-lights="on"]::before,
-.marquee[data-lights="on"]::after {
-	transition: opacity 400ms ease-out;
+/* Home closing call to action: plum panel lit from behind the button (gold, top
+   right) and low on the left (magenta). */
+.closing-panel {
+	background:
+		radial-gradient(
+			55% 90% at 88% 0%,
+			rgb(245 194 58 / 0.11),
+			transparent 70%
+		),
+		radial-gradient(
+			45% 80% at 0% 100%,
+			rgb(242 92 192 / 0.08),
+			transparent 70%
+		),
+		linear-gradient(180deg, #221632, var(--color-bg-2));
+	box-shadow:
+		0 40px 80px -48px rgb(0 0 0 / 0.9),
+		inset 0 1px 0 rgb(255 255 255 / 0.04);
 }
 
 /* One gold sheen across the main button when the closing band arrives. */
@@ -217,5 +225,62 @@ html.lenis body {
 
 	.live-wins > div {
 		overflow-x: auto;
+	}
+}
+
+/* Rule browser (routes/rules.tsx): switching rules glides instead of jumping. */
+.rule-indicator {
+	transition:
+		transform 420ms var(--ease-out-quart),
+		width 420ms var(--ease-out-quart),
+		height 420ms var(--ease-out-quart),
+		opacity 200ms ease;
+}
+
+.rule-card {
+	transition: height 420ms var(--ease-out-quart);
+}
+
+/* New rule content: slides in from the side it comes from, lines settling in turn. */
+.rule-in > * {
+	animation: rule-in-next 460ms var(--ease-out-quart) backwards;
+}
+
+.rule-in[data-direction="prev"] > * {
+	animation-name: rule-in-prev;
+}
+
+.rule-in > :nth-child(2) {
+	animation-delay: 50ms;
+}
+
+.rule-in > :nth-child(3) {
+	animation-delay: 100ms;
+}
+
+@keyframes rule-in-next {
+	from {
+		opacity: 0;
+		transform: translateX(24px);
+		filter: blur(4px);
+	}
+}
+
+@keyframes rule-in-prev {
+	from {
+		opacity: 0;
+		transform: translateX(-24px);
+		filter: blur(4px);
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.rule-indicator,
+	.rule-card {
+		transition: none;
+	}
+
+	.rule-in > * {
+		animation: none;
 	}
 }

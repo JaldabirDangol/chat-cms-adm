@@ -1,5 +1,12 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import type { ReactNode } from "react";
+import {
+	type CSSProperties,
+	type ReactNode,
+	type RefObject,
+	useLayoutEffect,
+	useRef,
+	useState,
+} from "react";
 import { z } from "zod";
 import { usePageMotion } from "#/components/PageMotion";
 import { ButtonLink, CrownPip, EmptyState, PageHeader } from "#/components/ui";
@@ -259,6 +266,9 @@ function GameCircle({ game, index }: { game: Game; index: number }) {
  * Titles on the left, the chosen rule on the right (titles scroll sideways above it on
  * phones). The choice lives in the URL (?rule=2) so it can be shared; the first rule
  * is open by default.
+ *
+ * Switching is animated: the highlight slides to the new title, the card stays put and
+ * eases to the new height, and the new rule slides in from the side it comes from.
  */
 function RuleBrowser({
 	rules,
@@ -272,16 +282,40 @@ function RuleBrowser({
 	const { rule: wanted } = Route.useSearch();
 	const index = wanted && wanted <= rules.length ? wanted - 1 : 0;
 	const rule = rules[index] ?? rules[0];
-	if (!rule) return null;
 	const panelId = "rule-panel";
+
+	// Which way the content slides: forward (from the right) or back (from the left).
+	const previous = useRef(index);
+	const direction = index >= previous.current ? "next" : "prev";
+	useLayoutEffect(() => {
+		previous.current = index;
+	}, [index]);
+
+	const list = useRef<HTMLOListElement>(null);
+	const indicator = useSlidingIndicator(list, index);
+	const body = useRef<HTMLDivElement>(null);
+	const height = useAnimatedHeight(body);
+
+	if (!rule) return null;
 
 	return (
 		<div className="grid gap-8 md:grid-cols-12 md:gap-10">
 			<nav aria-label={label} className="min-w-0 md:col-span-4">
 				<div className="md:sticky md:top-28">
-					<ol className="-mx-5 flex snap-x scroll-px-5 gap-2 overflow-x-auto px-5 pb-2 sm:-mx-8 sm:scroll-px-8 sm:px-8 md:scroll-px-0 md:mx-0 md:flex-col md:gap-1 md:overflow-visible md:p-0">
+					<ol
+						ref={list}
+						className="relative -mx-5 flex snap-x scroll-px-5 gap-2 overflow-x-auto px-5 pb-2 sm:-mx-8 sm:scroll-px-8 sm:px-8 md:scroll-px-0 md:mx-0 md:flex-col md:gap-1 md:overflow-visible md:p-0"
+					>
+						{/* One highlight that moves between titles. Until it has measured
+						    (and without JavaScript) the active title draws its own. */}
+						<li
+							aria-hidden="true"
+							className="rule-indicator pointer-events-none absolute top-0 left-0 rounded-full border border-accent/50 bg-surface md:rounded-xl"
+							style={indicator.style}
+						/>
 						{rules.map((r, i) => {
 							const active = i === index;
+							const ownHighlight = active && !indicator.ready;
 							return (
 								<li key={r.id} className="shrink-0 snap-start md:shrink">
 									<Link
@@ -289,16 +323,19 @@ function RuleBrowser({
 										search={{ rule: i + 1 }}
 										replace
 										resetScroll={false}
+										data-rule-index={i}
 										aria-current={active ? "page" : undefined}
 										aria-controls={panelId}
-										className={`group relative flex min-h-11 items-center gap-3 rounded-full border px-4 py-2.5 text-left transition-colors md:rounded-xl md:px-4 md:py-4 ${
-											active
+										className={`group relative flex min-h-11 items-center gap-3 rounded-full border px-4 py-2.5 text-left transition-colors duration-300 md:rounded-xl md:px-4 md:py-4 ${
+											ownHighlight
 												? "border-accent/50 bg-surface text-ink"
-												: "border-line text-ink-2 hover:text-ink md:border-transparent md:hover:bg-surface/60"
+												: active
+													? "border-transparent text-ink"
+													: "border-line text-ink-2 hover:text-ink md:border-transparent md:hover:bg-surface/60"
 										}`}
 									>
 										<span
-											className={`grid size-7 shrink-0 place-items-center rounded-full text-xs font-bold tabular-nums transition-colors ${active ? "bg-accent text-bg" : "bg-surface-2 text-ink-2"}`}
+											className={`grid size-7 shrink-0 place-items-center rounded-full text-xs font-bold tabular-nums transition-colors duration-300 ${active ? "bg-accent text-bg" : "bg-surface-2 text-ink-2"}`}
 										>
 											{i + 1}
 										</span>
@@ -314,34 +351,128 @@ function RuleBrowser({
 			</nav>
 
 			<article
-				key={rule.id}
 				id={panelId}
 				aria-live="polite"
-				className="frame view-in min-h-64 min-w-0 p-6 sm:p-10 md:col-span-8"
+				className="frame rule-card min-w-0 overflow-hidden md:col-span-8"
+				style={height === null ? undefined : { height }}
 			>
-				<p className="label">
-					Rule <span className="text-accent">{index + 1}</span> of{" "}
-					{rules.length}
-				</p>
-				<h2 className="mt-5 font-display text-[clamp(1.75rem,4vw,2.5rem)] leading-[1.05] font-bold tracking-[-0.02em]">
-					{rule.title}
-				</h2>
-				{rule.paragraphs.length > 0 && (
-					<div className="mt-8 max-w-2xl space-y-4 text-lg leading-relaxed text-ink-2 text-pretty">
-						{rule.paragraphs.map((p, j) => (
-							// biome-ignore lint/suspicious/noArrayIndexKey: paragraphs of one CMS field; order is fixed
-							<p key={`${rule.id}:${j}`} className="whitespace-pre-line">
-								{p}
-							</p>
-						))}
+				<div ref={body} className="min-h-64 p-6 sm:p-10">
+					<div key={rule.id} className="rule-in" data-direction={direction}>
+						<p className="label">
+							Rule <span className="text-accent">{index + 1}</span> of{" "}
+							{rules.length}
+						</p>
+						<h2 className="mt-5 font-display text-[clamp(1.75rem,4vw,2.5rem)] leading-[1.05] font-bold tracking-[-0.02em]">
+							{rule.title}
+						</h2>
+						{rule.paragraphs.length > 0 && (
+							<div className="mt-8 max-w-2xl space-y-4 text-lg leading-relaxed text-ink-2 text-pretty">
+								{rule.paragraphs.map((p, j) => (
+									// biome-ignore lint/suspicious/noArrayIndexKey: paragraphs of one CMS field; order is fixed
+									<p key={`${rule.id}:${j}`} className="whitespace-pre-line">
+										{p}
+									</p>
+								))}
+							</div>
+						)}
 					</div>
-				)}
-				{updatedAt && (
-					<p className="mt-10 border-t border-line pt-5 text-xs text-ink-3">
-						Rules updated {dateFormat.format(new Date(updatedAt))}
-					</p>
-				)}
+					{updatedAt && (
+						<p className="mt-10 border-t border-line pt-5 text-xs text-ink-3">
+							Rules updated {dateFormat.format(new Date(updatedAt))}
+						</p>
+					)}
+				</div>
 			</article>
 		</div>
 	);
+}
+
+/**
+ * Places the shared highlight over the active title of `list` and keeps it there when
+ * the layout changes (resize, phone ↔ desktop). The first placement doesn't animate.
+ */
+function useSlidingIndicator(
+	list: RefObject<HTMLOListElement | null>,
+	index: number,
+) {
+	const [box, setBox] = useState<{
+		x: number;
+		y: number;
+		w: number;
+		h: number;
+		animate: boolean;
+	} | null>(null);
+
+	useLayoutEffect(() => {
+		const ol = list.current;
+		if (!ol) return;
+		const place = (animate: boolean) => {
+			const link = ol.querySelector<HTMLElement>(
+				`[data-rule-index="${index}"]`,
+			);
+			if (!link) return;
+			const next = {
+				x: link.offsetLeft,
+				y: link.offsetTop,
+				w: link.offsetWidth,
+				h: link.offsetHeight,
+			};
+			setBox((prev) => ({ ...next, animate: animate && prev !== null }));
+		};
+		// A change of rule glides; the first placement doesn't.
+		place(true);
+		// Layout changes (resize, phone ↔ desktop) snap. The observer also reports once
+		// right away; skip that so it doesn't cut the glide short.
+		let initial = true;
+		const observer = new ResizeObserver(() => {
+			if (initial) {
+				initial = false;
+				return;
+			}
+			place(false);
+		});
+		observer.observe(ol);
+		return () => observer.disconnect();
+	}, [list, index]);
+
+	// Bring the active title into view in the sideways strip on phones.
+	useLayoutEffect(() => {
+		const ol = list.current;
+		if (!ol || ol.scrollWidth <= ol.clientWidth) return;
+		const link = ol.querySelector<HTMLElement>(`[data-rule-index="${index}"]`);
+		if (!link) return;
+		const target = link.offsetLeft - (ol.clientWidth - link.offsetWidth) / 2;
+		const reduce = window.matchMedia(
+			"(prefers-reduced-motion: reduce)",
+		).matches;
+		ol.scrollTo({ left: target, behavior: reduce ? "auto" : "smooth" });
+	}, [list, index]);
+
+	const style: CSSProperties = box
+		? {
+				width: box.w,
+				height: box.h,
+				transform: `translate(${box.x}px, ${box.y}px)`,
+				transitionProperty: box.animate ? undefined : "none",
+			}
+		: { opacity: 0 };
+	return { ready: box !== null, style };
+}
+
+/**
+ * Height of `body`, kept in sync as its content changes, so the card around it can
+ * transition between rules of different lengths. Null until measured (natural height).
+ */
+function useAnimatedHeight(body: RefObject<HTMLDivElement | null>) {
+	const [height, setHeight] = useState<number | null>(null);
+	useLayoutEffect(() => {
+		const el = body.current;
+		if (!el) return;
+		const measure = () => setHeight(el.offsetHeight);
+		measure();
+		const observer = new ResizeObserver(measure);
+		observer.observe(el);
+		return () => observer.disconnect();
+	}, [body]);
+	return height;
 }

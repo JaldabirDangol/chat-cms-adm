@@ -23,7 +23,7 @@ about a top-up or cashout. Dark surfaces, warm gold light, a little Vegas glamou
 
 Do: deep plum surfaces, chunky confident headings, gold used for what you can press, magenta as
 a rare accent, round shapes, real imagery (the badge, game covers), one signature flourish per
-page at most (hero badge, reels, marquee).
+page at most (hero badge, reels).
 
 Avoid: lime/HUD "gaming tech" details (removed: corner ticks, `[ 01 ]` mono labels, numbered
 nav), kickers above every section, side-stripe borders, gradient text, glassmorphism, identical
@@ -68,7 +68,10 @@ Primary/secondary CTAs and chips are **pills** (`rounded-full`); bubbles 18px; c
 
 - `.frame`: framed panel (hairline, 20px radius, faint gold top light). Replaces `.ticks`.
 - `.velvet`: violet + magenta glow with grain, on a pseudo-element. Replaces `.dot-grid`.
-- `.marquee`: ring of gold bulbs that chase (closing call to action only).
+- `.closing-panel` (website): the home closing call to action. Plum gradient lit gold behind
+  the button and magenta low left, 14px radius, hairline border, gold top hairline that draws
+  in; heading + muted second line on the left, gold pill with an arrow chip on the right
+  (full width on phones). The old bulb ring (`.marquee`) was removed as too busy (owner, 2026-12-06).
 - `CrownPip` (`apps/web/src/components/ui.tsx`): small crown used as a kicker and active-nav mark.
 - `BrandBadge` (`packages/chat-ui/src/BrandBadge.tsx`): the round logo; files in each app's
   `public/brand/` (128, 360, 720 px WebP; 32/64 px favicons; 180 px touch icon).
@@ -95,8 +98,7 @@ from the owner's Nexora redesign. Code: `apps/web/src/lib/motion/`.
 - `<PageMotion>` in the root layout runs it for every page; each page calls `usePageMotion()`
   (builds after the page hydrates). Pages opt in with attributes:
   `data-reveal="label|heading|up|line|wipe"`, `data-reveal-item` (staggered batch),
-  `data-reveal-item="pop"` (scale pop, game circles), `data-parallax`, `data-lights` (marquee
-  lights on arrival), `data-shine` (one sheen over the gold button on arrival).
+  `data-reveal-item="pop"` (scale pop, game circles), `data-parallax`, `data-shine` (one sheen over the gold button on arrival).
 - Mouse only: `data-magnetic` (≤ 8 px pull), `data-spotlight` + `.spotlight` (gold glow following
   the cursor). Home step reels roll in and spin once on hover (`useReels`).
 - Header frosts once scrolled, tucks away scrolling down past 480 px, returns on scroll up or

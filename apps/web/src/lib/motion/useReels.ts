@@ -28,7 +28,7 @@ export function useReels(scope: RefObject<HTMLElement | null>) {
 
 				gsap.set(nums, { yPercent: -260, filter: "blur(2px)" });
 				ScrollTrigger.batch(items, {
-					start: "top 85%",
+					start: "clamp(top 85%)",
 					onEnter: (batch) =>
 						gsap.to(
 							batch.map((el) => el.querySelector("[data-reel-num]")),

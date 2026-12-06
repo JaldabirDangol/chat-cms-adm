@@ -147,7 +147,7 @@ export function ConversationList({
 					)}
 				</div>
 				<nav aria-label="Views">
-					<ul className="no-scrollbar flex gap-1 overflow-x-auto">
+					<ul className="flex flex-wrap gap-x-0.5">
 						{TABS.map((t) => {
 							const active = t.view === view;
 							const n = count(t.view);
@@ -157,7 +157,7 @@ export function ConversationList({
 										to="."
 										search={(prev) => ({ ...prev, view: t.view })}
 										aria-current={active ? "page" : undefined}
-										className={`inline-flex min-h-9 items-center gap-1.5 rounded-md px-2.5 text-[0.8125rem] transition-colors ${active ? "font-semibold text-accent" : "text-ink-2 hover:text-ink"}`}
+										className={`inline-flex min-h-9 items-center gap-1.5 rounded-md px-2 text-[0.8125rem] whitespace-nowrap transition-colors ${active ? "font-semibold text-accent" : "text-ink-2 hover:text-ink"}`}
 									>
 										{t.label}
 										{n !== null && (

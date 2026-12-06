@@ -532,8 +532,8 @@ function PhotoPanel({
 					</h2>
 					<p className="tabular-nums text-[0.6875rem] text-ink-2">
 						{category.photoCount}{" "}
-						{category.photoCount === 1 ? "photo" : "photos"} · drop files here
-						or
+						{category.photoCount === 1 ? "photo" : "photos"} · or drop files
+						here
 					</p>
 				</div>
 				<input

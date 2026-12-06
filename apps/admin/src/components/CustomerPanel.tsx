@@ -49,7 +49,7 @@ export function CustomerPanel({
 				)}
 				<a
 					href={`mailto:${c.email}`}
-					className="mt-0.5 text-sm text-accent-2 [overflow-wrap:anywhere] hover:underline"
+					className="inline-block py-1.5 text-sm text-accent-2 [overflow-wrap:anywhere] hover:underline"
 				>
 					{c.email}
 				</a>
@@ -57,9 +57,9 @@ export function CustomerPanel({
 
 			<Section title="Conversation">
 				<Fact label="Customer">
-					<span className="inline-flex items-center gap-1.5">
+					<span className="inline-flex items-start gap-1.5">
 						<span
-							className={`size-1.5 rounded-full ${online ? "bg-success" : "bg-ink-2"}`}
+							className={`mt-[0.5em] size-1.5 shrink-0 rounded-full ${online ? "bg-success" : "bg-ink-2"}`}
 						/>
 						{online ? "Online — chat open" : "Offline"}
 					</span>

@@ -43,6 +43,25 @@ Current focus (owner's request): **the website**.
 5. Decide Enter-to-send on mobile (currently sends).
 6. Then **phase 3 — agent inbox** ([phases/03-agent-inbox.md](phases/03-agent-inbox.md)).
 
+## Changed 2026-12-06 — glitch sweep (website + chat + inbox)
+
+- Headless-Chrome sweep of every page at 390 / 820 / 1440 (signed out, signed-in customer,
+  agent): console/page errors, sideways overflow, stuck-hidden reveals, broken images, tap
+  targets, plus screenshots checked by eye.
+- **Footer sometimes blank**: scroll reveals could miss their trigger and stay hidden. Now every
+  trigger start is `clamp()`ed (fires at max scroll), triggers re-measure when the page height
+  changes (ResizeObserver), and a safety net reveals anything on screen that is still hidden on
+  scroll end / refresh / 1.5 s after build (`useScrollReveal.ts`). Stress-tested: reload at the
+  bottom, back/forward, footer-link navigation, resizes — footer always visible.
+- Inbox: view tabs wrap instead of cutting off "Mine" (tablet); customer panel status dot and
+  "Team note" hint no longer squeezed; email link is a real tap target; dashboard "Today" card
+  no longer a rounded box inside the square grid, `[ 01 ]` labels removed (design system);
+  gallery hint no longer reads as a cut-off sentence.
+- Home closing CTA redesigned (no bulb ring); slim scrollbars, hidden on touch screens; notes
+  popover fits phones.
+- Known dev-only noise: "WebSocket is closed before the connection is established" in the
+  inbox comes from React StrictMode's double mount in dev; production opens one socket.
+
 ## Changed 2026-12-06 — live wins banner (owner's request)
 
 - Inbox: new rail item **Live** (phones: account menu): add a win (player, game, amount, free
