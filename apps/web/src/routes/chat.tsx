@@ -13,7 +13,7 @@ import {
 	ChatSkeleton,
 } from "#/components/chat/ChatStates";
 import { ChatThread } from "#/components/chat/ChatThread";
-import { site } from "#/content/site";
+import { useSite } from "#/lib/cms/useSite";
 
 const searchSchema = z.object({
 	auth_error: z.coerce.string().optional().catch(undefined),
@@ -27,6 +27,7 @@ export const Route = createFileRoute("/chat")({
 
 /** Full-viewport chat, laid out like the agent inbox (rail · thread · details). */
 function ChatPage() {
+	const site = useSite();
 	const { auth_error } = Route.useSearch();
 	return (
 		<>

@@ -1,7 +1,7 @@
 import { ChevronLeftIcon, LogoMark } from "@lqz/chat-ui/icons";
 import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
-import { site } from "#/content/site";
+import { useSite } from "#/lib/cms/useSite";
 import { ChatRail } from "./ChatRail";
 
 /**
@@ -20,6 +20,7 @@ export function ChatShell({ children }: { children: ReactNode }) {
 
 /** Phone-only top bar for screens without a thread header (sign-in, errors). */
 export function MobileBar() {
+	const site = useSite();
 	return (
 		<header className="flex h-14 shrink-0 items-center gap-2 border-b border-line pr-3 pl-1 md:hidden">
 			<Link

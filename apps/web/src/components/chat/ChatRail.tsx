@@ -5,17 +5,18 @@ import {
 	ImageIcon,
 	InfoIcon,
 	LogoMark,
+	RulesIcon,
 } from "@lqz/chat-ui/icons";
 import { RailItemBody, railItemClass, railNavClass } from "@lqz/chat-ui/Rail";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useRouterState } from "@tanstack/react-router";
 import type { ReactNode } from "react";
-import { site } from "#/content/site";
 import { useSignOut } from "#/lib/chat/useSignOut";
+import { useSite } from "#/lib/cms/useSite";
 import { AccountMenu } from "./AccountMenu";
 
 type RailItem = {
-	to: "/" | "/about" | "/chat" | "/chat/gallery";
+	to: "/" | "/about" | "/rules" | "/chat" | "/chat/gallery";
 	label: string;
 	icon: ReactNode;
 };
@@ -24,12 +25,14 @@ type RailItem = {
 const items: RailItem[] = [
 	{ to: "/", label: "Home", icon: <HomeIcon /> },
 	{ to: "/about", label: "About", icon: <InfoIcon /> },
+	{ to: "/rules", label: "Rules", icon: <RulesIcon /> },
 	{ to: "/chat", label: "Chat", icon: <ChatBubbleIcon /> },
 	{ to: "/chat/gallery", label: "Gallery", icon: <ImageIcon /> },
 ];
 
 /** Navigation rail of the chat area (tablet and desktop), same look as the agent inbox. */
 export function ChatRail() {
+	const site = useSite();
 	const pathname = useRouterState({ select: (st) => st.location.pathname });
 	const me = useQuery(meQuery);
 	const { signOut, signingOut } = useSignOut();

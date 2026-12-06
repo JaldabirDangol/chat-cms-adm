@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AboutRouteImport } from './routes/about'
 import { Route as ChatRouteImport } from './routes/chat'
+import { Route as RulesRouteImport } from './routes/rules'
 import { Route as ChatGalleryRouteImport } from './routes/chat_.gallery'
 
 const IndexRoute = IndexRouteImport.update({
@@ -29,6 +30,11 @@ const ChatRoute = ChatRouteImport.update({
   path: '/chat',
   getParentRoute: () => rootRouteImport,
 } as any)
+const RulesRoute = RulesRouteImport.update({
+  id: '/rules',
+  path: '/rules',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ChatGalleryRoute = ChatGalleryRouteImport.update({
   id: '/chat_/gallery',
   path: '/chat/gallery',
@@ -39,12 +45,14 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/about': typeof AboutRoute
   '/chat': typeof ChatRoute
+  '/rules': typeof RulesRoute
   '/chat/gallery': typeof ChatGalleryRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/about': typeof AboutRoute
   '/chat': typeof ChatRoute
+  '/rules': typeof RulesRoute
   '/chat/gallery': typeof ChatGalleryRoute
 }
 export interface FileRoutesById {
@@ -52,20 +60,22 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/about': typeof AboutRoute
   '/chat': typeof ChatRoute
+  '/rules': typeof RulesRoute
   '/chat_/gallery': typeof ChatGalleryRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/about' | '/chat' | '/chat/gallery'
+  fullPaths: '/' | '/about' | '/chat' | '/rules' | '/chat/gallery'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/about' | '/chat' | '/chat/gallery'
-  id: '__root__' | '/' | '/about' | '/chat' | '/chat_/gallery'
+  to: '/' | '/about' | '/chat' | '/rules' | '/chat/gallery'
+  id: '__root__' | '/' | '/about' | '/chat' | '/rules' | '/chat_/gallery'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AboutRoute: typeof AboutRoute
   ChatRoute: typeof ChatRoute
+  RulesRoute: typeof RulesRoute
   ChatGalleryRoute: typeof ChatGalleryRoute
 }
 
@@ -92,6 +102,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ChatRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/rules': {
+      id: '/rules'
+      path: '/rules'
+      fullPath: '/rules'
+      preLoaderRoute: typeof RulesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/chat_/gallery': {
       id: '/chat_/gallery'
       path: '/chat/gallery'
@@ -106,6 +123,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AboutRoute: AboutRoute,
   ChatRoute: ChatRoute,
+  RulesRoute: RulesRoute,
   ChatGalleryRoute: ChatGalleryRoute,
 }
 export const routeTree = rootRouteImport

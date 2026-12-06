@@ -69,14 +69,22 @@
 		--tick: 10px;
 		--tick-color: var(--color-line-strong);
 		background:
-			linear-gradient(var(--tick-color), var(--tick-color)) top left / var(--tick) 1px,
-			linear-gradient(var(--tick-color), var(--tick-color)) top left / 1px var(--tick),
-			linear-gradient(var(--tick-color), var(--tick-color)) top right / var(--tick) 1px,
-			linear-gradient(var(--tick-color), var(--tick-color)) top right / 1px var(--tick),
-			linear-gradient(var(--tick-color), var(--tick-color)) bottom left / var(--tick) 1px,
-			linear-gradient(var(--tick-color), var(--tick-color)) bottom left / 1px var(--tick),
-			linear-gradient(var(--tick-color), var(--tick-color)) bottom right / var(--tick) 1px,
-			linear-gradient(var(--tick-color), var(--tick-color)) bottom right / 1px var(--tick);
+			linear-gradient(var(--tick-color), var(--tick-color)) top left /
+			var(--tick) 1px,
+			linear-gradient(var(--tick-color), var(--tick-color)) top left / 1px
+			var(--tick),
+			linear-gradient(var(--tick-color), var(--tick-color)) top right /
+			var(--tick) 1px,
+			linear-gradient(var(--tick-color), var(--tick-color)) top right / 1px
+			var(--tick),
+			linear-gradient(var(--tick-color), var(--tick-color)) bottom left /
+			var(--tick) 1px,
+			linear-gradient(var(--tick-color), var(--tick-color)) bottom left / 1px
+			var(--tick),
+			linear-gradient(var(--tick-color), var(--tick-color)) bottom right /
+			var(--tick) 1px,
+			linear-gradient(var(--tick-color), var(--tick-color)) bottom right / 1px
+			var(--tick);
 		background-repeat: no-repeat;
 	}
 
@@ -91,7 +99,10 @@
 		position: absolute;
 		inset: 0;
 		z-index: -1;
-		background-image: radial-gradient(rgb(255 255 255 / 0.1) 1px, transparent 1px);
+		background-image: radial-gradient(
+			rgb(255 255 255 / 0.1) 1px,
+			transparent 1px
+		);
 		background-size: 22px 22px;
 		mask-image: radial-gradient(ellipse at center, black 40%, transparent 85%);
 	}
@@ -211,7 +222,8 @@
 }
 
 .skeleton {
-	background: linear-gradient(
+	background:
+		linear-gradient(
 			90deg,
 			var(--color-surface) 25%,
 			rgb(255 255 255 / 0.06) 50%,

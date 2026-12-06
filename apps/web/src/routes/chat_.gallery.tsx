@@ -14,7 +14,7 @@ import { z } from "zod";
 import { ChatGate } from "#/components/chat/ChatGate";
 import { ChatShell } from "#/components/chat/ChatShell";
 import { EmptyState } from "#/components/ui";
-import { site } from "#/content/site";
+import { pageTitle, useSite } from "#/lib/cms/useSite";
 
 const searchSchema = z.object({
 	category: z.string().max(64).optional().catch(undefined),
@@ -23,9 +23,9 @@ const searchSchema = z.object({
 
 export const Route = createFileRoute("/chat_/gallery")({
 	validateSearch: searchSchema,
-	head: () => ({
+	head: ({ matches }) => ({
 		meta: [
-			{ title: `Gallery — ${site.name}` },
+			{ title: pageTitle("Gallery", matches) },
 			// Needs a signed-in customer: nothing for search engines here.
 			{ name: "robots", content: "noindex" },
 		],
@@ -54,6 +54,7 @@ function GalleryPage() {
 }
 
 function Gallery() {
+	const site = useSite();
 	const { category } = Route.useSearch();
 	const categories = useQuery({
 		queryKey: galleryKeys.categories,
@@ -172,6 +173,7 @@ function Photos({
 	categoryId: string | null;
 	names: Map<string, string>;
 }) {
+	const site = useSite();
 	const photos = useInfiniteQuery({
 		queryKey: galleryKeys.photos(categoryId),
 		queryFn: ({ pageParam, signal }) =>

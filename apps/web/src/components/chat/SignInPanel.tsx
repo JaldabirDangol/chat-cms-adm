@@ -2,7 +2,7 @@ import type { AuthConfig } from "@lqz/chat-core/api/schemas";
 import { googleStartHref } from "@lqz/chat-core/chat/urls";
 import { SupportAvatar } from "@lqz/chat-ui/Avatar";
 import { GoogleSignIn } from "@lqz/chat-ui/GoogleSignIn";
-import { site } from "#/content/site";
+import { useSite } from "#/lib/cms/useSite";
 import { ShellBody } from "./ChatShell";
 
 export function SignInPanel({
@@ -15,6 +15,7 @@ export function SignInPanel({
 	/** Where Google sign-in returns to. */
 	redirect?: string;
 }) {
+	const site = useSite();
 	const { signIn } = site.chat;
 	return (
 		<ShellBody>

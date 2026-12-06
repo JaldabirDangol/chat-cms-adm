@@ -1,9 +1,10 @@
 import { Link } from "@tanstack/react-router";
-import { site } from "#/content/site";
+import { useSite } from "#/lib/cms/useSite";
 import { Logo } from "./Logo";
 import { navItems } from "./nav";
 
 export function SiteFooter({ className = "" }: { className?: string }) {
+	const site = useSite();
 	const year = new Date().getFullYear();
 	return (
 		<footer className={`border-t border-line bg-bg-2 ${className}`}>

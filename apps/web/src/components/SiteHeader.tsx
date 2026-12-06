@@ -1,9 +1,11 @@
 import { Link, useRouterState } from "@tanstack/react-router";
 import { useEffect, useId, useState } from "react";
+import { useSite } from "#/lib/cms/useSite";
 import { Logo } from "./Logo";
 import { navItems, pad } from "./nav";
 
 export function SiteHeader() {
+	const site = useSite();
 	const [open, setOpen] = useState(false);
 	const menuId = useId();
 	const pathname = useRouterState({ select: (s) => s.location.pathname });
@@ -27,7 +29,7 @@ export function SiteHeader() {
 	return (
 		<header className="sticky top-0 z-40 border-b border-line bg-bg/85 backdrop-blur-md">
 			<div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-5 sm:px-8">
-				<Link to="/" aria-label="Lucy Queen Zone — home" className="rounded-md">
+				<Link to="/" aria-label={`${site.name} — home`} className="rounded-md">
 					<Logo />
 				</Link>
 
@@ -95,7 +97,7 @@ export function SiteHeader() {
 							</li>
 						))}
 					</ul>
-					<p className="label mt-auto">Lucy Queen Zone</p>
+					<p className="label mt-auto">{site.name}</p>
 				</nav>
 			</div>
 		</header>

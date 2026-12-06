@@ -7,3 +7,16 @@
 
 /* Shared packages are TypeScript source: let Tailwind see their classes. */
 @source "../../../packages/chat-ui/src";
+
+/* Rules & Games: game circles pop in one after another (--i = index). */
+@keyframes game-pop {
+	from {
+		opacity: 0;
+		transform: translateY(12px) scale(0.88);
+	}
+}
+
+.game-in {
+	animation: game-pop 620ms var(--ease-out-quart) both;
+	animation-delay: calc(var(--i, 0) * 50ms);
+}

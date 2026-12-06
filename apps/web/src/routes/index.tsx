@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { LogoMark } from "#/components/Logo";
 import { pad } from "#/components/nav";
 import { ButtonLink, EmptyState, SectionLabel } from "#/components/ui";
-import { site } from "#/content/site";
+import { useSite } from "#/lib/cms/useSite";
 
 export const Route = createFileRoute("/")({ component: Home });
 
@@ -19,7 +19,8 @@ function Home() {
 }
 
 function Hero() {
-	const { hero } = site;
+	const site = useSite();
+	const { hero } = site.home;
 	return (
 		<section className="relative overflow-hidden border-b border-line">
 			<div className="mx-auto grid max-w-7xl gap-12 px-5 pt-14 pb-16 sm:px-8 sm:pt-20 lg:grid-cols-12 lg:gap-8 lg:pt-28 lg:pb-24">
@@ -45,9 +46,9 @@ function Hero() {
 						{hero.text}
 					</p>
 					<div className="mt-10 flex flex-wrap gap-3">
-						<ButtonLink to="/chat">Start a top-up</ButtonLink>
+						<ButtonLink to="/chat">{hero.primaryCta}</ButtonLink>
 						<ButtonLink to="/about" variant="ghost">
-							About us
+							{hero.secondaryCta}
 						</ButtonLink>
 					</div>
 				</div>
@@ -60,6 +61,7 @@ function Hero() {
 
 /** Decorative brand emblem: crown in a HUD frame. Carries no information. */
 function HeroEmblem() {
+	const { shortName } = useSite();
 	return (
 		<div
 			aria-hidden="true"
@@ -70,7 +72,7 @@ function HeroEmblem() {
 					<div className="absolute inset-[14%] rounded-full border border-dashed border-line" />
 					<LogoMark className="relative size-[42%] text-accent drop-shadow-[0_0_24px_rgb(215_255_69/0.25)]" />
 				</div>
-				<span className="label absolute top-4 left-4">LQZ</span>
+				<span className="label absolute top-4 left-4">{shortName}</span>
 				<span className="label absolute top-4 right-4">Zone</span>
 				<span className="label absolute bottom-4 left-4">N°01</span>
 				<span className="absolute right-4 bottom-4 h-px w-16 bg-accent" />
@@ -82,20 +84,21 @@ function HeroEmblem() {
 }
 
 function Intro() {
-	const { intro } = site;
+	const { intro } = useSite().home;
 	return (
 		<section className="border-b border-line">
 			<div className="mx-auto grid max-w-7xl gap-8 px-5 py-20 sm:px-8 md:grid-cols-12 lg:py-28">
 				<div className="md:col-span-4">
-					<SectionLabel index="01">The zone</SectionLabel>
+					<SectionLabel index="01">{intro.label}</SectionLabel>
 				</div>
 				<div className="md:col-span-8">
 					<h2 className="font-display text-[clamp(1.9rem,4.5vw,3.25rem)] leading-[1.05] font-medium tracking-[-0.025em] text-balance">
 						{intro.heading}
 					</h2>
 					<div className="mt-8 grid gap-6 text-ink-2 sm:grid-cols-2">
-						{intro.body.map((p) => (
-							<p key={p} className="leading-relaxed">
+						{intro.body.map((p, i) => (
+							// biome-ignore lint/suspicious/noArrayIndexKey: text split from one CMS field; order is fixed
+							<p key={i} className="leading-relaxed">
 								{p}
 							</p>
 						))}
@@ -107,22 +110,23 @@ function Intro() {
 }
 
 function Offerings() {
+	const { steps } = useSite().home;
 	return (
 		<section className="border-b border-line bg-bg-2">
 			<div className="mx-auto max-w-7xl px-5 py-20 sm:px-8 lg:py-28">
 				<div className="flex flex-wrap items-end justify-between gap-6">
 					<div>
-						<SectionLabel index="02">How it works</SectionLabel>
+						<SectionLabel index="02">{steps.label}</SectionLabel>
 						<h2 className="mt-5 font-display text-[clamp(1.9rem,4.5vw,3.25rem)] leading-[1.05] font-medium tracking-[-0.025em]">
-							Top-ups in four steps.
+							{steps.heading}
 						</h2>
 					</div>
 				</div>
 
 				<ol className="mt-12 border-t border-line">
-					{site.offerings.map((o, i) => (
+					{steps.items.map((o, i) => (
 						<li
-							key={o.title}
+							key={o.id}
 							className="group relative grid grid-cols-[3rem_1fr] gap-x-4 gap-y-2 border-b border-line py-7 sm:grid-cols-[4rem_1fr_1.4fr] sm:items-baseline sm:gap-x-8 sm:py-9"
 						>
 							<span className="absolute inset-y-0 left-0 w-px origin-top scale-y-0 bg-accent transition-transform duration-300 group-hover:scale-y-100" />
@@ -144,34 +148,43 @@ function Offerings() {
 }
 
 function Updates() {
+	const { updates } = useSite().home;
 	return (
 		<section className="border-b border-line">
 			<div className="mx-auto grid max-w-7xl gap-10 px-5 py-20 sm:px-8 md:grid-cols-12 lg:py-28">
 				<div className="md:col-span-4">
-					<SectionLabel index="03">From the zone</SectionLabel>
+					<SectionLabel index="03">{updates.label}</SectionLabel>
 					<h2 className="mt-5 font-display text-3xl font-medium tracking-tight">
-						Latest updates
+						{updates.heading}
 					</h2>
 				</div>
 				<div className="md:col-span-8">
-					{site.updates.length === 0 ? (
-						<EmptyState
-							title="Updates land here."
-							text="News, events and announcements will show up here as soon as they are published."
-						/>
+					{updates.items.length === 0 ? (
+						<EmptyState title={updates.emptyTitle} text={updates.emptyText} />
 					) : (
 						<ul className="border-t border-line">
-							{site.updates.map((u) => (
-								<li key={u.title} className="border-b border-line py-6">
-									<time className="label" dateTime={u.publishedAt}>
-										{new Date(u.publishedAt).toLocaleDateString("en", {
-											dateStyle: "medium",
-										})}
+							{updates.items.map((u) => (
+								<li key={u.id} className="border-b border-line py-6">
+									<time className="label" dateTime={u.date}>
+										{formatDate(u.date)}
 									</time>
 									<h3 className="mt-2 font-display text-xl font-medium">
-										{u.title}
+										{u.link ? (
+											<a
+												href={u.link}
+												target="_blank"
+												rel="noopener noreferrer nofollow"
+												className="hover:text-accent"
+											>
+												{u.title}
+											</a>
+										) : (
+											u.title
+										)}
 									</h3>
-									<p className="mt-2 text-ink-2">{u.summary}</p>
+									<p className="mt-2 whitespace-pre-line text-ink-2">
+										{u.summary}
+									</p>
 								</li>
 							))}
 						</ul>
@@ -182,19 +195,37 @@ function Updates() {
 	);
 }
 
+// Dates are calendar days (YYYY-MM-DD); format in UTC so server and browser agree.
+const dateFormat = new Intl.DateTimeFormat("en-GB", {
+	day: "numeric",
+	month: "short",
+	year: "numeric",
+	timeZone: "UTC",
+});
+function formatDate(day: string): string {
+	const d = new Date(`${day}T00:00:00Z`);
+	return Number.isNaN(d.getTime()) ? day : dateFormat.format(d);
+}
+
 function ClosingBand() {
+	const { closing } = useSite().home;
 	return (
 		<section>
 			<div className="mx-auto max-w-7xl px-5 py-20 sm:px-8 lg:py-24">
 				<div className="ticks flex flex-col gap-8 p-8 sm:p-12 md:flex-row md:items-end md:justify-between">
 					<div>
-						<p className="label">Need a hand?</p>
+						<p className="label">{closing.label}</p>
 						<p className="mt-4 max-w-xl font-display text-[clamp(1.75rem,4vw,2.75rem)] leading-[1.05] font-medium tracking-[-0.02em]">
-							Real people, real answers.{" "}
-							<span className="text-ink-2">Message the team in the chat.</span>
+							{closing.heading}
+							{closing.text && (
+								<>
+									{" "}
+									<span className="text-ink-2">{closing.text}</span>
+								</>
+							)}
 						</p>
 					</div>
-					<ButtonLink to="/chat">Open chat</ButtonLink>
+					<ButtonLink to="/chat">{closing.cta}</ButtonLink>
 				</div>
 			</div>
 		</section>

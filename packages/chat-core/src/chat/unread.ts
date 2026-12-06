@@ -3,7 +3,7 @@ import type { Message } from "../api/schemas";
 export const CHAT_TITLE = "Chat — Lucy Queen Zone";
 export const PREVIEW_LENGTH = 120;
 
-/** Messages that should count as unread / notify: from the other side, tab hidden. */
+/** Messages that should count as unread / notify: from the other side, while the user is away (tab hidden or window unfocused). */
 export function notifiable(
 	fresh: readonly Message[],
 	myId: string,

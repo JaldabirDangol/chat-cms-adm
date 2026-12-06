@@ -9,7 +9,7 @@ Phases are defined in [PLAN.md](PLAN.md) and detailed in [phases/](phases/).
 
 | Feature | Phase | Status | Notes |
 |---|---|---|---|
-| Home page (hero, intro, how it works, updates, closing CTA) | 1 | ✅ | Draft copy in `apps/web/src/content/site.ts` |
+| Home page (hero, intro, how it works, updates, closing CTA) | 1 | ✅ | Copy from Mino; updates can have a link |
 | About page | 1 | ✅ | |
 | Contact page | 1 | ➖ | Replaced by the Chat page — support happens in chat |
 | Chat page (`/chat`) | 2 | ✅ | Full page under the site header (no side column, no footer), like the inbox |
@@ -18,7 +18,8 @@ Phases are defined in [PLAN.md](PLAN.md) and detailed in [phases/](phases/).
 | Logo / brand mark | 1 | ✅ | Crown mark, designed by us (no existing assets) |
 | Footer | 1 | ✅ | |
 | 404 page, skip link | 1 | ✅ | |
-| CMS-powered content (Mino) | 7 | ⬜ | Content model decided later |
+| Rules & Games page (`/rules`, tabs; games grid with pictures) | 7 | ✅ | 15 sample games until the owner adds the real ones; From Mino (`rule` type), in nav, footer and chat rail; empty / unavailable states; [api/cms-v1.md](api/cms-v1.md) |
+| CMS-powered content (Mino) | 7 | ✅ | All copy (site info, home, about, rules, gallery/chat texts, steps, values, updates, chat notes, contact channels) — [api/cms-v1.md](api/cms-v1.md) |
 | Persistent chat launcher on every page | 3 | ✅ | Floating link to `/chat` with unread badge; expandable panel not built |
 | SEO meta, sitemap, Open Graph | 8 | ⬜ | |
 
@@ -52,8 +53,9 @@ Phases are defined in [PLAN.md](PLAN.md) and detailed in [phases/](phases/).
 | Message timestamps, day separators, grouping | 2 | ✅ | |
 | Connection status (online / reconnecting / offline) | 2 | ✅ | Connection, not agent presence |
 | Unread count in tab title | 2 | ✅ | |
-| New-message sound (Messenger style) | 4 | ✅ | Soft two-note chime (Web Audio, no file). Plays for the other side's messages unless you're looking at that conversation; max one per 1.2 s; on/off switch remembered per browser (header speaker on the website, account menu in the inbox) |
-| Browser notifications while tab is open but hidden | 2 | 🟡 | Logic unit-tested; not yet checked in a real browser |
+| New-message sound (Messenger style) | 4 | ✅ | Two-note chime (Web Audio, no file); max one per 1.2 s; on/off switch remembered per browser (chat details panel on the website, account menu in the inbox). **Customers:** louder chime (gain 0.5 vs 0.12) for every team message, on any page of the site, looking or not. **Agents:** soft chime unless they're looking at that conversation |
+| Customer reply alerts on every page | 4 | 🟡 | Signed-in customers keep a socket on Home/About/Rules etc. (`ChatAlerts`): team reply → loud chime + system notification (click → /chat) + launcher badge refresh. Not yet checked in a real browser |
+| Browser notifications while tab is open but hidden or unfocused (or on another site page) | 2 | 🟡 | Logic unit-tested; not yet checked in a real browser |
 | Full-screen mobile chat, safe-area + keyboard handling | 2 | ✅ | |
 | Typing indicators | 3 | ✅ | Both directions, ephemeral |
 | Online/offline presence of agents | 3 | ✅ | “Support online / away” in the chat header |

@@ -14,6 +14,7 @@
 | [architecture/DATA_MODEL.md](architecture/DATA_MODEL.md) | Database now and per phase |
 | [api/chat-v1.md](api/chat-v1.md) | Chat API contract (source of truth for web ↔ api) |
 | [api/profile-v1.md](api/profile-v1.md) | Profile picture: upload, remove, serve |
+| [api/cms-v1.md](api/cms-v1.md) | What the website reads from Mino (content types, token, fallback) |
 
 | Standards | |
 |---|---|

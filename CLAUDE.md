@@ -32,6 +32,7 @@ docker compose up -d db          # dev database
 bun run dev:all                  # API + website + agent inbox together (Ctrl+C stops all)
 bun run dev:api                  # API :8080 (uses apps/api/.env or .env.example)
 bun dev                          # website :3000, proxies /api (+ WebSocket) to :8080
+bun run dev:mino                 # Mino CMS http://127.0.0.1:1338/admin (native; site `lqz`)
 bun run dev:admin                # agent inbox http://127.0.0.1:3001 (localhost:3001 redirects there;
                                  # the API only accepts ADMIN_URL=http://127.0.0.1:3001 as admin origin)
 cd apps/web && bun test && bun run typecheck && bun run check && bun run build

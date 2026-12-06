@@ -93,6 +93,28 @@ The business is support; chat is the contact channel. No contact form.
 No brand assets existed; we designed a crown mark + wordmark. Site copy is draft until the
 owner provides real details.
 
+## 2026-12-06 — All website copy from Mino, no code fallback
+Owner's request. `apps/web/src/content/site.ts` is gone; its draft copy became the Mino seed
+(`scripts/cms/seed.json`). One root loader fetches every page type (30 s server cache,
+last-good on failure). With no content at all the site shows "could not be loaded" rather than
+stale code copy, so there is only one source of truth. Content types are kept as files
+(`scripts/cms/content-types.json` + `setup.ts`) so production Mino can be set up the same way.
+Stays in code: nav labels, logo artwork, system/error messages, chat controls.
+
+## 2026-12-06 — Mino runs natively in dev, in a `mino` schema of the dev database
+Docker networking is broken on the dev machine (kernel 7.0), so the Docker Mino on :1337 is
+unreachable. `scripts/mino-dev.sh` (`bun run dev:mino`) builds Mino from its repo into `.mino/`
+(git-ignored) and runs it on **127.0.0.1:1338** with `search_path=mino` in the API's dev
+database, because the `lqz` role cannot create databases. Mino's tables stay separate from
+ours (own schema, own `schema_migrations`). Production keeps the plan: Mino as its own service
+with its own database. No new dependencies.
+
+## 2026-12-06 — Rules page content from Mino, plain text
+First page backed by Mino (owner's request). Collection type `rule` (title, details, position),
+read server-side with a read-only token, Zod-validated, last-good fallback. Long Text instead
+of Rich Text so the website never renders CMS HTML. Contract: [api/cms-v1.md](api/cms-v1.md).
+Vite loads only `MINO_*` from `apps/web/.env` into `process.env` for server functions.
+
 ## 2026-12-05 — WebSocket library: `coder/websocket`
 Small, maintained, context-aware. Native `WebSocket` on the client (no socket library).
 

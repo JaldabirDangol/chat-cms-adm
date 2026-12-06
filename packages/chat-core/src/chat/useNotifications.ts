@@ -16,6 +16,37 @@ function readPermission(): PermissionState {
 	return Notification.permission;
 }
 
+/**
+ * One system notification for `message` (needs granted permission; returns
+ * false otherwise). `tag` collapses repeats for the same conversation.
+ */
+export function showMessageNotification(
+	message: Message,
+	{
+		title,
+		icon = "/favicon.svg",
+		onClick,
+	}: { title: string; icon?: string; onClick?: () => void },
+): boolean {
+	if (readPermission() !== "granted") return false;
+	try {
+		const n = new Notification(title, {
+			body: previewText(messageSummary(message)),
+			tag: message.conversationId || "lqz-chat",
+			icon,
+		});
+		n.onclick = () => {
+			window.focus();
+			onClick?.();
+			n.close();
+		};
+		return true;
+	} catch {
+		// Some mobile browsers only allow notifications from a service worker.
+		return false;
+	}
+}
+
 type Options = {
 	/** Tab title without the count. */
 	baseTitle?: string;
@@ -60,6 +91,13 @@ export function useNotifications(
 		if (visible) setUnread(0);
 	}, [visible]);
 
+	// Arrivals while the window was unfocused count too; looking again clears them.
+	useEffect(() => {
+		const onFocus = () => setUnread(0);
+		window.addEventListener("focus", onFocus);
+		return () => window.removeEventListener("focus", onFocus);
+	}, []);
+
 	const shown = count ?? unread;
 	useEffect(() => {
 		const previous = document.title;
@@ -74,26 +112,16 @@ export function useNotifications(
 		(messages: readonly Message[], onClick?: () => void) => {
 			if (messages.length === 0) return;
 			setUnread((n) => n + messages.length);
-			if (readPermission() !== "granted") return;
 			const last = messages[messages.length - 1];
 			if (!last) return;
-			try {
-				const n = new Notification(
-					senderTitle || last.sender.name || fallbackTitle,
-					{
-						body: previewText(messageSummary(last)),
-						tag: conversationId ?? last.conversationId ?? "lqz-chat",
-						icon,
-					},
-				);
-				n.onclick = () => {
-					window.focus();
-					onClick?.();
-					n.close();
-				};
-			} catch {
-				// Some mobile browsers only allow notifications from a service worker.
-			}
+			showMessageNotification(
+				conversationId ? { ...last, conversationId } : last,
+				{
+					title: senderTitle || last.sender.name || fallbackTitle,
+					icon,
+					onClick,
+				},
+			);
 		},
 		[conversationId, fallbackTitle, senderTitle, icon],
 	);

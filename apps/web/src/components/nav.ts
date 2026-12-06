@@ -1,11 +1,12 @@
 export type NavItem = {
-	to: "/" | "/about" | "/chat";
+	to: "/" | "/about" | "/rules" | "/chat";
 	label: string;
 };
 
 export const navItems: NavItem[] = [
 	{ to: "/", label: "Home" },
 	{ to: "/about", label: "About" },
+	{ to: "/rules", label: "Rules & Games" },
 	{ to: "/chat", label: "Chat" },
 ];
 

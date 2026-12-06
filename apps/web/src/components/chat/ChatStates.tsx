@@ -1,5 +1,5 @@
 import { SupportAvatar } from "@lqz/chat-ui/Avatar";
-import { site } from "#/content/site";
+import { useSite } from "#/lib/cms/useSite";
 import { ShellBody } from "./ChatShell";
 
 /** Placeholder until the client knows whether the user is signed in. */
@@ -95,6 +95,7 @@ export function ChatOffline({
 	onRetry: () => void;
 	retrying: boolean;
 }) {
+	const site = useSite();
 	return (
 		<ChatNotice
 			tone="error"

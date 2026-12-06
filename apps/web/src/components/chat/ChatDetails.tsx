@@ -5,7 +5,7 @@ import { SupportAvatar } from "@lqz/chat-ui/Avatar";
 import { ProfilePhoto } from "@lqz/chat-ui/ProfilePhoto";
 import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
-import { site } from "#/content/site";
+import { useSite } from "#/lib/cms/useSite";
 import { navItems } from "../nav";
 import { ConnectionStatus } from "./ChatHeader";
 import { YourNote } from "./YourNote";
@@ -40,6 +40,7 @@ export function ChatDetails({
 	onSignOut: () => void;
 	signingOut: boolean;
 }) {
+	const site = useSite();
 	return (
 		<div className="p-5">
 			<div className="flex flex-col items-center text-center">
@@ -170,7 +171,7 @@ function NotificationState({
 		<button
 			type="button"
 			onClick={onEnable}
-			title="Get a notification when the team replies while this tab is in the background"
+			title="Get a notification when the team replies — on any page of the site, or while this tab is in the background"
 			className="-my-2 min-h-11 text-xs text-accent-2 hover:underline"
 		>
 			Turn on

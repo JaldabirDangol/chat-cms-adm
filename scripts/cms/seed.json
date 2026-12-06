@@ -1,0 +1,122 @@
+{
+	"_comment": "Starting content for a fresh Mino site: the draft copy that used to live in apps/web/src/content/site.ts (2026-12-06). Only used when a type has no content yet; edit the real content in Mino. No invented facts, prices or contact details.",
+	"singles": {
+		"site-info": {
+			"name": "Lucy Queen Zone",
+			"shortName": "LQZ",
+			"tagline": "Game top-ups and support, one chat away.",
+			"description": "Lucy Queen Zone handles game top-ups and player support through one simple chat. Sign in with Google and message a real person on our team."
+		},
+		"home-page": {
+			"heroEyebrow": "Game top-ups",
+			"heroHeading": "Top up your game,\none chat away.",
+			"heroText": "Tell us your game and what you need, and a real person on the Lucy Queen Zone team takes it from there — in one chat thread you can come back to anytime.",
+			"heroPrimaryCta": "Start a top-up",
+			"heroSecondaryCta": "About us",
+			"introLabel": "The zone",
+			"introHeading": "Top-ups the way you would ask a friend.",
+			"introBody": "No complicated checkout. You message us, we confirm the details with you, and you follow every step in the same conversation.\n\nSomething did not arrive? Reply in the same thread — your order and the whole conversation are right there, for you and for us.",
+			"stepsLabel": "How it works",
+			"stepsHeading": "Top-ups in four steps.",
+			"updatesLabel": "From the zone",
+			"updatesHeading": "Latest updates",
+			"updatesEmptyTitle": "Updates land here.",
+			"updatesEmptyText": "News, events and announcements will show up here as soon as they are published.",
+			"closingLabel": "Need a hand?",
+			"closingHeading": "Real people, real answers.",
+			"closingText": "Message the team in the chat.",
+			"closingCta": "Open chat"
+		},
+		"about-page": {
+			"heading": "About the zone",
+			"lead": "Lucy Queen Zone is a game top-up service built on one idea: when a player needs something, a real person should answer.",
+			"storyLabel": "Our story",
+			"body": "Top-ups should be quick and clear, and when something goes wrong you should not have to chase anyone. So orders, questions and fixes all happen in one ongoing conversation.\n\nWe are growing step by step. As the zone grows, this page will grow with it.",
+			"valuesLabel": "What we stand for",
+			"closingHeading": "Questions about the zone?",
+			"closingCta": "Open chat"
+		},
+		"rules-page": {
+			"heading": "Rules & Games",
+			"lead": "Our rules and the games we offer. Please read the rules before you order.",
+			"listLabel": "House rules",
+			"empty": "The team has not published the rules yet. Ask us in the chat if you need anything.",
+			"closingHeading": "Not sure a rule applies to you?",
+			"closingCta": "Ask in chat",
+			"rulesTab": "Rules",
+			"gamesTab": "Games",
+			"gamesLabel": "Our games",
+			"gamesEmpty": "The team has not added the games yet. Ask us in the chat which games we offer."
+		},
+		"gallery-page": {
+			"heading": "Gallery",
+			"lead": "Photos from the Lucy Queen Zone team.",
+			"empty": "Photos appear here as soon as the team adds them."
+		},
+		"chat-page": {
+			"signInHeading": "Sign in to start chatting",
+			"signInText": "We use your Google account so your conversation stays with you. No new password needed.",
+			"emptyThread": "Say hi — tell us your game and what you need, and our team will reply here.",
+			"offlineHeading": "Chat is offline right now",
+			"offlineText": "We can’t reach the chat service at the moment. Check your connection and try again in a minute."
+		}
+	},
+	"collections": {
+		"steps": [
+			{
+				"title": "Sign in with Google",
+				"summary": "No new password to remember. One tap and you are in.",
+				"position": 1
+			},
+			{
+				"title": "Tell us what you need",
+				"summary": "Your game, your player ID and the top-up you want.",
+				"position": 2
+			},
+			{
+				"title": "Confirm with a real person",
+				"summary": "Our team checks the details with you right in the chat.",
+				"position": 3
+			},
+			{
+				"title": "Get topped up",
+				"summary": "Follow it in the thread. If anything goes wrong, you are already talking to us.",
+				"position": 4
+			}
+		],
+		"values": [
+			{
+				"title": "Players first",
+				"summary": "Decisions start with what makes getting help easier for the people playing.",
+				"position": 1
+			},
+			{
+				"title": "Straight answers",
+				"summary": "No runaround. If we can help, we will; if we cannot, we will say so.",
+				"position": 2
+			},
+			{
+				"title": "One conversation",
+				"summary": "Your history stays in one place, so you never start from zero.",
+				"position": 3
+			}
+		],
+		"chat-notes": [
+			{
+				"title": "One ongoing thread",
+				"summary": "Everything you send and every reply stays in one conversation.",
+				"position": 1
+			},
+			{
+				"title": "Real people",
+				"summary": "Replies come from our support team, not a bot.",
+				"position": 2
+			},
+			{
+				"title": "Any device",
+				"summary": "Sign in anywhere and pick up where you left off.",
+				"position": 3
+			}
+		]
+	}
+}

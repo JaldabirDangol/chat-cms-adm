@@ -4,9 +4,9 @@ import { Composer } from "@lqz/chat-ui/Composer";
 import { Drawer } from "@lqz/chat-ui/Drawer";
 import { MessageList } from "@lqz/chat-ui/MessageList";
 import { useState } from "react";
-import { site } from "#/content/site";
 import { useChat } from "#/lib/chat/useChat";
 import { useSupportName } from "#/lib/chat/useSupportName";
+import { useSite } from "#/lib/cms/useSite";
 import { ChatDetails } from "./ChatDetails";
 import { ChatHeader } from "./ChatHeader";
 import { ChatOffline, ChatSkeleton } from "./ChatStates";
@@ -118,6 +118,7 @@ export function ChatThread({
 }
 
 function EmptyThread() {
+	const site = useSite();
 	return (
 		<div className="flex flex-1 flex-col items-center justify-center px-4 py-12 text-center">
 			<div className="ticks dot-grid grid size-28 place-items-center">

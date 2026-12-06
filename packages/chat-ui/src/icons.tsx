@@ -144,6 +144,15 @@ export function InfoIcon({ className = "size-5" }: IconProps) {
 	);
 }
 
+/** A numbered list, for the Rules page. */
+export function RulesIcon({ className = "size-5" }: IconProps) {
+	return (
+		<svg {...base} className={className} aria-hidden="true">
+			<path d="M10 6h10M10 12h10M10 18h10M4 5.5h1.5V9M4 9h3M4 15.5c.4-.6 1-1 1.7-1 .8 0 1.3.5 1.3 1.2 0 1.2-3 1.8-3 3.3h3" />
+		</svg>
+	);
+}
+
 export function ImageIcon({ className = "size-5" }: IconProps) {
 	return (
 		<svg {...base} className={className} aria-hidden="true">

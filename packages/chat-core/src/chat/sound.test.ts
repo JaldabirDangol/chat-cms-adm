@@ -1,8 +1,11 @@
 import { describe, expect, test } from "bun:test";
 import {
+	CHIME_GAIN_LOUD,
+	CHIME_GAIN_SOFT,
 	parseSoundPref,
 	SOUND_MIN_GAP_MS,
 	shouldChime,
+	shouldChimeAlways,
 	throttleAllows,
 } from "./sound";
 
@@ -40,5 +43,15 @@ describe("message sound", () => {
 		expect(parseSoundPref(null)).toBe(true);
 		expect(parseSoundPref("on")).toBe(true);
 		expect(parseSoundPref("off")).toBe(false);
+	});
+
+	test("customers: every team message chimes, even while looking", () => {
+		expect(shouldChimeAlways({ fromOther: true })).toBe(true);
+		expect(shouldChimeAlways({ fromOther: false })).toBe(false);
+	});
+
+	test("customer chime is louder than the inbox chime", () => {
+		expect(CHIME_GAIN_LOUD).toBeGreaterThan(CHIME_GAIN_SOFT);
+		expect(CHIME_GAIN_LOUD).toBeLessThanOrEqual(1);
 	});
 });

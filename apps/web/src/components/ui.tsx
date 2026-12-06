@@ -18,7 +18,7 @@ export function SectionLabel({
 }
 
 type ButtonLinkProps = {
-	to: "/" | "/about" | "/chat";
+	to: "/" | "/about" | "/rules" | "/chat";
 	children: ReactNode;
 	variant?: "primary" | "ghost";
 };

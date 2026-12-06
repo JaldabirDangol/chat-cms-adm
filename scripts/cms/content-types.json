@@ -1,0 +1,650 @@
+[
+	{
+		"uid": "site-info",
+		"pluralName": "site-infos",
+		"kind": "single",
+		"displayName": "Site info",
+		"description": "Name and short texts used on every page.",
+		"draftAndPublish": false,
+		"fields": [
+			{
+				"name": "name",
+				"label": "Name",
+				"type": "string",
+				"required": true,
+				"maxLength": 80
+			},
+			{
+				"name": "shortName",
+				"label": "Short name",
+				"type": "string",
+				"required": true,
+				"maxLength": 12,
+				"description": "Shown in small labels, e.g. LQZ"
+			},
+			{
+				"name": "tagline",
+				"label": "Tagline",
+				"type": "string",
+				"required": true,
+				"maxLength": 160,
+				"description": "Under the logo in the footer"
+			},
+			{
+				"name": "description",
+				"label": "Description",
+				"type": "text",
+				"required": true,
+				"maxLength": 300,
+				"description": "Search engines and link previews"
+			}
+		]
+	},
+	{
+		"uid": "home-page",
+		"pluralName": "home-pages",
+		"kind": "single",
+		"displayName": "Home page",
+		"draftAndPublish": false,
+		"fields": [
+			{
+				"name": "heroEyebrow",
+				"label": "Hero: small label",
+				"type": "string",
+				"required": true,
+				"maxLength": 60
+			},
+			{
+				"name": "heroHeading",
+				"label": "Hero: heading",
+				"type": "text",
+				"required": true,
+				"maxLength": 200,
+				"description": "One line per line; the last line is shown dimmed"
+			},
+			{
+				"name": "heroText",
+				"label": "Hero: text",
+				"type": "text",
+				"required": true,
+				"maxLength": 600
+			},
+			{
+				"name": "heroPrimaryCta",
+				"label": "Hero: chat button",
+				"type": "string",
+				"required": true,
+				"maxLength": 40
+			},
+			{
+				"name": "heroSecondaryCta",
+				"label": "Hero: about button",
+				"type": "string",
+				"required": true,
+				"maxLength": 40
+			},
+			{
+				"name": "introLabel",
+				"label": "Intro: label",
+				"type": "string",
+				"required": true,
+				"maxLength": 40
+			},
+			{
+				"name": "introHeading",
+				"label": "Intro: heading",
+				"type": "string",
+				"required": true,
+				"maxLength": 160
+			},
+			{
+				"name": "introBody",
+				"label": "Intro: text",
+				"type": "text",
+				"required": true,
+				"maxLength": 2000,
+				"description": "Blank line = new paragraph"
+			},
+			{
+				"name": "stepsLabel",
+				"label": "Steps: label",
+				"type": "string",
+				"required": true,
+				"maxLength": 40
+			},
+			{
+				"name": "stepsHeading",
+				"label": "Steps: heading",
+				"type": "string",
+				"required": true,
+				"maxLength": 120,
+				"description": "The steps themselves are the Step entries"
+			},
+			{
+				"name": "updatesLabel",
+				"label": "Updates: label",
+				"type": "string",
+				"required": true,
+				"maxLength": 40
+			},
+			{
+				"name": "updatesHeading",
+				"label": "Updates: heading",
+				"type": "string",
+				"required": true,
+				"maxLength": 120
+			},
+			{
+				"name": "updatesEmptyTitle",
+				"label": "Updates: title when there are none",
+				"type": "string",
+				"required": true,
+				"maxLength": 120
+			},
+			{
+				"name": "updatesEmptyText",
+				"label": "Updates: text when there are none",
+				"type": "text",
+				"required": true,
+				"maxLength": 400
+			},
+			{
+				"name": "closingLabel",
+				"label": "Closing: label",
+				"type": "string",
+				"required": true,
+				"maxLength": 40
+			},
+			{
+				"name": "closingHeading",
+				"label": "Closing: heading",
+				"type": "string",
+				"required": true,
+				"maxLength": 120
+			},
+			{
+				"name": "closingText",
+				"label": "Closing: dimmed text",
+				"type": "string",
+				"maxLength": 160
+			},
+			{
+				"name": "closingCta",
+				"label": "Closing: chat button",
+				"type": "string",
+				"required": true,
+				"maxLength": 40
+			}
+		]
+	},
+	{
+		"uid": "about-page",
+		"pluralName": "about-pages",
+		"kind": "single",
+		"displayName": "About page",
+		"draftAndPublish": false,
+		"fields": [
+			{
+				"name": "heading",
+				"label": "Heading",
+				"type": "string",
+				"required": true,
+				"maxLength": 120
+			},
+			{
+				"name": "lead",
+				"label": "Lead",
+				"type": "text",
+				"required": true,
+				"maxLength": 600
+			},
+			{
+				"name": "storyLabel",
+				"label": "Story: label",
+				"type": "string",
+				"required": true,
+				"maxLength": 40
+			},
+			{
+				"name": "body",
+				"label": "Story: text",
+				"type": "text",
+				"required": true,
+				"maxLength": 4000,
+				"description": "Blank line = new paragraph"
+			},
+			{
+				"name": "valuesLabel",
+				"label": "Values: label",
+				"type": "string",
+				"required": true,
+				"maxLength": 60,
+				"description": "The values themselves are the Value entries"
+			},
+			{
+				"name": "closingHeading",
+				"label": "Closing: heading",
+				"type": "string",
+				"required": true,
+				"maxLength": 120
+			},
+			{
+				"name": "closingCta",
+				"label": "Closing: chat button",
+				"type": "string",
+				"required": true,
+				"maxLength": 40
+			}
+		]
+	},
+	{
+		"uid": "rules-page",
+		"pluralName": "rules-pages",
+		"kind": "single",
+		"displayName": "Rules & Games page",
+		"draftAndPublish": false,
+		"fields": [
+			{
+				"name": "heading",
+				"label": "Heading",
+				"type": "string",
+				"required": true,
+				"maxLength": 120
+			},
+			{
+				"name": "lead",
+				"label": "Lead",
+				"type": "text",
+				"required": true,
+				"maxLength": 600
+			},
+			{
+				"name": "listLabel",
+				"label": "List: label",
+				"type": "string",
+				"required": true,
+				"maxLength": 40,
+				"description": "The rules themselves are the Rule entries"
+			},
+			{
+				"name": "empty",
+				"label": "Text when no rules are published",
+				"type": "text",
+				"required": true,
+				"maxLength": 400
+			},
+			{
+				"name": "closingHeading",
+				"label": "Closing: heading",
+				"type": "string",
+				"required": true,
+				"maxLength": 120
+			},
+			{
+				"name": "closingCta",
+				"label": "Closing: chat button",
+				"type": "string",
+				"required": true,
+				"maxLength": 40
+			},
+			{
+				"name": "rulesTab",
+				"label": "Tab: rules",
+				"type": "string",
+				"required": true,
+				"maxLength": 30
+			},
+			{
+				"name": "gamesTab",
+				"label": "Tab: games",
+				"type": "string",
+				"required": true,
+				"maxLength": 30
+			},
+			{
+				"name": "gamesLabel",
+				"label": "Games: label",
+				"type": "string",
+				"required": true,
+				"maxLength": 40,
+				"description": "The games themselves are the Game entries"
+			},
+			{
+				"name": "gamesEmpty",
+				"label": "Text when no games are published",
+				"type": "text",
+				"required": true,
+				"maxLength": 400
+			}
+		]
+	},
+	{
+		"uid": "gallery-page",
+		"pluralName": "gallery-pages",
+		"kind": "single",
+		"displayName": "Gallery page",
+		"description": "Texts only; photos are managed in the agent inbox.",
+		"draftAndPublish": false,
+		"fields": [
+			{
+				"name": "heading",
+				"label": "Heading",
+				"type": "string",
+				"required": true,
+				"maxLength": 120
+			},
+			{
+				"name": "lead",
+				"label": "Lead",
+				"type": "text",
+				"required": true,
+				"maxLength": 600
+			},
+			{
+				"name": "empty",
+				"label": "Text when there are no photos",
+				"type": "text",
+				"required": true,
+				"maxLength": 400
+			}
+		]
+	},
+	{
+		"uid": "chat-page",
+		"pluralName": "chat-pages",
+		"kind": "single",
+		"displayName": "Chat page",
+		"draftAndPublish": false,
+		"fields": [
+			{
+				"name": "signInHeading",
+				"label": "Sign-in: heading",
+				"type": "string",
+				"required": true,
+				"maxLength": 120
+			},
+			{
+				"name": "signInText",
+				"label": "Sign-in: text",
+				"type": "text",
+				"required": true,
+				"maxLength": 600
+			},
+			{
+				"name": "emptyThread",
+				"label": "Text in a new, empty chat",
+				"type": "text",
+				"required": true,
+				"maxLength": 400
+			},
+			{
+				"name": "offlineHeading",
+				"label": "Chat offline: heading",
+				"type": "string",
+				"required": true,
+				"maxLength": 120
+			},
+			{
+				"name": "offlineText",
+				"label": "Chat offline: text",
+				"type": "text",
+				"required": true,
+				"maxLength": 600
+			}
+		]
+	},
+	{
+		"uid": "step",
+		"pluralName": "steps",
+		"kind": "collection",
+		"displayName": "Step",
+		"description": "Home page: how it works, in Position order.",
+		"draftAndPublish": true,
+		"fields": [
+			{
+				"name": "title",
+				"label": "Title",
+				"type": "string",
+				"required": true,
+				"maxLength": 120
+			},
+			{
+				"name": "summary",
+				"label": "Summary",
+				"type": "text",
+				"required": true,
+				"maxLength": 600
+			},
+			{
+				"name": "position",
+				"label": "Position",
+				"type": "number",
+				"format": "integer",
+				"required": true,
+				"min": 0,
+				"description": "Lower numbers are shown first"
+			}
+		]
+	},
+	{
+		"uid": "value",
+		"pluralName": "values",
+		"kind": "collection",
+		"displayName": "Value",
+		"description": "About page: what we stand for, in Position order.",
+		"draftAndPublish": true,
+		"fields": [
+			{
+				"name": "title",
+				"label": "Title",
+				"type": "string",
+				"required": true,
+				"maxLength": 120
+			},
+			{
+				"name": "summary",
+				"label": "Summary",
+				"type": "text",
+				"required": true,
+				"maxLength": 600
+			},
+			{
+				"name": "position",
+				"label": "Position",
+				"type": "number",
+				"format": "integer",
+				"required": true,
+				"min": 0,
+				"description": "Lower numbers are shown first"
+			}
+		]
+	},
+	{
+		"uid": "update",
+		"pluralName": "updates",
+		"kind": "collection",
+		"displayName": "Update",
+		"description": "Home page: latest updates, newest first (6 shown).",
+		"draftAndPublish": true,
+		"fields": [
+			{
+				"name": "title",
+				"label": "Title",
+				"type": "string",
+				"required": true,
+				"maxLength": 160
+			},
+			{
+				"name": "summary",
+				"label": "Summary",
+				"type": "text",
+				"required": true,
+				"maxLength": 1000
+			},
+			{
+				"name": "date",
+				"label": "Date",
+				"type": "date",
+				"required": true
+			},
+			{
+				"name": "link",
+				"label": "Link (optional)",
+				"type": "string",
+				"maxLength": 2048,
+				"description": "https:// address for “Read more”"
+			}
+		]
+	},
+	{
+		"uid": "chat-note",
+		"pluralName": "chat-notes",
+		"kind": "collection",
+		"displayName": "Chat note",
+		"description": "Chat details panel: short notes about how the chat works, in Position order.",
+		"draftAndPublish": true,
+		"fields": [
+			{
+				"name": "title",
+				"label": "Title",
+				"type": "string",
+				"required": true,
+				"maxLength": 120
+			},
+			{
+				"name": "summary",
+				"label": "Summary",
+				"type": "text",
+				"required": true,
+				"maxLength": 400
+			},
+			{
+				"name": "position",
+				"label": "Position",
+				"type": "number",
+				"format": "integer",
+				"required": true,
+				"min": 0,
+				"description": "Lower numbers are shown first"
+			}
+		]
+	},
+	{
+		"uid": "contact-channel",
+		"pluralName": "contact-channels",
+		"kind": "collection",
+		"displayName": "Contact channel",
+		"description": "Footer: other ways to reach us. Only add real ones.",
+		"draftAndPublish": true,
+		"fields": [
+			{
+				"name": "label",
+				"label": "Label",
+				"type": "string",
+				"required": true,
+				"maxLength": 40,
+				"description": "e.g. Email, WhatsApp"
+			},
+			{
+				"name": "value",
+				"label": "Shown text",
+				"type": "string",
+				"required": true,
+				"maxLength": 120
+			},
+			{
+				"name": "href",
+				"label": "Link",
+				"type": "string",
+				"required": true,
+				"maxLength": 2048,
+				"description": "https://, mailto: or tel: address"
+			},
+			{
+				"name": "position",
+				"label": "Position",
+				"type": "number",
+				"format": "integer",
+				"required": true,
+				"min": 0,
+				"description": "Lower numbers are shown first"
+			}
+		]
+	},
+	{
+		"uid": "rule",
+		"pluralName": "rules",
+		"kind": "collection",
+		"displayName": "Rule",
+		"description": "Rules shown on the website's Rules page, in Position order.",
+		"draftAndPublish": true,
+		"fields": [
+			{
+				"name": "title",
+				"label": "Title",
+				"type": "string",
+				"required": true,
+				"maxLength": 120,
+				"description": "Short headline of the rule"
+			},
+			{
+				"name": "details",
+				"label": "Details",
+				"type": "text",
+				"maxLength": 4000,
+				"description": "Plain text; blank lines start a new paragraph"
+			},
+			{
+				"name": "position",
+				"label": "Position",
+				"type": "number",
+				"format": "integer",
+				"required": true,
+				"min": 0,
+				"description": "Lower numbers are shown first"
+			}
+		]
+	},
+	{
+		"uid": "game",
+		"pluralName": "games",
+		"kind": "collection",
+		"displayName": "Game",
+		"description": "Rules & Games page: the games we offer, in Position order.",
+		"draftAndPublish": true,
+		"fields": [
+			{
+				"name": "name",
+				"label": "Name",
+				"type": "string",
+				"required": true,
+				"maxLength": 80
+			},
+			{
+				"name": "image",
+				"label": "Picture",
+				"type": "media",
+				"required": true,
+				"allowedTypes": [
+					"images"
+				],
+				"description": "Square works best (at least 600 × 600)"
+			},
+			{
+				"name": "summary",
+				"label": "Short text (optional)",
+				"type": "string",
+				"maxLength": 120
+			},
+			{
+				"name": "position",
+				"label": "Position",
+				"type": "number",
+				"format": "integer",
+				"required": true,
+				"min": 0,
+				"description": "Lower numbers are shown first"
+			}
+		]
+	}
+]

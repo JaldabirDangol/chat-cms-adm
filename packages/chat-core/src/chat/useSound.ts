@@ -1,12 +1,21 @@
 import { useCallback, useEffect, useSyncExternalStore } from "react";
 import {
+	CHIME_GAIN_SOFT,
 	installSoundUnlock,
 	parseSoundPref,
 	playChime,
 	SOUND_STORAGE_KEY,
 	type SoundContext,
 	shouldChime,
+	shouldChimeAlways,
 } from "./sound";
+
+type Options = {
+	/** Chime for every message from the other side, even while looking at it. */
+	always?: boolean;
+	/** Peak gain (see CHIME_GAIN_*). */
+	gain?: number;
+};
 
 const listeners = new Set<() => void>();
 
@@ -35,7 +44,10 @@ function subscribe(fn: () => void) {
  * across tabs). `chime(fromOther, inOpenConversation)` decides from the
  * current tab state whether to play.
  */
-export function useSound() {
+export function useSound({
+	always = false,
+	gain = CHIME_GAIN_SOFT,
+}: Options = {}) {
 	const enabled = useSyncExternalStore(subscribe, read, () => true);
 
 	useEffect(() => installSoundUnlock(), []);
@@ -49,15 +61,20 @@ export function useSound() {
 		for (const fn of listeners) fn();
 	}, []);
 
-	const chime = useCallback((ctx: Omit<SoundContext, "hidden" | "focused">) => {
-		if (!read()) return;
-		const full: SoundContext = {
-			...ctx,
-			hidden: document.visibilityState === "hidden",
-			focused: document.hasFocus(),
-		};
-		if (shouldChime(full)) playChime();
-	}, []);
+	const chime = useCallback(
+		(ctx: Omit<SoundContext, "hidden" | "focused">) => {
+			if (!read()) return;
+			const full: SoundContext = {
+				...ctx,
+				hidden: document.visibilityState === "hidden",
+				focused: document.hasFocus(),
+			};
+			if (always ? shouldChimeAlways(full) : shouldChime(full)) {
+				playChime(gain);
+			}
+		},
+		[always, gain],
+	);
 
 	return { enabled, setEnabled, chime };
 }

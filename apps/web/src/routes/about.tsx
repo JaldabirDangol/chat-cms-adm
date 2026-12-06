@@ -1,15 +1,17 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { pad } from "#/components/nav";
 import { ButtonLink, PageHeader, SectionLabel } from "#/components/ui";
-import { site } from "#/content/site";
+import { pageTitle, useSite } from "#/lib/cms/useSite";
 
 export const Route = createFileRoute("/about")({
-	head: () => ({ meta: [{ title: `About — ${site.name}` }] }),
+	head: ({ matches }) => ({
+		meta: [{ title: pageTitle("About", matches) }],
+	}),
 	component: About,
 });
 
 function About() {
-	const { about } = site;
+	const { about } = useSite();
 	return (
 		<>
 			<PageHeader
@@ -22,11 +24,12 @@ function About() {
 			<section className="border-b border-line">
 				<div className="mx-auto grid max-w-7xl gap-8 px-5 py-20 sm:px-8 md:grid-cols-12">
 					<div className="md:col-span-4">
-						<SectionLabel index="A">Our story</SectionLabel>
+						<SectionLabel index="A">{about.storyLabel}</SectionLabel>
 					</div>
 					<div className="space-y-6 text-lg leading-relaxed text-ink-2 md:col-span-7">
-						{about.body.map((p) => (
-							<p key={p}>{p}</p>
+						{about.body.map((p, i) => (
+							// biome-ignore lint/suspicious/noArrayIndexKey: text split from one CMS field; order is fixed
+							<p key={i}>{p}</p>
 						))}
 					</div>
 				</div>
@@ -34,10 +37,10 @@ function About() {
 
 			<section className="border-b border-line bg-bg-2">
 				<div className="mx-auto max-w-7xl px-5 py-20 sm:px-8">
-					<SectionLabel index="B">What we stand for</SectionLabel>
+					<SectionLabel index="B">{about.valuesLabel}</SectionLabel>
 					<dl className="mt-10 grid gap-px overflow-hidden rounded-md border border-line bg-line md:grid-cols-3">
 						{about.values.map((v, i) => (
-							<div key={v.title} className="bg-bg-2 p-7 sm:p-8">
+							<div key={v.id} className="bg-bg-2 p-7 sm:p-8">
 								<dt>
 									<span className="font-mono text-xs text-accent">
 										{pad(i + 1)}
@@ -56,9 +59,9 @@ function About() {
 			<section>
 				<div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-6 px-5 py-16 sm:px-8">
 					<p className="font-display text-2xl font-medium tracking-tight">
-						Questions about the zone?
+						{about.closingHeading}
 					</p>
-					<ButtonLink to="/chat">Open chat</ButtonLink>
+					<ButtonLink to="/chat">{about.closingCta}</ButtonLink>
 				</div>
 			</section>
 		</>

@@ -17,6 +17,7 @@ import {
 	conversationQuery,
 } from "@lqz/chat-core/chat/queries";
 import { seenMessageId } from "@lqz/chat-core/chat/receipts";
+import { CHIME_GAIN_LOUD } from "@lqz/chat-core/chat/sound";
 import { notifiable } from "@lqz/chat-core/chat/unread";
 import {
 	useDocumentVisible,
@@ -52,7 +53,8 @@ export function useChat(user: User, conversationId: string) {
 	const notifications = useNotifications(conversationId, {
 		senderTitle: supportName,
 	});
-	const sound = useSound();
+	// Customers: louder chime for every team message (owner's request).
+	const sound = useSound({ always: true, gain: CHIME_GAIN_LOUD });
 	const { chime } = sound;
 	const { notify } = notifications;
 	const typing = useTypingIndicators();
@@ -78,7 +80,10 @@ export function useChat(user: User, conversationId: string) {
 		api: customerMessages,
 		onIngest: (incoming, fresh) => {
 			reconcile(incoming);
-			notify(notifiable(fresh, user.id, document.visibilityState === "hidden"));
+			// Notify unless they're looking at this thread right now.
+			const away =
+				document.visibilityState === "hidden" || !document.hasFocus();
+			notify(notifiable(fresh, user.id, away));
 		},
 	});
 
