@@ -405,8 +405,8 @@ Signed out: a single sign-in screen. Rules & Games come from the CMS (§5.5).
 | Account | Photo (change/remove), your note for the team, sound on/off, notifications on/off (opens settings if denied), sign out, **delete account** | — |
 | Push | Agent reply when the app is in the background → tap opens Chat | permission asked **after** the first message is sent, not on launch |
 
-Live wins: the same scrolling strip as the website at the top of Chat when the team has
-switched the banner on (pauses on touch; still with reduced motion).
+Live wins: a list next to Rules and Games while the team has the banner switched on (owner,
+2026-12-07; first planned as the website's scrolling strip).
 
 Not in v1: Home/About marketing pages, payments.
 
@@ -423,8 +423,8 @@ screen (§5.7). Only features the web inbox already has; nothing new in the API 
 | Customer panel (sheet) | Google name and photo, nickname, team note, the customer's own note (read-only), online/offline, mark as scammer with reason | Same rules as web |
 | Dashboard | Today / week / month vs previous, waiting now + longest wait, daily chart, busiest hours, first-reply time | Read-only; polls every 60 s while open |
 | Gallery | Categories (create, rename, reorder, delete), upload from camera roll (several at once, per-file progress), caption / link / audience, move, delete | Phone uploads are the main reason to have this on mobile |
-| Live wins | Add (player, game, amount, text, with the same suggestions), list, delete; banner on/off | Customers see the banner in their app when it's on |
-| Settings | Chat history retention: **view only on the phone** (changing it deletes data; keep that on the web, where it asks for typed confirmation); notifications and quiet hours; signed-in devices | |
+| Live wins | Add (player, game, amount, text, with the same suggestions), list, delete; banner on/off | Customers see the list in their app when it's on |
+| Settings | Chat history retention, with the web's typed confirmation (owner, 2026-12-07; first planned view only); notifications and quiet hours; signed-in devices | |
 
 ## 7c. What each app contains
 

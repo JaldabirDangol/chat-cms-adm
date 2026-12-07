@@ -2,6 +2,14 @@
 
 Newest first. Each entry: decision, why, consequences. Add one for every significant choice.
 
+## 2026-12-07 — Opening chat files with expo-file-system
+- `expo-file-system` (SDK 58) downloads with the bearer header and opens a file in an installed
+  app (`File.preview`). It is already part of `expo`, so it is in the native builds; the apps and
+  the kit now name it as a dependency. `expo-intent-launcher` / `expo-sharing` aren't needed.
+- Files go to the private cache, one folder per attachment, and are deleted at sign-out.
+- **Chat history limit on the phone:** the plan had it view only because it deletes data. The
+  owner wants it in the app; it has the web's typed confirmation.
+
 ## 2026-12-07 — Push: Firebase directly, not Expo's push service
 - The plan (§5.4) sent pushes through Expo. Expo's service needs a Firebase project **and** an
   Expo account, and message previews would pass through one more company. The API calls Firebase's

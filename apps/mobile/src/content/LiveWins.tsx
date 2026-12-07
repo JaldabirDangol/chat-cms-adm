@@ -109,17 +109,15 @@ function WinRow({
 				)}
 			</View>
 			<View style={styles.main}>
-				<Text style={text.bodyStrong} numberOfLines={1}>
+				<Text style={text.bodyStrong} numberOfLines={2}>
 					{w.player}
 				</Text>
-				<Text style={styles.game} numberOfLines={1}>
+				<Text style={styles.game} numberOfLines={2}>
 					{w.game}
 				</Text>
 			</View>
 			<View style={styles.side}>
-				<Text style={styles.amount} numberOfLines={2}>
-					{w.amount}
-				</Text>
+				<Text style={styles.amount}>{w.amount}</Text>
 				<Text style={text.caption}>{when}</Text>
 			</View>
 		</Animated.View>

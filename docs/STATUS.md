@@ -44,6 +44,21 @@ Current focus (owner's request): **the website**.
 5. Decide Enter-to-send on mobile (currently sends).
 6. Then **phase 3 — agent inbox** ([phases/03-agent-inbox.md](phases/03-agent-inbox.md)).
 
+## Changed 2026-12-07 — apps catch up with the web (owner's request)
+
+- **Files in a chat open** (both apps): tap downloads the file to the app's private cache and
+  opens it in another app; says so when no app can. Cleared at sign-out (`FileCard`, `openFile`
+  in the kit). Uses `expo-file-system`, which Expo already ships: no rebuild needed.
+- **Live wins in the customer app**: a list next to Rules and Games, not the website's strip.
+- **Team app**: Quiet players (More), and the chat history limit can be changed in Settings with
+  the web's typed confirmation. `quiet` and `retention` helpers moved to chat-core.
+- Checked on the emulator with a throwaway API: PDF in both apps; text (the app chooser) and zip
+  (no app) in the customer app; wins on, off and long texts; quiet 7 / 30 / 90 days; limit on,
+  longer, off. The pictures in the wins list came from a stand-in for the website.
+- **Not checked:** these on the real phone.
+- **Dev machine:** `expo-file-system` was linked by hand in the two apps and the kit (same
+  `bun install` problem as below).
+
 ## Changed 2026-12-07 — both Android apps tested on an emulator, and polished
 
 - Run on an Android 16 emulator at the phone's size, against a throwaway API and database with
@@ -74,9 +89,6 @@ Current focus (owner's request): **the website**.
 - **Not checked:** finishing a Google sign-in (the button reaches Google's page), the team app's
   fixes on the real phone, signing out a device, forced update, TalkBack, release builds, a real
   Firebase push.
-- **Not built:** opening a file (PDF, text, zip) from a chat in the apps; the card only shows its
-  name and size. Needs a native module (share/open) and a rebuild.
-
 ## Changed 2026-12-07 — push notifications (step 11, Android) and team app alerts
 
 - **Push** (contract [api/push-v1.md](api/push-v1.md)): migration `0017_push.sql`, `internal/push`
