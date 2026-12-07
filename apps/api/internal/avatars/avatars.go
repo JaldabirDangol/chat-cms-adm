@@ -17,6 +17,7 @@ import (
 	"lqz/api/internal/auth"
 	"lqz/api/internal/db/sqlc"
 	"lqz/api/internal/httpx"
+	"lqz/api/internal/livewins"
 	"lqz/api/internal/media"
 	"lqz/api/internal/storage"
 	"lqz/api/internal/users"
@@ -145,14 +146,15 @@ type File struct {
 	Body        io.ReadCloser
 }
 
-// Open returns picture id for viewer: agents see anyone's, customers only their own;
-// anything else is 404.
+// Open returns picture id for viewer: agents see anyone's, customers their own and
+// those of players in the live wins shown to them; anything else is 404.
 func (s *Service) Open(ctx context.Context, viewer users.User, id string) (File, error) {
 	if !httpx.IsUUID(id) {
 		return File{}, httpx.ErrNotFound
 	}
 	id = strings.ToLower(id)
-	r, err := sqlc.New(s.pool).GetAvatarFile(ctx, &id)
+	q := sqlc.New(s.pool)
+	r, err := q.GetAvatarFile(ctx, &id)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return File{}, httpx.ErrNotFound
 	}
@@ -160,7 +162,14 @@ func (s *Service) Open(ctx context.Context, viewer users.User, id string) (File,
 		return File{}, err
 	}
 	if !viewer.IsAgent() && viewer.ID != r.UserID {
-		return File{}, httpx.ErrNotFound
+		shown, err := q.CustomerInLiveWins(ctx, sqlc.CustomerInLiveWinsParams{
+			RowLimit: livewins.PublicLimit, CustomerID: r.UserID})
+		if err != nil {
+			return File{}, err
+		}
+		if !shown {
+			return File{}, httpx.ErrNotFound
+		}
 	}
 	body, err := s.store.Open(id)
 	if err != nil {

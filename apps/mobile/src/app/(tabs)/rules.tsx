@@ -1,16 +1,20 @@
 /**
- * Rules & Games (plan §7) from the website's CMS JSON (docs/api/cms-v1.md): rules as chips
- * with one open rule (the website's model), games as a grid of circles with the website's
- * gold ring, and the team's live wins while they are switched on. Every text is the
- * team's; when the CMS can't be reached the screen says so and offers a retry.
+ * Rules & Games (plan §7) from the website's CMS JSON (docs/api/cms-v1.md): rules as a list
+ * of cards, one open at a time (a second row of chips under the tabs looked like two
+ * categories; owner, 2026-12-07), games as a grid of circles with the website's gold ring,
+ * and the team's live wins while they are switched on. Every text is the team's; when the CMS
+ * can't be reached the screen says so and offers a retry.
  */
+import { useHaptics } from "@lqz/mobile-kit";
 import { useEntrance } from "@lqz/mobile-kit/motion";
-import { color, radius, space, text } from "@lqz/mobile-kit/theme";
+import { color, MIN_TOUCH, radius, space, text } from "@lqz/mobile-kit/theme";
 import { StateView } from "@lqz/mobile-kit/ui";
 import { useIsFocused } from "expo-router";
+import { SymbolView } from "expo-symbols";
 import { useState } from "react";
 import {
 	FlatList,
+	Pressable,
 	RefreshControl,
 	ScrollView,
 	StyleSheet,
@@ -82,8 +86,9 @@ export default function RulesScreen() {
 function RulesView({ empty }: { empty: string | null }) {
 	const rules = useRules();
 	const list = rules.data?.rules ?? [];
-	const [openId, setOpenId] = useState<number | null>(null);
-	const open = list.find((r) => r.id === openId) ?? list[0] ?? null;
+	// The first rule is open until the reader chooses; null = all closed.
+	const [chosen, setOpenId] = useState<number | null | undefined>(undefined);
+	const openId = chosen === undefined ? (list[0]?.id ?? null) : chosen;
 	const [refreshing, setRefreshing] = useState(false);
 
 	if (rules.isPending)
@@ -125,26 +130,63 @@ function RulesView({ empty }: { empty: string | null }) {
 				/>
 			}
 		>
-			{list.length > 1 ? (
-				<Chips
-					label="Rules"
-					items={list.map((r) => ({ key: String(r.id), label: r.title }))}
-					selected={String(open?.id ?? "")}
-					onSelect={(k) => setOpenId(Number(k))}
+			{list.map((r) => (
+				<RuleCard
+					key={r.id}
+					rule={r}
+					open={r.id === openId}
+					onToggle={() => setOpenId(r.id === openId ? null : r.id)}
 				/>
-			) : null}
-			{open ? <RuleCard key={open.id} rule={open} /> : null}
+			))}
 		</ScrollView>
 	);
 }
 
-function RuleCard({ rule }: { rule: Rule }) {
+/** One rule: its title is always visible, tapping it opens or closes the text below. */
+function RuleCard({
+	rule,
+	open,
+	onToggle,
+}: {
+	rule: Rule;
+	open: boolean;
+	onToggle: () => void;
+}) {
+	const haptics = useHaptics();
+	return (
+		<View style={[styles.card, open && styles.cardOpen]}>
+			<Pressable
+				style={({ pressed }) => [styles.cardHead, pressed && styles.pressed]}
+				onPress={() => {
+					haptics.play("select");
+					onToggle();
+				}}
+				accessibilityRole="button"
+				accessibilityLabel={rule.title}
+				accessibilityState={{ expanded: open }}
+			>
+				<Text style={[styles.cardTitle, open && styles.cardTitleOpen]}>
+					{rule.title}
+				</Text>
+				<SymbolView
+					name={
+						open
+							? { ios: "chevron.up", android: "keyboard_arrow_up" }
+							: { ios: "chevron.down", android: "keyboard_arrow_down" }
+					}
+					size={24}
+					tintColor={open ? color.accent : color.ink2}
+				/>
+			</Pressable>
+			{open ? <RuleText rule={rule} /> : null}
+		</View>
+	);
+}
+
+function RuleText({ rule }: { rule: Rule }) {
 	const enter = useEntrance("nudge", true);
 	return (
-		<Animated.View style={[styles.card, enter]}>
-			<Text style={text.title} accessibilityRole="header">
-				{rule.title}
-			</Text>
+		<Animated.View style={[styles.cardBody, enter]}>
 			{ruleParagraphs(rule).map((p, i) => (
 				// Paragraph order is the content; the index is a stable key here.
 				// biome-ignore lint/suspicious/noArrayIndexKey: static list
@@ -219,15 +261,30 @@ function GamesView({ empty }: { empty: string | null }) {
 
 const styles = StyleSheet.create({
 	screen: { flex: 1, backgroundColor: color.bg },
-	rulesContent: { paddingBottom: space[8] },
+	rulesContent: { padding: space[4], gap: space[3], paddingBottom: space[8] },
 	card: {
-		marginHorizontal: space[4],
-		padding: space[5],
-		gap: space[3],
 		borderRadius: radius.xl,
 		borderWidth: 1,
-		borderColor: color.lineStrong,
+		borderColor: color.line,
 		backgroundColor: color.bg2,
+		overflow: "hidden",
+	},
+	cardOpen: { borderColor: color.lineStrong, backgroundColor: color.surface },
+	cardHead: {
+		minHeight: MIN_TOUCH + 12,
+		flexDirection: "row",
+		alignItems: "center",
+		gap: space[3],
+		paddingHorizontal: space[4],
+		paddingVertical: space[3],
+	},
+	pressed: { opacity: 0.7 },
+	cardTitle: { ...text.title, flex: 1, fontSize: 17, lineHeight: 24 },
+	cardTitleOpen: { color: color.accent },
+	cardBody: {
+		gap: space[3],
+		paddingHorizontal: space[4],
+		paddingBottom: space[5],
 	},
 	paragraph: { ...text.body, color: color.ink },
 	games: { padding: space[4], gap: space[5] },

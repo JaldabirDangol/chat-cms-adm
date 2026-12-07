@@ -401,7 +401,7 @@ Signed out: a single sign-in screen. Rules & Games come from the CMS (§5.5).
 | Splash → Sign in | Badge on plum, headline from CMS, "Continue with Google" (+ Apple on iOS) | loading, cancelled (silent), error with retry, offline |
 | Chat | Thread (same reliability: outbox in MMKV, idempotent `clientId`, catch-up), composer (text, emoji keyboard, attach: photos / camera / file), typing, receipts, unread divider, date separators, image bubbles → viewer | first-run empty state, offline banner, failed message (retry/delete), API unavailable |
 | Gallery | Category chips, photo grid, captions and links, full-screen viewer | empty, error, hidden photos never shown (server-side already) |
-| Rules & Games | Game circles grid; rules as chips + one open rule (same model as web) | CMS unavailable, not published yet |
+| Rules & Games | Game circles grid; rules as a list of cards, one open at a time (owner, 2026-12-07) | CMS unavailable, not published yet |
 | Account | Photo (change/remove), your note for the team, sound on/off, notifications on/off (opens settings if denied), sign out, **delete account** | — |
 | Push | Agent reply when the app is in the background → tap opens Chat | permission asked **after** the first message is sent, not on launch |
 

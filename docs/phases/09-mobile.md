@@ -21,4 +21,4 @@ Shared logic tests reused; device tests on iOS and Android; push delivery.
 - 2026-12-07: main flows of both Android apps checked on an emulator and polished. What was
   fixed, checked and is still open: `docs/STATUS.md`.
 - 2026-12-07: files in a chat open; live wins list (customer app); quiet players and the chat
-  history limit (team app).
+  history limit (team app); player pictures in live wins, note in the chat header, rules as cards.

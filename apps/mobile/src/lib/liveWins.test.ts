@@ -1,27 +1,7 @@
 import { describe, expect, test } from "bun:test";
-import type { Game } from "./cms";
-import { gameOfWin, wonLabel } from "./liveWins";
-
-const game = (id: number, name: string): Game => ({
-	id,
-	name,
-	summary: null,
-	image: {
-		url: `https://x.test/${id}.png`,
-		width: null,
-		height: null,
-		alt: "",
-	},
-});
+import { wonLabel } from "./liveWins";
 
 describe("live wins", () => {
-	test("finds the game whatever the case and spacing", () => {
-		const games = [game(1, "Golden Koi"), game(2, "Ruby Rush")];
-		expect(gameOfWin(" golden  koi ", games)?.id).toBe(1);
-		expect(gameOfWin("Golden", games)).toBeUndefined();
-		expect(gameOfWin("Ruby Rush", [])).toBeUndefined();
-	});
-
 	test("says when it was won", () => {
 		const now = new Date("2026-12-07T12:00:00Z");
 		expect(wonLabel("2026-12-07T11:59:40Z", now)).toBe("Just now");

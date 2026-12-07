@@ -99,12 +99,13 @@ type GalleryPhotoViewer struct {
 }
 
 type LiveWin struct {
-	ID        string
-	Player    string
-	Game      string
-	Amount    string
-	CreatedAt time.Time
-	CreatedBy *string
+	ID         string
+	Player     string
+	Game       string
+	Amount     string
+	CreatedAt  time.Time
+	CreatedBy  *string
+	CustomerID *string
 }
 
 type Message struct {

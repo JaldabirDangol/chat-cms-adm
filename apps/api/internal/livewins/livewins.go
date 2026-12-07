@@ -4,12 +4,14 @@ package livewins
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"strings"
 	"time"
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"lqz/api/internal/db/sqlc"
@@ -26,13 +28,15 @@ const (
 	AgentLimit     = 100
 )
 
-// Win is one win as the website sees it.
+// Win is one win as customers see it. AvatarURL is the linked customer's picture, sent only
+// to signed-in callers.
 type Win struct {
 	ID        string    `json:"id"`
 	Player    string    `json:"player"`
 	Game      string    `json:"game"`
 	Amount    string    `json:"amount"`
 	CreatedAt time.Time `json:"createdAt"`
+	AvatarURL *string   `json:"avatarUrl"`
 }
 
 // AgentWin adds who posted it, for agents only.
@@ -52,6 +56,8 @@ type Input struct {
 	Player string `json:"player"`
 	Game   string `json:"game"`
 	Amount string `json:"amount"`
+	// CustomerID is the customer the agent picked, if any.
+	CustomerID *string `json:"customerId"`
 }
 
 // Service lists, adds and deletes wins.
@@ -65,8 +71,9 @@ func NewService(pool *pgxpool.Pool, log *slog.Logger) *Service {
 	return &Service{pool: pool, log: log}
 }
 
-// Public returns whether the banner is on and, if so, the newest wins.
-func (s *Service) Public(ctx context.Context) (bool, []Win, error) {
+// Public returns whether the banner is on and, if so, the newest wins; pictures only for
+// signed-in callers.
+func (s *Service) Public(ctx context.Context, signedIn bool) (bool, []Win, error) {
 	q := sqlc.New(s.pool)
 	on, err := q.LiveWinsBannerEnabled(ctx)
 	if err != nil || !on {
@@ -78,7 +85,11 @@ func (s *Service) Public(ctx context.Context) (bool, []Win, error) {
 	}
 	out := make([]Win, 0, len(rows))
 	for _, r := range rows {
-		out = append(out, toAgentWin(r).Win)
+		w := toAgentWin(r).Win
+		if !signedIn {
+			w.AvatarURL = nil
+		}
+		out = append(out, w)
 	}
 	return true, out, nil
 }
@@ -110,15 +121,31 @@ func (s *Service) Create(ctx context.Context, by users.User, in Input) (AgentWin
 	if err != nil {
 		return AgentWin{}, err
 	}
-	r, err := sqlc.New(s.pool).CreateLiveWin(ctx, sqlc.CreateLiveWinParams{
-		Player: player, Game: game, Amount: amount, CreatedBy: &by.ID,
+	q := sqlc.New(s.pool)
+	var avatar *string
+	if in.CustomerID != nil {
+		notCustomer := httpx.Validation("This customer no longer exists.")
+		if !httpx.IsUUID(*in.CustomerID) {
+			return AgentWin{}, notCustomer
+		}
+		avatar, err = q.GetLiveWinCustomer(ctx, *in.CustomerID)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return AgentWin{}, notCustomer
+		}
+		if err != nil {
+			return AgentWin{}, err
+		}
+	}
+	r, err := q.CreateLiveWin(ctx, sqlc.CreateLiveWinParams{
+		Player: player, Game: game, Amount: amount, CreatedBy: &by.ID, CustomerID: in.CustomerID,
 	})
 	if err != nil {
 		return AgentWin{}, err
 	}
 	s.log.Info("live win added", "agent", by.ID, "win", r.ID)
 	return AgentWin{
-		Win:       Win{ID: r.ID, Player: player, Game: game, Amount: amount, CreatedAt: r.CreatedAt.UTC()},
+		Win: Win{ID: r.ID, Player: player, Game: game, Amount: amount, CreatedAt: r.CreatedAt.UTC(),
+			AvatarURL: avatar},
 		CreatedBy: &Person{ID: by.ID, Name: by.Name},
 	}, nil
 }
@@ -157,7 +184,8 @@ func clean(field, v string, max int) (string, error) {
 }
 
 func toAgentWin(r sqlc.ListLiveWinsRow) AgentWin {
-	w := AgentWin{Win: Win{ID: r.ID, Player: r.Player, Game: r.Game, Amount: r.Amount, CreatedAt: r.CreatedAt.UTC()}}
+	w := AgentWin{Win: Win{ID: r.ID, Player: r.Player, Game: r.Game, Amount: r.Amount, CreatedAt: r.CreatedAt.UTC(),
+		AvatarURL: r.CustomerAvatarUrl}}
 	if r.CreatedBy != nil && r.CreatedByName != nil {
 		w.CreatedBy = &Person{ID: *r.CreatedBy, Name: *r.CreatedByName}
 	}

@@ -133,7 +133,7 @@ Phases are defined in [PLAN.md](PLAN.md) and detailed in [phases/](phases/).
 | Automated backups + restore drill | 8 | ⬜ | |
 | Monitoring + alerting | 8 | ⬜ | |
 | Security testing | 8 | ⬜ | |
-| Customer app (Expo, Android) | 9 | 🟡 | Sign-in, chat with offline queue, attachments, gallery, rules & games, live wins list, account, forced update; files in a chat open in another app; main flows checked on an emulator; on the phone games and gallery |
+| Customer app (Expo, Android) | 9 | 🟡 | Sign-in, chat with offline queue, attachments, gallery, rules & games, live wins list with player pictures, note in the chat header, account, forced update; files in a chat open in another app; main flows checked on an emulator; on the phone games and gallery |
 | Customer app alerts while it runs (chime, vibration, notifications, switches) | 9 | 🟡 | No Firebase; checked on an emulator, not yet on the phone |
 | Push to closed apps (Android, both apps) | 6 / 9 | 🟡 | Built and tested against a fake Firebase; needs the owner's Firebase project, then a check on the phone |
 | Team app alerts (chime, vibration, notifications, switches) | 9 | 🟡 | Notifications and their tap checked on an emulator, not yet on the phone |

@@ -16,8 +16,8 @@ import {
 	Text,
 	View,
 } from "react-native";
+import { NoteCard } from "../../account/NoteCard";
 import { useProfilePhoto } from "../../account/useProfilePhoto";
-import { YourNote } from "../../account/YourNote";
 import { alerts } from "../../alerts";
 import { useSession, useUser } from "../../auth/SessionProvider";
 import { APP_VERSION } from "../../config";
@@ -93,9 +93,7 @@ export default function AccountScreen() {
 					</Text>
 				) : null}
 
-				<Section title="Your note for the team">
-					<YourNote userId={user.id} />
-				</Section>
+				<NoteCard userId={user.id} />
 
 				<Section title="New messages">
 					<AlertSettings

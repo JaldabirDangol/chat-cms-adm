@@ -44,6 +44,22 @@ Current focus (owner's request): **the website**.
 5. Decide Enter-to-send on mobile (currently sends).
 6. Then **phase 3 — agent inbox** ([phases/03-agent-inbox.md](phases/03-agent-inbox.md)).
 
+## Changed 2026-12-07 — player pictures in live wins, note in the chat header (owner's request)
+
+- **Live wins**: a win added for a customer picked from the suggestions stores who it is
+  (migration **0019**; 0018 is the visitors page on `master`); the customer app shows their
+  picture, otherwise a letter. Only signed-in people get pictures ([live-wins-v1](api/live-wins-v1.md)).
+  Wins added before have no link. **Restart the API** after pulling this: the older one refuses
+  the new `customerId` field when a win is added.
+- **Note** (customer app): button in the chat header, as on the website, and a card on Account;
+  both open the same sheet. The owner chose neutral words ("Keep a note") without "The team can
+  read this"; the team still sees the note, so the texts must not call it private. The website
+  keeps its old wording.
+- **Rules** (customer app): a list of cards, one open at a time, instead of a second row of chips
+  under the tabs. Seen on the real phone.
+- Go tests (incl. `TestLiveWinPicture`) and all package tests pass; pictures and note checked on the emulator.
+  **Not checked:** the web inbox form in a browser; pictures and note on the real phone.
+
 ## Changed 2026-12-07 — apps catch up with the web (owner's request)
 
 - **Files in a chat open** (both apps): tap downloads the file to the app's private cache and

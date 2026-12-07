@@ -296,6 +296,8 @@ export const liveWinSchema = z.object({
 	game: z.string().min(1).max(LIVE_WIN_LIMITS.game),
 	amount: z.string().min(1).max(LIVE_WIN_LIMITS.amount),
 	createdAt: timestamp,
+	/** The linked customer's picture; only with a session. */
+	avatarUrl: z.string().nullable().default(null),
 });
 export type LiveWin = z.infer<typeof liveWinSchema>;
 export const agentLiveWinSchema = liveWinSchema.extend({

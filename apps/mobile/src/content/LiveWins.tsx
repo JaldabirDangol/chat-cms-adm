@@ -1,20 +1,18 @@
 /**
  * Live wins as a list (docs/api/live-wins-v1.md): the wins the team posts, newest first,
- * each with its game's picture. The website scrolls the same wins in a strip; on a phone a
+ * each with the player's picture (a letter when the team typed the name by hand). The website scrolls the same wins in a strip; on a phone a
  * list is easier to read. Shown only while the team has live wins switched on.
  */
 import { getPublicLiveWins } from "@lqz/chat-core/api/endpoints";
 import type { LiveWin } from "@lqz/chat-core/api/schemas";
+import { Avatar } from "@lqz/mobile-kit/chat";
 import { useEntrance } from "@lqz/mobile-kit/motion";
 import { color, radius, space, text, withAlpha } from "@lqz/mobile-kit/theme";
 import { useQuery } from "@tanstack/react-query";
-import { Image } from "expo-image";
 import { useState } from "react";
 import { FlatList, RefreshControl, StyleSheet, Text, View } from "react-native";
 import Animated from "react-native-reanimated";
-import type { Game } from "../lib/cms";
-import { gameOfWin, wonLabel } from "../lib/liveWins";
-import { useGames } from "./useContent";
+import { wonLabel } from "../lib/liveWins";
 
 /** Refreshed every minute while `active`, like the website. */
 export function useLiveWins(active: boolean) {
@@ -40,7 +38,6 @@ export function LiveWinsList({
 	updatedAt: number;
 	onRefresh: () => Promise<unknown>;
 }) {
-	const games = useGames().data?.games ?? [];
 	const [refreshing, setRefreshing] = useState(false);
 	const now = new Date(updatedAt);
 	return (
@@ -65,7 +62,6 @@ export function LiveWinsList({
 			renderItem={({ item, index }) => (
 				<WinRow
 					win={item}
-					game={gameOfWin(item.game, games)}
 					when={wonLabel(item.createdAt, now)}
 					newest={index === 0}
 				/>
@@ -76,12 +72,10 @@ export function LiveWinsList({
 
 function WinRow({
 	win: w,
-	game,
 	when,
 	newest,
 }: {
 	win: LiveWin;
-	game: Game | undefined;
 	when: string;
 	newest: boolean;
 }) {
@@ -93,20 +87,7 @@ function WinRow({
 			accessibilityLabel={`${w.player} won ${w.amount} on ${w.game}, ${when}`}
 		>
 			<View style={styles.ring}>
-				{game ? (
-					<Image
-						source={{ uri: game.image.url }}
-						style={styles.picture}
-						contentFit="cover"
-						transition={200}
-					/>
-				) : (
-					<View style={[styles.picture, styles.noPicture]}>
-						<Text style={styles.initial}>
-							{[...w.game][0]?.toUpperCase() ?? ""}
-						</Text>
-					</View>
-				)}
+				<Avatar name={w.player} uri={w.avatarUrl} size={PICTURE} />
 			</View>
 			<View style={styles.main}>
 				<Text style={text.bodyStrong} numberOfLines={2}>
@@ -150,13 +131,6 @@ const styles = StyleSheet.create({
 		borderStyle: "dashed",
 		borderColor: color.accent,
 	},
-	picture: { width: PICTURE, height: PICTURE, borderRadius: PICTURE / 2 },
-	noPicture: {
-		alignItems: "center",
-		justifyContent: "center",
-		backgroundColor: color.surface2,
-	},
-	initial: { ...text.title, fontSize: 20, color: color.accent },
 	main: { flex: 1, minWidth: 0 },
 	game: { ...text.body, fontSize: 14, color: color.accent2 },
 	side: { alignItems: "flex-end", maxWidth: "45%" },

@@ -11,7 +11,12 @@ scrolling banner when the team turns it on. Same conventions as [chat-v1.md](cha
   nickname or "R***a", and the amount with its currency, e.g. "Rs 5,000").
 - **Player search**: the inbox's Player field suggests customer names as the agent types
   (`GET /api/agent/customers?q=`, [agent-v1.md](agent-v1.md)); any other name can still be
-  typed. Only the text is stored, not a link to the customer.
+  typed.
+- **Player's picture** (owner's request 2026-12-07): a win added for a customer **picked** from
+  the suggestions also stores who it is (`customerId`), and the customer app shows that customer's
+  current profile picture. A name typed by hand has no link, so masked names ("R***a") never
+  show a face. Pictures are sent only to **signed-in** people; signed-out callers (the website
+  strip) always get `avatarUrl: null`. Deleting the account removes the link, not the win.
 - **Game search**: the Game field suggests the website's games (names from Mino, read by
   an admin server function with the read-only token, see [../DECISIONS.md](../DECISIONS.md)),
   then games already used in wins. Any other game can still be typed.
@@ -20,8 +25,7 @@ scrolling banner when the team turns it on. Same conventions as [chat-v1.md](cha
 - The website shows the **20 newest** wins. Agents see up to 100 newest in the inbox (**Live**
   page) and can delete any of them (permanent). No editing: delete and add again.
 - **Customer app** (owner's request 2026-12-07): the same wins as a **list**, not a strip: a
-  "Live wins" choice next to Rules and Games, with the game's picture when the name matches a
-  website game. Same switch; hidden while off or empty.
+  "Live wins" choice next to Rules and Games, with the player's picture or first letter. Same switch; hidden while off or empty.
 - **Who**: any agent (no admin roles yet, phase 5). Who added each win is stored for agents
   and never sent to the website.
 
@@ -34,6 +38,7 @@ type LiveWin = {
   game: string;     // 1–60 characters, same cleaning
   amount: string;   // 1–30 characters, same cleaning
   createdAt: string;
+  avatarUrl: string | null; // the linked customer's picture; null when signed out or not linked
 };
 type AgentLiveWin = LiveWin & { createdBy: { id: string; name: string } | null };
 
@@ -45,9 +50,9 @@ type Settings = { /* … */ liveWinsBanner: boolean };
 
 | Method | Path | Notes |
 |---|---|---|
-| GET | `/api/live-wins` | **Public.** `{ enabled: boolean, wins: LiveWin[] }`, newest first, at most 20. `wins` is `[]` when disabled. `Cache-Control: no-store`. |
+| GET | `/api/live-wins` | **Public.** `{ enabled: boolean, wins: LiveWin[] }`, newest first, at most 20. `avatarUrl` only with a session. `wins` is `[]` when disabled. `Cache-Control: no-store`. |
 | GET | `/api/agent/live-wins` | Agents. `{ wins: AgentLiveWin[] }`, newest first, at most 100. |
-| POST | `/api/agent/live-wins` | Agents. `{ player, game, amount }` → 201 `{ win: AgentLiveWin }`. Blank or too long (after cleaning) → 422. |
+| POST | `/api/agent/live-wins` | Agents. `{ player, game, amount, customerId?: string \| null }` → 201 `{ win: AgentLiveWin }`. Blank or too long (after cleaning), or `customerId` not a customer → 422. |
 | POST | `/api/agent/live-wins/{id}/delete` | Agents. → 204. 404 if unknown. |
 | POST | `/api/agent/settings/live-wins-banner` | Agents. `{ enabled: boolean }` → `{ settings }` ([settings-v1.md](settings-v1.md)). |
 
@@ -62,3 +67,5 @@ live_wins (id uuid pk, player text 1–40, game text 1–60, amount text 1–30,
            created_by uuid null → users ON DELETE SET NULL)
 index on (created_at desc)
 ```
+
+Migration 0019: `live_wins.customer_id uuid null → users ON DELETE SET NULL`.

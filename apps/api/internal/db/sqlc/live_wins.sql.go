@@ -11,16 +11,17 @@ import (
 )
 
 const createLiveWin = `-- name: CreateLiveWin :one
-INSERT INTO live_wins (player, game, amount, created_by)
-VALUES ($1, $2, $3, $4)
+INSERT INTO live_wins (player, game, amount, created_by, customer_id)
+VALUES ($1, $2, $3, $4, $5)
 RETURNING id, created_at
 `
 
 type CreateLiveWinParams struct {
-	Player    string
-	Game      string
-	Amount    string
-	CreatedBy *string
+	Player     string
+	Game       string
+	Amount     string
+	CreatedBy  *string
+	CustomerID *string
 }
 
 type CreateLiveWinRow struct {
@@ -34,10 +35,32 @@ func (q *Queries) CreateLiveWin(ctx context.Context, arg CreateLiveWinParams) (C
 		arg.Game,
 		arg.Amount,
 		arg.CreatedBy,
+		arg.CustomerID,
 	)
 	var i CreateLiveWinRow
 	err := row.Scan(&i.ID, &i.CreatedAt)
 	return i, err
+}
+
+const customerInLiveWins = `-- name: CustomerInLiveWins :one
+SELECT (EXISTS (
+    SELECT 1 FROM (SELECT customer_id FROM live_wins
+                   ORDER BY created_at DESC, id DESC LIMIT $1) w
+    WHERE w.customer_id = $2::uuid
+) AND EXISTS (SELECT 1 FROM app_settings WHERE id AND live_wins_banner))::boolean AS shown
+`
+
+type CustomerInLiveWinsParams struct {
+	RowLimit   int32
+	CustomerID string
+}
+
+// Whether the customer is linked to one of the wins currently shown to customers.
+func (q *Queries) CustomerInLiveWins(ctx context.Context, arg CustomerInLiveWinsParams) (bool, error) {
+	row := q.db.QueryRow(ctx, customerInLiveWins, arg.RowLimit, arg.CustomerID)
+	var shown bool
+	err := row.Scan(&shown)
+	return shown, err
 }
 
 const deleteLiveWin = `-- name: DeleteLiveWin :execrows
@@ -52,22 +75,36 @@ func (q *Queries) DeleteLiveWin(ctx context.Context, id string) (int64, error) {
 	return result.RowsAffected(), nil
 }
 
+const getLiveWinCustomer = `-- name: GetLiveWinCustomer :one
+SELECT avatar_url FROM users WHERE id = $1 AND role = 'customer'
+`
+
+func (q *Queries) GetLiveWinCustomer(ctx context.Context, id string) (*string, error) {
+	row := q.db.QueryRow(ctx, getLiveWinCustomer, id)
+	var avatar_url *string
+	err := row.Scan(&avatar_url)
+	return avatar_url, err
+}
+
 const listLiveWins = `-- name: ListLiveWins :many
-SELECT w.id, w.player, w.game, w.amount, w.created_at, w.created_by, u.name AS created_by_name
+SELECT w.id, w.player, w.game, w.amount, w.created_at, w.created_by, u.name AS created_by_name,
+       c.avatar_url AS customer_avatar_url
 FROM live_wins w
 LEFT JOIN users u ON u.id = w.created_by
+LEFT JOIN users c ON c.id = w.customer_id AND c.role = 'customer'
 ORDER BY w.created_at DESC, w.id DESC
 LIMIT $1
 `
 
 type ListLiveWinsRow struct {
-	ID            string
-	Player        string
-	Game          string
-	Amount        string
-	CreatedAt     time.Time
-	CreatedBy     *string
-	CreatedByName *string
+	ID                string
+	Player            string
+	Game              string
+	Amount            string
+	CreatedAt         time.Time
+	CreatedBy         *string
+	CreatedByName     *string
+	CustomerAvatarUrl *string
 }
 
 func (q *Queries) ListLiveWins(ctx context.Context, rowLimit int32) ([]ListLiveWinsRow, error) {
@@ -87,6 +124,7 @@ func (q *Queries) ListLiveWins(ctx context.Context, rowLimit int32) ([]ListLiveW
 			&i.CreatedAt,
 			&i.CreatedBy,
 			&i.CreatedByName,
+			&i.CustomerAvatarUrl,
 		); err != nil {
 			return nil, err
 		}

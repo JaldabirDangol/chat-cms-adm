@@ -17,6 +17,8 @@ admin and web.
 - **Who can see it**: any `avatarUrl` the API returns. Customers can load only their own
   uploaded picture (agents' pictures are never sent to customers, see `SUPPORT_NAME` in
   chat-v1); agents can load anyone's. Others get 404.
+  Exception: while live wins are on, any signed-in user can load the picture of a customer linked
+  to one of the 20 wins shown ([live-wins-v1.md](live-wins-v1.md)).
 - A new upload gets a new id (and URL), so files are cached as immutable and old ones are
   deleted. Other open screens show the new picture on their next refresh (no live event).
 - Rate limit: 20 changes per 10 minutes per user (429).

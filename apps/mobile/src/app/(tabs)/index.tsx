@@ -17,6 +17,7 @@ import { KeyboardAvoidingView, StyleSheet, Text, View } from "react-native";
 import { useUser } from "../../auth/SessionProvider";
 import { AttachmentTray } from "../../chat/AttachmentTray";
 import { AttachSheet } from "../../chat/AttachSheet";
+import { NoteButton } from "../../chat/NoteButton";
 import { useAttachments } from "../../chat/useAttachments";
 import { useCustomerChat } from "../../chat/useCustomerChat";
 import { useSite } from "../../content/useContent";
@@ -97,6 +98,7 @@ function ChatView({
 						<View style={[styles.dot, dotStyle[status.tone]]} />
 					</View>
 				}
+				trailing={<NoteButton userId={user.id} />}
 			/>
 			<ConnectionBanner offline={chat.connection.state === "offline"} />
 			{chat.thread.isError && chat.messages.length === 0 ? (

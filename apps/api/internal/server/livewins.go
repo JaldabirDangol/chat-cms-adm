@@ -1,10 +1,12 @@
 package server
 
 import (
+	"errors"
 	"net/http"
 
 	"github.com/go-chi/chi/v5"
 
+	"lqz/api/internal/auth"
 	"lqz/api/internal/httpx"
 	"lqz/api/internal/livewins"
 )
@@ -12,7 +14,13 @@ import (
 // Live wins handlers (docs/api/live-wins-v1.md).
 
 func (a *App) publicLiveWins(w http.ResponseWriter, r *http.Request) {
-	on, wins, err := a.LiveWins.Public(r.Context())
+	// Public, but a session adds the players' pictures.
+	_, err := a.Sessions.Lookup(r.Context(), auth.SessionToken(r))
+	if err != nil && !errors.Is(err, auth.ErrNoSession) {
+		a.fail(w, r, err)
+		return
+	}
+	on, wins, err := a.LiveWins.Public(r.Context(), err == nil)
 	if err != nil {
 		a.fail(w, r, err)
 		return

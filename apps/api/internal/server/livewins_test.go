@@ -124,3 +124,76 @@ func TestLiveWins(t *testing.T) {
 		t.Errorf("off again: %+v", p)
 	}
 }
+
+// The linked customer's picture: only for signed-in callers, only while the win is shown.
+func TestLiveWinPicture(t *testing.T) {
+	e := newEnv(t)
+	agent := e.login("agent@lqz.test", "Agent")
+	alice := e.login("alice@example.com", "Alice")
+	bob := e.login("bob@example.com", "Bob")
+	anon := e.anon()
+
+	st, au, _ := alice.avatarUpload(pngFile(t))
+	if st != 200 || au.AvatarURL == nil {
+		t.Fatalf("upload: %d", st)
+	}
+	pic := *au.AvatarURL
+	win := func(customer any) (int, livewins.AgentWin) {
+		var out struct{ Win livewins.AgentWin }
+		st := agent.call("POST", "/api/agent/live-wins", map[string]any{
+			"player": "Alice", "game": "G", "amount": "1", "customerId": customer}, &out)
+		return st, out.Win
+	}
+	status := func(c *client) int {
+		resp, _ := c.request("GET", pic, nil, nil)
+		return resp.StatusCode
+	}
+	first := func(c *client) *string {
+		t.Helper()
+		var out struct{ Wins []livewins.Win }
+		if st := c.call("GET", "/api/live-wins", nil, &out); st != 200 || len(out.Wins) != 1 {
+			t.Fatalf("wins: %d %+v", st, out)
+		}
+		return out.Wins[0].AvatarURL
+	}
+
+	st, w := win(au.ID)
+	if st != 201 || w.AvatarURL == nil || *w.AvatarURL != pic {
+		t.Fatalf("create: %d %+v", st, w)
+	}
+	// Off: nobody else sees the picture.
+	if st := status(bob); st != 404 {
+		t.Errorf("banner off: %d", st)
+	}
+	agent.call("POST", "/api/agent/settings/live-wins-banner", map[string]any{"enabled": true}, nil)
+	if got := first(bob); got == nil || *got != pic {
+		t.Errorf("signed in: %v", got)
+	}
+	if got := first(anon); got != nil {
+		t.Errorf("signed out got %v", *got)
+	}
+	if st := status(bob); st != 200 {
+		t.Errorf("shown: %d", st)
+	}
+	if st := status(anon); st != 401 {
+		t.Errorf("anon file: %d", st)
+	}
+
+	// Not a customer.
+	var me struct{ User struct{ ID string } }
+	agent.call("GET", "/api/me", nil, &me)
+	for _, id := range []string{me.User.ID, "00000000-0000-4000-8000-000000000000", "nope"} {
+		if st, _ := win(id); st != 422 {
+			t.Errorf("customerId %s: %d", id, st)
+		}
+	}
+
+	// Deleting the win closes the picture again; a typed name has none.
+	agent.call("POST", "/api/agent/live-wins/"+w.ID+"/delete", nil, nil)
+	if st := status(bob); st != 404 {
+		t.Errorf("after delete: %d", st)
+	}
+	if st, w := win(nil); st != 201 || w.AvatarURL != nil {
+		t.Errorf("typed name: %d %+v", st, w)
+	}
+}

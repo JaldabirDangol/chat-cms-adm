@@ -13,11 +13,13 @@ import {
 } from "@lqz/chat-core/api/endpoints";
 import {
 	type AgentLiveWin,
+	type CustomerSummary,
 	LIVE_WIN_LIMITS,
 	type LiveWinInput,
 	type Settings,
 } from "@lqz/chat-core/api/schemas";
 import { useHaptics } from "@lqz/mobile-kit";
+import { Avatar } from "@lqz/mobile-kit/chat";
 import { PressableScale } from "@lqz/mobile-kit/motion";
 import { color, MIN_TOUCH, radius, space, text } from "@lqz/mobile-kit/theme";
 import { Button, ConfirmDialog } from "@lqz/mobile-kit/ui";
@@ -137,6 +139,8 @@ function AddWin({ past }: { past: readonly AgentLiveWin[] }) {
 	const qc = useQueryClient();
 	const haptics = useHaptics();
 	const [form, setForm] = useState<LiveWinInput>(EMPTY);
+	// The customer picked for Player; typing a name afterwards unlinks them.
+	const [player, setPlayer] = useState<CustomerSummary | null>(null);
 	const [focus, setFocus] = useState<"player" | "game" | null>(null);
 	const [q, setQ] = useState("");
 	useEffect(() => {
@@ -154,10 +158,6 @@ function AddWin({ past }: { past: readonly AgentLiveWin[] }) {
 		queryFn: ({ signal }) => fetchGameNames(SITE_URL, signal),
 		staleTime: 5 * 60_000,
 	});
-	const names = matchSuggestions(
-		mergeSuggestions(players.data?.map((c) => c.name) ?? [], []),
-		form.player,
-	);
 	const games = matchSuggestions(
 		mergeSuggestions(
 			cmsGames.data ?? [],
@@ -174,6 +174,7 @@ function AddWin({ past }: { past: readonly AgentLiveWin[] }) {
 				...(old ?? []),
 			]);
 			setForm(EMPTY);
+			setPlayer(null);
 			setFocus(null);
 		},
 		onError: () => haptics.play("error"),
@@ -192,14 +193,38 @@ function AddWin({ past }: { past: readonly AgentLiveWin[] }) {
 			<Field
 				label="Player"
 				value={form.player}
-				onChangeText={set("player")}
+				onChangeText={(value) => {
+					setPlayer(null);
+					set("player")(value);
+				}}
 				onFocus={() => setFocus("player")}
 				maxLength={LIVE_WIN_LIMITS.player}
 				placeholder="Search or type a name"
 				autoCorrect={false}
 			/>
-			{focus === "player" && q ? (
-				<Suggestions items={names} onPick={set("player")} />
+			{player ? (
+				<View style={styles.picked}>
+					<Avatar name={player.name} uri={player.avatarUrl} size={28} />
+					<Text style={[styles.muted, styles.grow]}>
+						Their picture shows in the customer app.
+					</Text>
+				</View>
+			) : focus === "player" && q ? (
+				<>
+					<PlayerSuggestions
+						customers={players.data?.slice(0, 6) ?? []}
+						onPick={(c) => {
+							setPlayer(c);
+							set("player")(
+								[...c.name].slice(0, LIVE_WIN_LIMITS.player).join(""),
+							);
+						}}
+					/>
+					<Text style={styles.muted}>
+						Pick a customer to show their picture. A name you type yourself
+						shows a letter.
+					</Text>
+				</>
 			) : null}
 			<Field
 				label="Game"
@@ -230,7 +255,7 @@ function AddWin({ past }: { past: readonly AgentLiveWin[] }) {
 				label="Add win"
 				busy={add.isPending}
 				disabled={!ready}
-				onPress={() => add.mutate(form)}
+				onPress={() => add.mutate({ ...form, customerId: player?.id ?? null })}
 			/>
 		</View>
 	);
@@ -263,6 +288,41 @@ function Suggestions({
 	);
 }
 
+function PlayerSuggestions({
+	customers,
+	onPick,
+}: {
+	customers: readonly CustomerSummary[];
+	onPick: (c: CustomerSummary) => void;
+}) {
+	if (customers.length === 0) return null;
+	return (
+		<View style={styles.suggestions}>
+			{customers.map((c) => {
+				// Same name twice: the email tells them apart.
+				const twice = customers.some((o) => o.id !== c.id && o.name === c.name);
+				return (
+					<PressableScale
+						key={c.id}
+						onPress={() => onPick(c)}
+						style={[styles.suggestion, styles.player]}
+						accessibilityRole="button"
+						accessibilityLabel={`Use ${c.name}, ${c.email}`}
+					>
+						<Avatar name={c.name} uri={c.avatarUrl} size={28} />
+						<Text
+							style={[styles.suggestionText, styles.shrink]}
+							numberOfLines={1}
+						>
+							{twice ? `${c.name} · ${c.email}` : c.name}
+						</Text>
+					</PressableScale>
+				);
+			})}
+		</View>
+	);
+}
+
 function WinList({ wins }: { wins: readonly AgentLiveWin[] }) {
 	const { user } = useInbox();
 	const qc = useQueryClient();
@@ -288,6 +348,7 @@ function WinList({ wins }: { wins: readonly AgentLiveWin[] }) {
 		<View>
 			{wins.map((w) => (
 				<View key={w.id} style={styles.win}>
+					<Avatar name={w.player} uri={w.avatarUrl} size={36} />
 					<View style={styles.grow}>
 						<Text style={text.body}>
 							<Text style={text.bodyStrong}>{w.player}</Text> won{" "}
@@ -346,6 +407,14 @@ const styles = StyleSheet.create({
 		borderColor: color.lineStrong,
 		backgroundColor: color.surface,
 	},
+	player: {
+		flexDirection: "row",
+		alignItems: "center",
+		gap: space[2],
+		paddingLeft: space[2],
+	},
+	shrink: { flexShrink: 1 },
+	picked: { flexDirection: "row", alignItems: "center", gap: space[2] },
 	suggestionText: { ...text.body, fontSize: 14 },
 	win: {
 		flexDirection: "row",

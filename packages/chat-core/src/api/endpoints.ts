@@ -618,8 +618,9 @@ export async function listLiveWins(
 	return wins;
 }
 
+/** `customerId`: the customer picked from the suggestions, if any. */
 export async function createLiveWin(
-	input: LiveWinInput,
+	input: LiveWinInput & { customerId: string | null },
 ): Promise<AgentLiveWin> {
 	const { win } = await apiFetch(
 		"/api/agent/live-wins",

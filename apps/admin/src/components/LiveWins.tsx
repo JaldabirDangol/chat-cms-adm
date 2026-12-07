@@ -11,6 +11,8 @@ import {
 	LIVE_WIN_LIMITS,
 	type LiveWinInput,
 } from "@lqz/chat-core/api/schemas";
+import { customerNamed } from "@lqz/chat-core/chat/liveWins";
+import { Avatar } from "@lqz/chat-ui/Avatar";
 import { ConfirmDialog } from "@lqz/chat-ui/ConfirmDialog";
 import { TrashIcon } from "@lqz/chat-ui/icons";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -148,6 +150,7 @@ function AddWin() {
 		pastWins.data?.map((w) => w.game) ?? [],
 	);
 
+	const player = customerNamed(form.player, players.data ?? []);
 	const add = useMutation({
 		mutationFn: createLiveWin,
 		onSuccess: (win) => {
@@ -197,7 +200,9 @@ function AddWin() {
 				className="mt-4 grid gap-3 sm:grid-cols-[1fr_1fr_0.8fr_auto] sm:items-end"
 				onSubmit={(e) => {
 					e.preventDefault();
-					if (ready && !add.isPending) add.mutate(form);
+					if (ready && !add.isPending) {
+						add.mutate({ ...form, customerId: player?.id ?? null });
+					}
 				}}
 			>
 				{field("player", "Player", "Search or type a name", playersId)}
@@ -221,6 +226,11 @@ function AddWin() {
 					{add.isPending ? "Adding…" : "Add"}
 				</button>
 			</form>
+			<p className="mt-3 text-xs text-ink-2" aria-live="polite">
+				{player
+					? `${player.name} is a customer: their picture shows in the customer app.`
+					: "Pick a customer from the list to show their picture in the customer app. A name you type yourself shows a letter."}
+			</p>
 			{add.isError && (
 				<p
 					role="alert"
@@ -253,6 +263,7 @@ function WinList({ wins }: { wins: AgentLiveWin[] }) {
 			<ul className="stagger divide-y divide-line overflow-hidden rounded-xl border border-line">
 				{wins.map((w) => (
 					<li key={w.id} className="flex items-center gap-4 px-4 py-3">
+						<Avatar name={w.player} src={w.avatarUrl} className="size-9" />
 						<div className="min-w-0 flex-1">
 							<p className="truncate text-sm">
 								<span className="font-semibold text-ink">{w.player}</span>
