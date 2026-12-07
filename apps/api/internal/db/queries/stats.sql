@@ -62,8 +62,10 @@ WHERE c.last_message_at IS NOT NULL;
 SELECT count(*)::int FROM conversations WHERE last_message_at IS NOT NULL;
 
 -- name: StatsDaily :many
--- Customer activity per local day since from_at (days without messages are absent).
-SELECT to_char(m.created_at AT TIME ZONE sqlc.arg(tz)::text, 'YYYY-MM-DD')::text AS day,
+-- Customer activity per local day since from_at, as an index into day_starts (from 1; days
+-- without messages are absent). Zones are handled in Go: PostgreSQL images lack old zone names
+-- that browsers still report, such as Asia/Katmandu.
+SELECT width_bucket(m.created_at, sqlc.arg(day_starts)::timestamptz[])::int AS day,
        count(DISTINCT m.sender_id)::int AS customers,
        count(*)::int AS messages
 FROM messages m
@@ -72,8 +74,9 @@ WHERE m.created_at >= sqlc.arg(from_at)
 GROUP BY 1;
 
 -- name: StatsHourly :many
--- Customer messages per local hour of day since from_at.
-SELECT extract(hour FROM m.created_at AT TIME ZONE sqlc.arg(tz)::text)::int AS hour,
+-- Customer messages per quarter of an hour since from_at; the caller adds them up by local
+-- hour. Quarters, because some zones are 30 or 45 minutes off the full hour.
+SELECT date_bin('15 minutes', m.created_at, '2000-01-01 00:00:00+00'::timestamptz)::timestamptz AS quarter,
        count(*)::int AS messages
 FROM messages m
 JOIN conversations c ON c.id = m.conversation_id AND m.sender_id = c.customer_id

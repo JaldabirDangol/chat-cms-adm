@@ -59,9 +59,9 @@ Current focus (owner's request): **the website**.
   App messages were simulated with the `X-Client` header, not sent from a phone.
 - **Already failing on `master`, not from this:** `TestGalleryAudience`, `TestChatRetention`
   (both fixed on the mobile branch).
-- **Found, not fixed:** the **Dashboard** can't load in Chrome with Nepal's (or India's) time
-  zone when PostgreSQL is the `postgres:17` image: Chrome sends the old name `Asia/Katmandu`,
-  which that image doesn't know (422). Visitors avoids it by computing days in Go.
+- **Fixed:** the **Dashboard** couldn't load in Chrome with Nepal's (or India's) time zone when
+  PostgreSQL is the `postgres:17` image: Chrome sends the old name `Asia/Katmandu`, which that
+  image doesn't know (422). Both pages now compute local days and hours in Go.
 
 ## Changed 2026-12-06 — live wins banner (owner's request)
 
