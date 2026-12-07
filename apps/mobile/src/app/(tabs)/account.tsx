@@ -1,9 +1,9 @@
 /**
- * Account (plan §7): profile picture (change / remove), the note for the team, sign out
- * and delete account. Sound and notification switches come with push (step 11); they are
- * not shown before they work.
+ * Account (plan §7): profile picture (change / remove), the note for the team, sound and
+ * notification switches, sign out and delete account.
  */
 import { isApiError } from "@lqz/chat-core/api/client";
+import { AlertSettings } from "@lqz/mobile-kit/alerts";
 import { Avatar } from "@lqz/mobile-kit/chat";
 import { color, radius, space, text } from "@lqz/mobile-kit/theme";
 import { Button, ConfirmDialog } from "@lqz/mobile-kit/ui";
@@ -12,6 +12,7 @@ import { useState } from "react";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { useProfilePhoto } from "../../account/useProfilePhoto";
 import { YourNote } from "../../account/YourNote";
+import { alerts } from "../../alerts";
 import { useSession, useUser } from "../../auth/SessionProvider";
 import { APP_VERSION } from "../../config";
 import { ScreenHeader } from "../../ui/ScreenHeader";
@@ -89,6 +90,14 @@ export default function AccountScreen() {
 
 				<Section title="Your note for the team">
 					<YourNote userId={user.id} />
+				</Section>
+
+				<Section title="New messages">
+					<AlertSettings
+						alerts={alerts}
+						soundHint="Play a chime when the team replies"
+						what="replies"
+					/>
 				</Section>
 
 				<Section title="Session">

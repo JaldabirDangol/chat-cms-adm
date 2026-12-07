@@ -7,7 +7,7 @@
 	},
 	"files": {
 		"ignoreUnknown": false,
-		"includes": ["**/src/**/*", "index.ts", "metro.config.js"]
+		"includes": ["**/src/**/*", "index.ts", "metro.config.js", "app.config.js"]
 	},
 	"formatter": {
 		"enabled": true,

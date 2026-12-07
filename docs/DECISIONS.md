@@ -2,6 +2,58 @@
 
 Newest first. Each entry: decision, why, consequences. Add one for every significant choice.
 
+## 2026-12-07 — Push: Firebase directly, not Expo's push service
+- The plan (§5.4) sent pushes through Expo. Expo's service needs a Firebase project **and** an
+  Expo account, and message previews would pass through one more company. The API calls Firebase's
+  HTTP v1 API itself: one signed JWT and one POST with the standard library, no new dependency.
+- **The server doesn't check for live sockets** (the plan did). Android freezes a background app
+  while its socket still looks open for up to a minute, so messages in that window would never be
+  announced. Instead every push waits 3 s and is dropped if read; the app hides pushes while it is
+  in front and leaves the background to push once registered.
+- **Data-only messages**, shown by expo-notifications with the conversation id as the
+  notification id, so pushed and local notifications replace and clear each other.
+- **Queue in PostgreSQL** (`push_pending`, one row per phone and conversation), written with the
+  message. The worker runs inside the API process: no extra service.
+- Team app: `expo-notifications` and `expo-audio`, same versions as the customer app.
+- `google-services.json` is git-ignored: it isn't a password, but it identifies the project.
+
+## 2026-12-07 — Customer app alerts without push: local notifications and a chime
+- **Local notifications first, push later.** While the app runs (also in the background until
+  Android suspends it) its socket still delivers messages, so the app shows the notification
+  itself: no Firebase, no account. A suspended or closed app gets nothing until push (step 11).
+- Dependencies (SDK 58 versions, `expo install`): `expo-notifications` (notifications,
+  channels, permission; push will use it too) and `expo-audio` (the chime inside the chat).
+  `expo-audio`'s microphone permission and background playback service are switched off.
+- Shared code in `@lqz/mobile-kit/alerts`, a separate entry so an app without these native
+  modules still builds. The chime file has the website's two notes.
+- One sound per message: chime + buzz in the open chat, a notification anywhere else. Android
+  ties sound to the channel, so "sound off" uses a second, silent channel.
+- Permission is asked once, after the first sent message (plan §7), never on launch.
+
+## 2026-12-07 — Team app (mobile step 10): app lock, shared code, its one new dependency
+Step 10 of [phases/09-mobile-plan.md](phases/09-mobile-plan.md), `apps/mobile-admin`
+("LQZ Team", `com.lqz.team`, scheme `lqzteam`). Same libraries and versions as the customer
+app, without `expo-web-browser` (no Google sign-in), plus:
+- `expo-local-authentication` 58.0.3 (SDK 58 version, `expo install`): the app lock with the
+  phone's biometrics or passcode (plan §5.7).
+- `react-native-gesture-handler` (already pinned) is now used, for the inbox swipes.
+Other choices:
+- **The lock also applies on a cold start** with a stored session, not only after 5 minutes in
+  the background: after the process ended, the app can't tell how long it was away. A phone
+  without any screen lock gets an explanation and may continue, instead of being locked out.
+- **The lock cover is its own window** (Android `Modal`, iOS `FullWindowOverlay`), because open
+  sheets and dialogs would stay readable above a normal view.
+- **No app-switcher preview** on Android 13+ (`setRecentsScreenshotEnabled(false)`, a small
+  config plugin in the app), because Android takes the preview before JavaScript can cover the
+  screen. Chosen over `FLAG_SECURE` (expo-screen-capture), which also blocks screenshots.
+- **No "close" action**, in the swipes or the conversation: the web inbox dropped closing at the
+  owner's request (agent-v1.md) and plan §8.3b has only assign and mark read.
+- **Copied, not shared, for now:** the inbox cache and query keys, dashboard, live wins and link
+  helpers (from `apps/admin`) and the attachment tray (from `apps/mobile`). They belong in
+  chat-core and mobile-kit; moving them means changing the other apps, so it is a separate step.
+- Both apps send `X-Client: lqz-mobile/…`; the team app adds `; team` in the brackets.
+- Metro for the team app runs on 8082, so both apps can run on one phone.
+
 ## 2026-12-06 — Mobile sign-in, app CSRF rule, account deletion, devices (steps 5 and 9)
 - **Phone Google sign-in = handoff code + PKCE** (`docs/api/chat-v1.md`), not native Google
   Sign-In. It reuses the website's Google client and callback (no new client IDs, no

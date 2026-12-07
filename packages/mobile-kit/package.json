@@ -8,6 +8,7 @@
     "./theme": "./src/theme/index.ts",
     "./motion": "./src/motion/index.ts",
     "./haptics": "./src/haptics/index.ts",
+    "./alerts": "./src/alerts/index.ts",
     "./platform": "./src/platform/index.ts",
     "./chat": "./src/chat/index.ts",
     "./ui": "./src/ui/index.ts",
@@ -30,9 +31,11 @@
     "@expo-google-fonts/inter": "*",
     "@legendapp/list": "^3.9.3",
     "@react-native-community/netinfo": "*",
+    "expo-audio": "*",
     "expo-crypto": "*",
     "expo-font": "*",
     "expo-haptics": "*",
+    "expo-notifications": "*",
     "react": "*",
     "react-native": "*",
     "react-native-reanimated": "^4.7.1",
@@ -47,9 +50,11 @@
     "@tanstack/react-query": "^5.108.5",
     "@types/bun": "^1.4.5",
     "@types/react": "~19.3.0",
+    "expo-audio": "~58.0.12",
     "expo-crypto": "~58.0.9",
     "expo-font": "~58.0.12",
     "expo-haptics": "~58.0.8",
+    "expo-notifications": "~58.1.11",
     "react": "19.3.0",
     "react-native": "0.88.1",
     "react-native-reanimated": "4.7.1",
@@ -57,5 +62,13 @@
     "react-native-worklets": "0.13.0",
     "typescript": "~6.0.3",
     "zod": "^4.6.7"
+  },
+  "peerDependenciesMeta": {
+    "expo-audio": {
+      "optional": true
+    },
+    "expo-notifications": {
+      "optional": true
+    }
   }
 }

@@ -12,6 +12,8 @@ export type Haptic =
 export const HAPTICS = {
 	/** A message was sent. */
 	send: { kind: "impact", style: "light" },
+	/** A message arrived while the app is open. */
+	receive: { kind: "impact", style: "medium" },
 	/** A message failed to send. */
 	sendFailed: { kind: "notification", type: "error" },
 	/** Tab, chip, toggle or "scroll to latest". */

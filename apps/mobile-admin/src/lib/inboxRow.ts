@@ -4,7 +4,11 @@
  * ConversationList: nickname or name, preview with "You:" / agent prefix, time, unread
  * count, online dot, SCAM badge, assignee.
  */
-import type { Conversation, InboxCounts, InboxView } from "@lqz/chat-core/api/schemas";
+import type {
+	Conversation,
+	InboxCounts,
+	InboxView,
+} from "@lqz/chat-core/api/schemas";
 import { previewPrefix, relativeTime } from "@lqz/chat-core/chat/inbox";
 import { messageSummary, previewText } from "@lqz/chat-core/chat/unread";
 
@@ -50,7 +54,9 @@ export function rowView(
 			? `${c.unreadCount} unread ${c.unreadCount === 1 ? "message" : "messages"}`
 			: null,
 		preview || null,
-		assignee ? `assigned to ${assignee === "You" ? "you" : assignee}` : "unassigned",
+		assignee
+			? `assigned to ${assignee === "You" ? "you" : assignee}`
+			: "unassigned",
 	];
 	return {
 		title,

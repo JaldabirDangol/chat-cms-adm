@@ -26,9 +26,9 @@ import {
 let seq = 0;
 const nextKey = () => `f${++seq}`;
 
-type Prepared = { uri: string; name: string; type: string };
+export type Prepared = { uri: string; name: string; type: string };
 
-async function preparePhoto(
+export async function preparePhoto(
 	asset: ImagePicker.ImagePickerAsset,
 ): Promise<Prepared> {
 	const plan = photoPlan(asset.mimeType, asset.width, asset.height);

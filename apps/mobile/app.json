@@ -46,6 +46,25 @@
             "cropBackgroundColor": "#140e1d"
           }
         }
+      ],
+      [
+        "expo-audio",
+        {
+          "microphonePermission": false,
+          "recordAudioAndroid": false,
+          "enableBackgroundPlayback": false
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/notification-icon.png",
+          "color": "#f5c23a",
+          "sounds": [
+            "../../packages/mobile-kit/assets/message_chime.wav"
+          ],
+          "enableRemoteNotifications": false
+        }
       ]
     ]
   }

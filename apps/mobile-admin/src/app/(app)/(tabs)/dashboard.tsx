@@ -12,8 +12,20 @@ import { color, radius, space, text } from "@lqz/mobile-kit/theme";
 import { StateView } from "@lqz/mobile-kit/ui";
 import { useQuery } from "@tanstack/react-query";
 import { useFocusEffect } from "expo-router";
-import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
-import { RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
+import {
+	type ReactNode,
+	useCallback,
+	useEffect,
+	useRef,
+	useState,
+} from "react";
+import {
+	RefreshControl,
+	ScrollView,
+	StyleSheet,
+	Text,
+	View,
+} from "react-native";
 import Animated, {
 	useAnimatedStyle,
 	useReducedMotion,
@@ -129,14 +141,20 @@ function Body({
 }) {
 	const waitingFor = stats.waiting.oldestSince
 		? formatDuration(
-				(Date.parse(stats.generatedAt) - Date.parse(stats.waiting.oldestSince)) /
+				(Date.parse(stats.generatedAt) -
+					Date.parse(stats.waiting.oldestSince)) /
 					1000,
 			)
 		: null;
 	return (
 		<>
 			<Section title="Who texted us">
-				<Period title="Today" period={stats.today} vs="same time yesterday" hero />
+				<Period
+					title="Today"
+					period={stats.today}
+					vs="same time yesterday"
+					hero
+				/>
 				<View style={styles.two}>
 					<Period
 						title="This week"
@@ -162,7 +180,9 @@ function Body({
 					<NowCell
 						label="Waiting for a reply"
 						value={stats.waiting.conversations}
-						note={waitingFor ? `Longest ${waitingFor}` : "Everyone has an answer"}
+						note={
+							waitingFor ? `Longest ${waitingFor}` : "Everyone has an answer"
+						}
 						tone={stats.waiting.conversations > 0 ? "warning" : "success"}
 					/>
 					<NowCell label="Unread" value={unread} />
@@ -331,7 +351,10 @@ function NowCell({
 					<View
 						style={[
 							styles.dot,
-							{ backgroundColor: tone === "warning" ? color.warning : color.success },
+							{
+								backgroundColor:
+									tone === "warning" ? color.warning : color.success,
+							},
 						]}
 					/>
 				) : null}
@@ -339,7 +362,9 @@ function NowCell({
 					{label}
 				</Text>
 			</View>
-			<Text style={styles.figure}>{value === undefined ? "—" : num(value)}</Text>
+			<Text style={styles.figure}>
+				{value === undefined ? "—" : num(value)}
+			</Text>
 			{note ? <Text style={text.caption}>{note}</Text> : null}
 		</View>
 	);
@@ -360,7 +385,12 @@ function Bars({
 }) {
 	const max = Math.max(1, ...values);
 	return (
-		<View style={styles.chart} accessible accessibilityRole="image" accessibilityLabel={label}>
+		<View
+			style={styles.chart}
+			accessible
+			accessibilityRole="image"
+			accessibilityLabel={label}
+		>
 			{values.map((v, i) => (
 				<Bar
 					// biome-ignore lint/suspicious/noArrayIndexKey: fixed-length series
@@ -445,7 +475,10 @@ function Section({
 	return (
 		<View style={styles.section}>
 			<View style={styles.sectionHead}>
-				<Text style={[text.title, styles.sectionTitle]} accessibilityRole="header">
+				<Text
+					style={[text.title, styles.sectionTitle]}
+					accessibilityRole="header"
+				>
 					{title}
 				</Text>
 				{note ? <Text style={text.caption}>{note}</Text> : null}
@@ -481,7 +514,12 @@ const styles = StyleSheet.create({
 		fontVariant: ["tabular-nums"],
 	},
 	heroFigure: { fontSize: 40, lineHeight: 46, color: color.accent },
-	facts: { flexDirection: "row", gap: space[3], marginTop: space[1] },
+	facts: {
+		flexDirection: "row",
+		flexWrap: "wrap",
+		gap: space[3],
+		marginTop: space[1],
+	},
 	grid: { flexDirection: "row", flexWrap: "wrap", gap: space[3] },
 	cell: { flexBasis: "46%", flexGrow: 1 },
 	cellHead: { flexDirection: "row", alignItems: "center", gap: space[1] },

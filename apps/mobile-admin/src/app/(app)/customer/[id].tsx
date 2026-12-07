@@ -5,11 +5,7 @@
  * (agents only, never shown to the customer), the customer's own note (read-only), and
  * marking as scammer with an optional reason.
  */
-import { isApiError } from "@lqz/chat-core/api/client";
-import {
-	setCustomerNotes,
-	setScamAlert,
-} from "@lqz/chat-core/api/endpoints";
+import { setCustomerNotes, setScamAlert } from "@lqz/chat-core/api/endpoints";
 import {
 	type CustomerProfile,
 	MAX_NICKNAME_LENGTH,
@@ -39,13 +35,14 @@ import Animated, {
 	withSpring,
 	withTiming,
 } from "react-native-reanimated";
-import { findInLists, patchConversation } from "../../../inbox/inboxCache";
 import { useCustomerOnline, useInbox } from "../../../inbox/InboxProvider";
+import { findInLists, patchConversation } from "../../../inbox/inboxCache";
 import {
 	conversationQuery,
 	customerQuery,
 	inboxKeys,
 } from "../../../inbox/inboxQueries";
+import { errorText } from "../../../lib/errors";
 
 const dateFmt = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
 const dateTimeFmt = new Intl.DateTimeFormat(undefined, {
@@ -54,11 +51,6 @@ const dateTimeFmt = new Intl.DateTimeFormat(undefined, {
 });
 const fmt = (iso: string | null, withTime = false) =>
 	iso ? (withTime ? dateTimeFmt : dateFmt).format(new Date(iso)) : "—";
-const errorText = (e: unknown) =>
-	isApiError(e) && !e.isUnavailable
-		? e.message
-		: "Couldn’t reach the server. Try again.";
-
 export default function CustomerSheet() {
 	const { id } = useLocalSearchParams<{ id: string }>();
 	const { user } = useInbox();
@@ -298,7 +290,8 @@ function NotesSection({
 						</Text>
 						{notes.customerNoteUpdatedAt ? (
 							<Text style={text.caption}>
-								Written by the customer · {fmt(notes.customerNoteUpdatedAt, true)}
+								Written by the customer ·{" "}
+								{fmt(notes.customerNoteUpdatedAt, true)}
 							</Text>
 						) : null}
 					</>
@@ -435,7 +428,9 @@ function ScamStamp() {
 			withTiming(0, { duration: 700 }),
 		);
 	}, [scale, ring]);
-	const badge = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
+	const badge = useAnimatedStyle(() => ({
+		transform: [{ scale: scale.value }],
+	}));
 	const pulse = useAnimatedStyle(() => ({
 		opacity: ring.value,
 		transform: [{ scale: 1 + (0.8 - ring.value) * 0.6 }],

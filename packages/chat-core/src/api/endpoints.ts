@@ -56,6 +56,7 @@ import {
 	type PasswordLoginInput,
 	type PublicLiveWins,
 	publicLiveWinsSchema,
+	pushDeviceResponseSchema,
 	type QuietDays,
 	type QuietPage,
 	quietPageSchema,
@@ -152,6 +153,26 @@ export function revokeSession(id: string): Promise<void> {
 			method: "POST",
 		},
 	);
+}
+
+/**
+ * Let the server push to this phone (apps only; docs/api/push-v1.md). False: push isn't set
+ * up on the server.
+ */
+export async function registerPushDevice(
+	token: string,
+	sound: boolean,
+): Promise<boolean> {
+	const { enabled } = await apiFetch(
+		"/api/me/push-device",
+		pushDeviceResponseSchema,
+		{ method: "POST", body: { token, sound } },
+	);
+	return enabled;
+}
+
+export function unregisterPushDevice(): Promise<void> {
+	return apiFetch("/api/me/push-device/delete", undefined, { method: "POST" });
 }
 
 /** Delete the signed-in customer's account and everything in it (profile-v1.md). */

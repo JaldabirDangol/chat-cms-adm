@@ -1,0 +1,21 @@
+# Upload a photo from the phone into the first gallery category.
+appId: com.lqz.team
+---
+- runFlow: sign-in.yaml
+- addMedia:
+    - "fixtures/photo.png"
+- tapOn: "Gallery"
+- tapOn: "Upload photos"
+# System photo picker: pick the newest image.
+- tapOn:
+    id: ".*icon_thumbnail.*|.*image.*"
+    index: 0
+    optional: true
+- tapOn:
+    text: "Add|Done|Select"
+    optional: true
+- extendedWaitUntil:
+    notVisible: "Uploading.*"
+    timeout: 30000
+- assertNotVisible: ".*not uploaded.*"
+- assertVisible: ".*Seen by Everyone. Edit"

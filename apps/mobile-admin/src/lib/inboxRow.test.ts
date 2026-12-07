@@ -102,7 +102,9 @@ describe("swipe actions", () => {
 		expect(swipeOutcome(80, 80, both)).toBe("assign");
 		expect(swipeOutcome(79, 80, both)).toBeNull();
 		expect(swipeOutcome(-80, 80, both)).toBe("markRead");
-		expect(swipeOutcome(-120, 80, { assign: true, markRead: false })).toBeNull();
+		expect(
+			swipeOutcome(-120, 80, { assign: true, markRead: false }),
+		).toBeNull();
 		expect(swipeOutcome(120, 80, { assign: false, markRead: true })).toBeNull();
 	});
 });

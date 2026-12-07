@@ -9,8 +9,10 @@ import {
 } from "./lock";
 
 const T = 1_000_000;
-const run = (state: LockState, ...events: Parameters<typeof lockReducer>[1][]) =>
-	events.reduce(lockReducer, state);
+const run = (
+	state: LockState,
+	...events: Parameters<typeof lockReducer>[1][]
+) => events.reduce(lockReducer, state);
 
 describe("app lock", () => {
 	test("a fresh sign-in starts unlocked; a restored session starts locked", () => {
@@ -27,7 +29,11 @@ describe("app lock", () => {
 	});
 
 	test("going to the background covers the screen at once", () => {
-		const s = run(initialLock, { type: "appState", state: "background", at: T });
+		const s = run(initialLock, {
+			type: "appState",
+			state: "background",
+			at: T,
+		});
 		expect(s.covered).toBe(true);
 		expect(s.locked).toBe(false);
 		expect(s.backgroundSince).toBe(T);

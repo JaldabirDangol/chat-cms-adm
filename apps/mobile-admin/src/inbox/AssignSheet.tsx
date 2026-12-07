@@ -91,7 +91,9 @@ export function AssignSheet({
 					</View>
 					<ScrollView style={styles.list}>
 						{option("me", "Me", user.id, {
-							avatar: <Avatar name={user.name} uri={user.avatarUrl} size={28} />,
+							avatar: (
+								<Avatar name={user.name} uri={user.avatarUrl} size={28} />
+							),
 						})}
 						{others.map((a) =>
 							option(a.id, a.name, a.id, {

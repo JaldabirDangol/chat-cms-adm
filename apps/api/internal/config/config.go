@@ -41,6 +41,10 @@ type Config struct {
 	MobileMinVersionCustomer string
 	MobileMinVersionTeam     string
 
+	// FCMCredentialsFile is a Firebase service-account key; empty turns push off
+	// (docs/api/push-v1.md).
+	FCMCredentialsFile string
+
 	// Attachment storage (docs/api/attachments-v1.md): "disk" (default) or "spaces".
 	Storage   string
 	UploadDir string // disk
@@ -100,6 +104,7 @@ func parse(get func(string) string) (*Config, error) {
 		LogFormat:          orDefault(get("LOG_FORMAT"), "text"),
 		SupportName:        orDefault(get("SUPPORT_NAME"), "Lucy Queen Zone"),
 		Storage:            strings.ToLower(orDefault(get("STORAGE"), "disk")),
+		FCMCredentialsFile: strings.TrimSpace(get("FCM_CREDENTIALS_FILE")),
 		UploadDir:          orDefault(get("UPLOAD_DIR"), "./data/uploads"),
 		Spaces: SpacesConfig{
 			Endpoint: strings.TrimRight(strings.TrimSpace(get("SPACES_ENDPOINT")), "/"),

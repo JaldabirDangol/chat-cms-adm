@@ -1,0 +1,17 @@
+# Open the first conversation and reply; the message is sent, not stuck or failed.
+appId: com.lqz.team
+---
+- runFlow: sign-in.yaml
+- tapOn:
+    text: ".*(unassigned|assigned to).*"
+    index: 0
+- tapOn: "Reply to .*"
+- inputText: "Maestro reply"
+- tapOn: "Send message"
+- extendedWaitUntil:
+    visible: "Maestro reply"
+    timeout: 5000
+- extendedWaitUntil:
+    notVisible: "Sending…"
+    timeout: 15000
+- assertNotVisible: "Retry"

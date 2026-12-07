@@ -1,0 +1,19 @@
+# Swipe every row in "Unread" to the left: none stay unread.
+appId: com.lqz.team
+---
+- runFlow: sign-in.yaml
+- tapOn: "Unread.*"
+- assertVisible: ".*unread message.*"
+- repeat:
+    times: 20
+    while:
+      visible: ".*unread message.*"
+    commands:
+      - swipe:
+          from:
+            text: ".*unread message.*"
+            index: 0
+          direction: LEFT
+- extendedWaitUntil:
+    visible: "No unread conversations."
+    timeout: 10000

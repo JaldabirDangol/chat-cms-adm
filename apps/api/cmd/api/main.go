@@ -14,6 +14,7 @@ import (
 
 	"lqz/api/internal/config"
 	"lqz/api/internal/db"
+	"lqz/api/internal/push"
 	"lqz/api/internal/server"
 	"lqz/api/internal/storage"
 )
@@ -68,19 +69,25 @@ func run() error {
 	if err != nil {
 		return err
 	}
+	sender, err := push.LoadFCM(cfg.FCMCredentialsFile)
+	if err != nil {
+		return err
+	}
 	app := server.NewApp(cfg, pool, store, log)
+	app.EnablePush(sender)
 	if err := app.SyncAgentLogin(ctx); err != nil {
 		return err
 	}
 	go app.Chat.RunSweeper(ctx, time.Hour)
 	go app.Settings.RunRetention(ctx, time.Hour)
+	go app.Push.Run(ctx, time.Second)
 	ln, err := net.Listen("tcp", cfg.Addr)
 	if err != nil {
 		return err
 	}
 	log.Info("listening", "addr", ln.Addr().String(), "public_url", cfg.PublicURL, "admin_url", cfg.AdminURL, "version", version,
 		"google", app.Google != nil, "dev_login", cfg.DevLogin,
-		"password_login", cfg.PasswordLoginEnabled(), "agents", len(cfg.AgentEmails), "storage", cfg.Storage)
+		"password_login", cfg.PasswordLoginEnabled(), "agents", len(cfg.AgentEmails), "storage", cfg.Storage, "push", app.Push.Enabled())
 	if cfg.DevLogin {
 		log.Warn("DEV_LOGIN is enabled: anyone can sign in as any email. Never enable it in production.")
 	}

@@ -2,7 +2,7 @@
 
 **Read this first when resuming work.** Update it at the end of every working session.
 
-_Last updated: 2026-12-06_
+_Last updated: 2026-12-07_
 
 ## Where we are
 
@@ -13,7 +13,7 @@ _Last updated: 2026-12-06_
 | 2 Backend + Google sign-in + chat | 🟡 built, tested, verified end to end locally — see open items |
 | 3+ | ⬜ not started (except below) |
 | 7 CMS (Mino) | 🟡 Rules page from Mino |
-| 9 Mobile apps | 🟡 plan agreed; steps 1–9 done (Expo app on a real Android phone, design tokens, portable chat-core, API bearer sessions, phone sign-in, CMS JSON, mobile-kit, team login + devices, customer app); device end-to-end check and team app next |
+| 9 Mobile apps | 🟡 plan agreed; steps 1–10 built; alerts in both apps; push (step 11) built for Android, **waiting for the owner's Firebase project**; next: device check of both apps, polish (12). iOS is paused (owner, 2026-12-07) |
 
 Feature-level status: [FEATURES.md](FEATURES.md).
 
@@ -43,6 +43,49 @@ Current focus (owner's request): **the website**.
 4. Browser-check failed-message Retry/Delete and real system notifications; real phone keyboard test.
 5. Decide Enter-to-send on mobile (currently sends).
 6. Then **phase 3 — agent inbox** ([phases/03-agent-inbox.md](phases/03-agent-inbox.md)).
+
+## Changed 2026-12-07 — push notifications (step 11, Android) and team app alerts
+
+- **Push** (contract [api/push-v1.md](api/push-v1.md)): migration `0017_push.sql`, `internal/push`
+  (queue worker + Firebase HTTP v1 client, no new Go dependency), `POST /api/me/push-device` and
+  `/delete`. Off until `FCM_CREDENTIALS_FILE` is set.
+- **Owner must do:** create the Firebase project, steps in
+  [OPERATIONS.md](OPERATIONS.md) "Push notifications". Then restart the API and rebuild both apps.
+- **Team app alerts:** chime + buzz in the open conversation, a notification elsewhere, tap opens
+  the conversation, cleared when anyone on the team reads it; switches in More → Settings.
+  Permission is asked once, right after signing in.
+- `AlertSettings` moved from `apps/mobile` to `@lqz/mobile-kit/alerts`; both apps use it.
+- `app.config.js` in both apps adds `google-services.json` when the file exists (git-ignored).
+  `bun run android:mobile` now runs prebuild first, so it picks up app config changes.
+- Tests: Go `internal/push`, `internal/server/push_test.go` (registration, burst, read within the
+  delay, sign-out, account deletion, retry, dead token); kit `decide.test.ts`.
+- **Not checked:** a real push through Firebase (no project yet), and anything of this on the phone.
+- **Not built:** web push for the website and inbox, email fallback, quiet hours (Android's Do Not
+  Disturb covers phones).
+- **Dev machine:** `bun install` (1.3.9) hung while linking. `bun.lock` is correct; the links of
+  `expo-audio` and `expo-notifications` in `apps/mobile-admin/node_modules` were made by hand.
+
+## Changed 2026-12-07 — mobile step 10 (team app) and customer app alerts
+
+- **Customer app alerts** (`@lqz/mobile-kit/alerts`, `apps/mobile/src/alerts.ts`): chime + buzz
+  in the open chat; a system notification on another tab or in the background, tap opens Chat;
+  Sound and Notifications switches on Account.
+  - Checked on an Android 16 emulator against a throwaway API: permission asked only after the
+    first message; audio and vibration in the chat; notification in the background and on
+    another tab; tap opens the chat; opening Chat clears it; sound off uses the silent channel;
+    force-closed = nothing. **Not checked:** by ear on the real phone, the phone's silent mode,
+    how long Android keeps the app running, the "blocked in phone settings" state.
+- The customer app's Expo placeholder icons were replaced with the owner's logo.
+- **Team app** (`apps/mobile-admin`, `bun run dev:team`, Metro 8082): sign-in, app lock, inbox
+  with swipes, conversation, customer panel, dashboard, gallery uploads, live wins, settings,
+  devices. Details in DECISIONS.md.
+  - On the phone only sign-in and the four tabs were seen. **Not checked there:** replies,
+    attachments, swipes, uploads, live wins, devices, app lock, forced update. Its Maestro flows
+    are written, not run.
+  - Later: move the code copied from `apps/admin` and `apps/mobile` into the shared packages.
+- Web/admin images and CI know the new workspace; CI also checks both apps.
+- Go tests all pass, including `quiet_test.go` and migrations 0015/0016 (run in a container next
+  to the database, without the race detector).
 
 ## Changed 2026-12-06 — admin: Quiet players
 

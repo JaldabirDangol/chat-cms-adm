@@ -1,0 +1,68 @@
+{
+  "expo": {
+    "name": "LQZ Team",
+    "slug": "lqz-team",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "dark",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.lqz.team"
+    },
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#140e1d",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false,
+      "package": "com.lqz.team"
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
+    "scheme": "lqzteam",
+    "backgroundColor": "#140e1d",
+    "plugins": [
+      "expo-font",
+      "expo-router",
+      "expo-secure-store",
+      "expo-image",
+      "expo-sqlite",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Choose photos to send to customers or to add to the gallery.",
+          "cameraPermission": "Take a photo to send to a customer.",
+          "microphonePermission": false
+        }
+      ],
+      [
+        "expo-local-authentication",
+        {
+          "faceIDPermission": "Unlock LQZ Team so only you can read customer messages."
+        }
+      ],
+      [
+        "expo-audio",
+        {
+          "microphonePermission": false,
+          "recordAudioAndroid": false,
+          "enableBackgroundPlayback": false
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/notification-icon.png",
+          "color": "#f5c23a",
+          "sounds": ["../../packages/mobile-kit/assets/message_chime.wav"],
+          "enableRemoteNotifications": false
+        }
+      ],
+      "./plugins/withPrivateRecents"
+    ]
+  }
+}

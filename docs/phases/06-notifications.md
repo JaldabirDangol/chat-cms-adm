@@ -1,6 +1,8 @@
 # Phase 6 — Notifications
 
-Status: ⬜ planned. Depends on phases 3–4. (In-tab notifications already exist from phase 2.)
+Status: 🟡 push to the Android apps built 2026-12-07 ([api/push-v1.md](../api/push-v1.md)), with the
+queue and delivery worker. Not built: web push, email fallback, quiet hours, "waiting too long".
+(In-tab notifications already exist from phase 2.)
 
 ## Scope
 

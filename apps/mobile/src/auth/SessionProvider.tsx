@@ -21,6 +21,7 @@ import {
 	useRef,
 } from "react";
 import { AppState } from "react-native";
+import { alerts } from "../alerts";
 import {
 	initialSession,
 	isCustomer,
@@ -94,10 +95,16 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 		};
 	}, []);
 
+	const status = state.status;
+	useEffect(() => {
+		if (status !== "loading") alerts.setSignedIn(status === "signedIn");
+	}, [status]);
+
 	const forget = useCallback(
 		(reason: "expired" | "signedOut" | "deleted", userId?: string) => {
 			setSessionToken(null);
 			void clearSession();
+			alerts.clearAll();
 			// A message queued while signed in must not be sent by the next person to
 			// sign in on this phone; after a 401 it stays (stored per user) and is sent
 			// once the same person signs in again.

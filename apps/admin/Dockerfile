@@ -14,6 +14,7 @@ COPY package.json bun.lock ./
 COPY apps/web/package.json apps/web/
 COPY apps/admin/package.json apps/admin/
 COPY apps/mobile/package.json apps/mobile/
+COPY apps/mobile-admin/package.json apps/mobile-admin/
 COPY packages/chat-core/package.json packages/chat-core/
 COPY packages/chat-ui/package.json packages/chat-ui/
 COPY packages/design-tokens/package.json packages/design-tokens/

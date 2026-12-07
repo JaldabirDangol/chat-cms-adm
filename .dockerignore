@@ -24,4 +24,7 @@ docs
 apps/mobile/android
 apps/mobile/ios
 apps/mobile/.expo
+apps/mobile-admin/android
+apps/mobile-admin/ios
+apps/mobile-admin/.expo
 graphify-out

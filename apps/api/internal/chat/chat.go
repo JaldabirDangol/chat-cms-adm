@@ -159,6 +159,9 @@ type Service struct {
 
 	// SupportName replaces agents' names in everything sent to customers.
 	SupportName string
+	// PushDelay > 0 queues a push to the other side's phones with every message, due after
+	// this delay (docs/api/push-v1.md). 0: push is off.
+	PushDelay time.Duration
 }
 
 // NewService creates a chat service. pub may be nil; store holds attachment bytes.
@@ -410,6 +413,12 @@ func (s *Service) Send(ctx context.Context, sender users.User, conv Ref, body, c
 		}
 		if err != nil {
 			return err
+		}
+		if s.PushDelay > 0 {
+			if err := q.EnqueuePush(ctx, sqlc.EnqueuePushParams{ConversationID: conv.ID,
+				FromCustomer: !sender.IsAgent(), RunAfter: time.Now().Add(s.PushDelay)}); err != nil {
+				return err
+			}
 		}
 		msg, created = msgFromRow(row), true
 		return s.withAttachments(ctx, q, []*Message{&msg})

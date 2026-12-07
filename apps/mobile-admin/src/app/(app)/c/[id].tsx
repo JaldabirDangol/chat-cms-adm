@@ -30,27 +30,34 @@ import {
 } from "@lqz/mobile-kit/theme";
 import { ConnectionBanner, StateView } from "@lqz/mobile-kit/ui";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
+import {
+	useFocusEffect,
+	useIsFocused,
+	useLocalSearchParams,
+	useRouter,
+} from "expo-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { KeyboardAvoidingView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { alerts } from "../../../alerts";
 import { AttachmentTray } from "../../../chat/AttachmentTray";
 import { AttachSheet } from "../../../chat/AttachSheet";
 import { useAppActive } from "../../../chat/useAppActive";
 import { useAttachments } from "../../../chat/useAttachments";
 import { AssignSheet } from "../../../inbox/AssignSheet";
+import { useCustomerOnline, useInbox } from "../../../inbox/InboxProvider";
 import {
 	applyConversation,
 	findInLists,
 	patchConversation,
 	setOpenConversation,
 } from "../../../inbox/inboxCache";
-import { useCustomerOnline, useInbox } from "../../../inbox/InboxProvider";
 import {
 	conversationQuery,
 	customerQuery,
 	inboxKeys,
 } from "../../../inbox/inboxQueries";
+import { BackButton } from "../../../ui/BackButton";
 
 const isAgentMessage = (m: Message) => m.sender.role === "agent";
 
@@ -72,6 +79,13 @@ export default function ConversationScreen() {
 			return () => setOpenConversation(null);
 		}, [id]),
 	);
+
+	// Looking at the conversation: its notification has done its job.
+	const active = useAppActive();
+	const focused = useIsFocused();
+	useEffect(() => {
+		if (active && focused) alerts.clear(id);
+	}, [active, focused, id]);
 
 	if (conversation.data) return <Thread conversation={conversation.data} />;
 	const notFound =
@@ -396,17 +410,9 @@ function Header({
 	trailing?: React.ReactNode;
 }) {
 	const insets = useSafeAreaInsets();
-	const router = useRouter();
 	return (
 		<View style={[styles.header, { paddingTop: insets.top + space[1] }]}>
-			<PressableScale
-				onPress={() => (router.canGoBack() ? router.back() : router.replace("/"))}
-				style={styles.back}
-				accessibilityRole="button"
-				accessibilityLabel="Back to the inbox"
-			>
-				<Text style={styles.backGlyph}>‹</Text>
-			</PressableScale>
+			<BackButton label="Back to the inbox" />
 			<PressableScale
 				onPress={onTitlePress}
 				disabled={!onTitlePress}
@@ -457,13 +463,6 @@ const styles = StyleSheet.create({
 		borderBottomColor: color.line,
 		backgroundColor: color.bg2,
 	},
-	back: {
-		width: MIN_TOUCH,
-		height: MIN_TOUCH,
-		alignItems: "center",
-		justifyContent: "center",
-	},
-	backGlyph: { color: color.ink, fontSize: 32, lineHeight: 34 },
 	who: {
 		flex: 1,
 		minWidth: 0,

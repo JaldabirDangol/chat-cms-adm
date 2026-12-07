@@ -13,8 +13,8 @@
     "dev:admin": "bun --filter admin dev",
     "build:admin": "bun --filter admin build",
     "dev:mobile": "./scripts/dev-mobile.sh",
-    "android:mobile": "cd apps/mobile && JAVA_HOME=${JAVA_HOME:-/usr/lib/jvm/java-17-openjdk-amd64} bunx expo run:android --no-bundler",
+    "android:mobile": "cd apps/mobile && bunx expo prebuild --platform android --no-install && JAVA_HOME=${JAVA_HOME:-/usr/lib/jvm/java-17-openjdk-amd64} bunx expo run:android --no-bundler",
     "dev:team": "./scripts/dev-team.sh",
-    "android:team": "cd apps/mobile-admin && JAVA_HOME=${JAVA_HOME:-/usr/lib/jvm/java-17-openjdk-amd64} bunx expo run:android --no-bundler"
+    "android:team": "cd apps/mobile-admin && bunx expo prebuild --platform android --no-install && cd android && JAVA_HOME=${JAVA_HOME:-/usr/lib/jvm/java-17-openjdk-amd64} ANDROID_HOME=${ANDROID_HOME:-$HOME/Android/Sdk} ./gradlew :app:installDebug -PreactNativeDevServerPort=8082 -PreactNativeArchitectures=${ANDROID_ABI:-arm64-v8a}"
   }
 }

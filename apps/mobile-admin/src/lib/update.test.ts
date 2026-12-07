@@ -1,5 +1,10 @@
-import { expect, test } from "bun:test";
-import { requiredTeamVersion } from "./update";
+import { expect, mock, test } from "bun:test";
+import * as version from "../../../../packages/mobile-kit/src/platform/version";
+
+// The kit's platform entry also loads React Native, which bun can't parse; the version
+// rule itself is the kit's real, pure module.
+mock.module("@lqz/mobile-kit/platform", () => version);
+const { requiredTeamVersion } = await import("./update");
 
 const config = (team: string, customer = "9.9.9") => ({
 	minVersion: { customer, team },

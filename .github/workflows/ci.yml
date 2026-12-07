@@ -27,6 +27,8 @@ jobs:
         include:
           - { workspace: apps/web, build: true }
           - { workspace: apps/admin, build: true }
+          - { workspace: apps/mobile, build: false }
+          - { workspace: apps/mobile-admin, build: false }
           - { workspace: packages/chat-core, build: false }
           - { workspace: packages/chat-ui, build: false }
           - { workspace: packages/design-tokens, build: false }

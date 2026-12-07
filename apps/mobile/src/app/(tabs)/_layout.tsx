@@ -2,10 +2,15 @@
  * Signed-in navigation: native tabs (plan §7) — Chat (default), Gallery, Rules, Account.
  * Icons: Material Symbols on Android, SF Symbols on iOS (expo-symbols).
  */
+import { useAlertTap } from "@lqz/mobile-kit/alerts";
 import { color } from "@lqz/mobile-kit/theme";
+import { useRouter } from "expo-router";
 import { NativeTabs } from "expo-router/native-tabs";
 
 export default function TabsLayout() {
+	const router = useRouter();
+	// Customers have one conversation: a tapped notification opens the Chat tab.
+	useAlertTap(() => router.navigate("/"));
 	return (
 		<NativeTabs
 			backgroundColor={color.bg2}

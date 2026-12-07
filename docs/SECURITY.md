@@ -65,6 +65,9 @@ Contract: [api/attachments-v1.md](api/attachments-v1.md). Implemented 2026-12-05
 
 - Only in environment variables / Dokploy secrets. `.env` files are git-ignored; `.env.example`
   contains no real values.
+- The Firebase service-account key (`FCM_CREDENTIALS_FILE`) is a file outside the repo. Anyone with
+  it can send notifications to every phone. Pushes carry a name and a 120-character preview through
+  Google; they stop when the session ends.
 - The Mino API token lives only on the web server, never in the browser bundle.
 - Rotate on suspicion; document rotation in [OPERATIONS.md](OPERATIONS.md).
 

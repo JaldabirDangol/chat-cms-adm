@@ -1,0 +1,16 @@
+# Developer sign-in with an agent email → the inbox opens (development build, DEV_LOGIN=true).
+appId: com.lqz.team
+env:
+  EMAIL: agent@example.com
+---
+- launchApp:
+    clearState: true
+- assertVisible: "Sign in to the inbox"
+- tapOn: "Developer sign-in"
+- tapOn: "Agent email"
+- inputText: ${EMAIL}
+- hideKeyboard
+- tapOn: "Sign in (development)"
+- extendedWaitUntil:
+    visible: "Search conversations"
+    timeout: 15000

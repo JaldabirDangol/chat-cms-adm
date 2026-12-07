@@ -14,6 +14,7 @@ const PURE = [
 	"theme/tokens.ts",
 	"motion/presets.ts",
 	"haptics/events.ts",
+	"alerts/decide.ts",
 	"platform/nativePlatform.ts",
 	"platform/version.ts",
 	"chat/rows.ts",

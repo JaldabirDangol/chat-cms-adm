@@ -21,6 +21,7 @@ import {
 	useRef,
 } from "react";
 import { AppState } from "react-native";
+import { alerts } from "../alerts";
 import {
 	initialSession,
 	isAgent,
@@ -90,13 +91,19 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 		};
 	}, []);
 
+	const status = state.status;
+	useEffect(() => {
+		if (status !== "loading") alerts.setSignedIn(status === "signedIn");
+	}, [status]);
+
 	const forget = useCallback(
 		(reason: SignedOutReason, userId?: string) => {
 			setSessionToken(null);
 			void clearSession();
+			alerts.clearAll();
 			// Replies queued on this phone are not sent by whoever signs in next; after a
 			// 401 they stay (stored per user) for the same login.
-			if (userId && reason === "signedOut") {
+			if (userId && reason !== "expired") {
 				appStorage.removeItem(outboxStorageKey(userId));
 			}
 			qc.cancelQueries();
@@ -132,6 +139,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 			} catch {
 				// Still signed in for this run; the next launch asks again.
 			}
+			// Hearing about new customer messages is what this app is for.
+			void alerts.askOnce();
 			return null;
 		},
 		[qc],

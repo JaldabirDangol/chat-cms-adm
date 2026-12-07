@@ -3,8 +3,8 @@
  * website's `useChat` (apps/web/src/lib/chat/useChat.ts): confirmed messages in the React
  * Query cache, the persistent outbox (stored on the phone, sent in order, retried on
  * reconnect / foreground), the realtime socket with gap-free `after=` catch-up, typing,
- * team presence and read receipts. Browser-only parts (tab notifications, chime) are
- * left out until push (step 11).
+ * team presence, read receipts and message alerts (src/alerts.ts). The server
+ * pushes to a closed or background app (docs/api/push-v1.md).
  */
 import {
 	customerMessages,
@@ -26,6 +26,7 @@ import {
 	conversationQuery,
 } from "@lqz/chat-core/chat/queries";
 import { seenMessageId } from "@lqz/chat-core/chat/receipts";
+import { notifiable } from "@lqz/chat-core/chat/unread";
 import { useMarkRead } from "@lqz/chat-core/chat/useMarkRead";
 import { useOutbox } from "@lqz/chat-core/chat/useOutbox";
 import { useThread } from "@lqz/chat-core/chat/useThread";
@@ -34,8 +35,12 @@ import {
 	useTypingSender,
 } from "@lqz/chat-core/chat/useTyping";
 import { useRealtime } from "@lqz/chat-core/realtime";
+import { useHaptics } from "@lqz/mobile-kit";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useCallback, useMemo, useState } from "react";
+import { useIsFocused } from "expo-router";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { AppState } from "react-native";
+import { alerts } from "../alerts";
 import { useAppActive } from "./useAppActive";
 
 export function useCustomerChat(user: User, conversationId: string) {
@@ -56,6 +61,22 @@ export function useCustomerChat(user: User, conversationId: string) {
 		[user.id],
 	);
 
+	// --- Alerts -----------------------------------------------------------------
+	const active = useAppActive();
+	const focused = useIsFocused();
+	const haptics = useHaptics();
+	const alertRef = useRef<(m: Message) => void>(() => {});
+	alertRef.current = (m) =>
+		void alerts.message(m, {
+			title: supportName ?? "Lucy’s Queen Zone",
+			conversationOpen: focused,
+			buzz: () => haptics.play("receive"),
+		});
+	// Looking at the chat: its notification has done its job.
+	useEffect(() => {
+		if (active && focused) alerts.clear(conversationId);
+	}, [active, focused, conversationId]);
+
 	// --- Messages + outbox ---------------------------------------------------
 	const outbox = useOutbox({
 		userId: user.id,
@@ -69,7 +90,14 @@ export function useCustomerChat(user: User, conversationId: string) {
 	const thread = useThread({
 		queryKey: threadKey,
 		api: customerMessages,
-		onIngest: (incoming) => reconcile(incoming),
+		onIngest: (incoming, fresh) => {
+			reconcile(incoming);
+			// In the background every new message counts, also from a reconnect's
+			// catch-up; in the foreground only live ones do (onEvent).
+			const away = AppState.currentState !== "active";
+			const last = notifiable(fresh, user.id, away).at(-1);
+			if (last) alertRef.current(last);
+		},
 	});
 
 	// --- Realtime -------------------------------------------------------------
@@ -80,6 +108,12 @@ export function useCustomerChat(user: User, conversationId: string) {
 					if (ev.message.conversationId !== conversationId) return;
 					typing.clear(conversationId, ev.message.sender.id);
 					thread.ingest([ev.message]);
+					if (
+						ev.message.sender.id !== user.id &&
+						AppState.currentState === "active"
+					) {
+						alertRef.current(ev.message);
+					}
 					return;
 				case "conversation.updated":
 					if (ev.conversation.id !== conversationId) return;
@@ -124,13 +158,15 @@ export function useCustomerChat(user: User, conversationId: string) {
 	const send = useCallback(
 		(text: string, attachments: Attachment[] = []) => {
 			typingSender.stop();
-			return outbox.enqueue(text, undefined, attachments);
+			const problem = outbox.enqueue(text, undefined, attachments);
+			// Now a reply is worth hearing about: ask for notifications (once).
+			if (!problem) void alerts.askOnce();
+			return problem;
 		},
 		[outbox.enqueue, typingSender],
 	);
 
 	// --- Read receipts --------------------------------------------------------
-	const active = useAppActive();
 	const [atBottom, setAtBottom] = useState(true);
 	useMarkRead({
 		conversationId,

@@ -2,8 +2,8 @@
  * One socket and one outbox for the whole team app, like the web inbox's InboxProvider
  * (apps/admin/src/components/InboxProvider.tsx): every socket event updates every cached
  * list, conversation and thread (src/inbox/inboxCache.ts), so switching views or
- * conversations never shows stale data. Browser-only parts (tab title, desktop
- * notifications, chime) are left for push (step 11).
+ * conversations never shows stale data. Customer messages chime, buzz or notify
+ * (src/alerts.ts); the server pushes to a closed or background app (docs/api/push-v1.md).
  */
 import { ApiError } from "@lqz/chat-core/api/client";
 import { agentMessages } from "@lqz/chat-core/api/endpoints";
@@ -13,6 +13,7 @@ import { chatKeys } from "@lqz/chat-core/chat/queries";
 import { useOutbox } from "@lqz/chat-core/chat/useOutbox";
 import { useTypingIndicators } from "@lqz/chat-core/chat/useTyping";
 import { type Realtime, useRealtime } from "@lqz/chat-core/realtime";
+import { useHaptics } from "@lqz/mobile-kit";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
 import {
@@ -24,12 +25,14 @@ import {
 	useMemo,
 	useRef,
 } from "react";
+import { alerts } from "../alerts";
 import {
 	applyAgentPresence,
 	applyConversation,
 	applyCustomerPresence,
 	applyMessage,
 	deleteConversation,
+	findInLists,
 	getOpenConversation,
 	setOpenConversation,
 } from "./inboxCache";
@@ -74,6 +77,7 @@ export function InboxProvider({
 }) {
 	const qc = useQueryClient();
 	const router = useRouter();
+	const haptics = useHaptics();
 	const uid = user.id;
 	const typing = useTypingIndicators();
 	const reconnectListeners = useRef(new Set<() => void>());
@@ -106,8 +110,16 @@ export function InboxProvider({
 			switch (ev.type) {
 				case "message.created": {
 					const m = ev.message;
-					if (m.sender.role === "customer") fresh.add(m.conversationId);
 					applyMessage(qc, uid, m);
+					if (m.sender.role === "customer") {
+						fresh.add(m.conversationId);
+						const customer = findInLists(qc, uid, m.conversationId)?.customer;
+						void alerts.message(m, {
+							title: customer?.nickname ?? m.sender.name,
+							conversationOpen: getOpenConversation() === m.conversationId,
+							buzz: () => haptics.play("receive"),
+						});
+					}
 					reconcile([m]);
 					typing.clear(m.conversationId, m.sender.id);
 					void qc.invalidateQueries({ queryKey: ["inbox", uid, "customer"] });
@@ -115,6 +127,10 @@ export function InboxProvider({
 				}
 				case "conversation.updated":
 					applyConversation(qc, uid, ev.conversation);
+					// Read here or by a teammate: its notification has done its job.
+					if (ev.conversation.unreadCount === 0) {
+						alerts.clear(ev.conversation.id);
+					}
 					refreshCounts();
 					return;
 				case "typing":
@@ -125,6 +141,7 @@ export function InboxProvider({
 					return;
 				case "conversation.deleted":
 					deleteConversation(qc, uid, ev.conversationId);
+					alerts.clear(ev.conversationId);
 					refreshCounts();
 					if (getOpenConversation() === ev.conversationId) {
 						setOpenConversation(null);
@@ -143,7 +160,7 @@ export function InboxProvider({
 					return; // customer-side event
 			}
 		},
-		[qc, uid, reconcile, typing, refreshCounts, router, fresh],
+		[qc, uid, reconcile, typing, refreshCounts, router, fresh, haptics],
 	);
 
 	const realtime = useRealtime(true, {

@@ -22,6 +22,7 @@ import (
 	"lqz/api/internal/gallery"
 	"lqz/api/internal/httpx"
 	"lqz/api/internal/livewins"
+	"lqz/api/internal/push"
 	"lqz/api/internal/realtime"
 	"lqz/api/internal/settings"
 	"lqz/api/internal/storage"
@@ -43,6 +44,7 @@ type App struct {
 	Hub      *realtime.Hub
 	Handoffs *auth.Handoffs   // mobile sign-in codes
 	Account  *account.Service // account deletion
+	Push     *push.Service    // notifications to the apps; off until EnablePush
 	Google   *auth.Google     // nil when Google sign-in is not configured
 	Store    storage.Store
 
@@ -65,6 +67,7 @@ func NewApp(cfg *config.Config, pool *pgxpool.Pool, store storage.Store, log *sl
 	}
 	a.Handoffs = auth.NewHandoffs(pool)
 	a.Account = account.NewService(pool, store, hub, log)
+	a.Push = push.NewService(pool, nil, cfg.SupportName, log)
 	hub.Directory = a.Chat
 	hub.SupportName = cfg.SupportName
 	a.Chat.SupportName = cfg.SupportName
@@ -118,6 +121,8 @@ func (a *App) Handler() http.Handler {
 		r.With(a.requireUser).Post("/me/delete", a.meDelete)
 		r.With(a.requireUser).Get("/me/sessions", a.meSessions)
 		r.With(a.requireUser).Post("/me/sessions/{id}/revoke", a.meRevokeSession)
+		r.With(a.requireUser).Post("/me/push-device", a.mePushDevice)
+		r.With(a.requireUser).Post("/me/push-device/delete", a.mePushDeviceDelete)
 		r.Get("/live-wins", a.publicLiveWins) // public (docs/api/live-wins-v1.md)
 
 		r.Method(http.MethodGet, "/ws", &realtime.Handler{Hub: a.Hub, Sessions: a.Sessions,

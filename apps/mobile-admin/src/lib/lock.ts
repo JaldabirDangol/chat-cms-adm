@@ -47,9 +47,7 @@ export function lockReducer(state: LockState, event: LockEvent): LockState {
 		case "appState": {
 			if (event.state === "active") {
 				const away =
-					state.backgroundSince === null
-						? 0
-						: event.at - state.backgroundSince;
+					state.backgroundSince === null ? 0 : event.at - state.backgroundSince;
 				const locked = state.locked || away >= LOCK_AFTER_MS;
 				return { locked, covered: locked, backgroundSince: null };
 			}

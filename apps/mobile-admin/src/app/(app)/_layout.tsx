@@ -3,13 +3,21 @@
  * screens pushed over them: a conversation, the customer panel (native sheet with
  * medium and large detents, plan §8.3b), live wins, settings and devices.
  */
+import { useAlertTap } from "@lqz/mobile-kit/alerts";
 import { color } from "@lqz/mobile-kit/theme";
-import { Stack } from "expo-router";
+import { Stack, useRouter } from "expo-router";
 import { useUser } from "../../auth/SessionProvider";
 import { InboxProvider } from "../../inbox/InboxProvider";
+import { getOpenConversation } from "../../inbox/inboxCache";
 
 export default function SignedInLayout() {
 	const user = useUser();
+	const router = useRouter();
+	// A tapped notification opens its conversation (behind the app lock, if locked).
+	useAlertTap((id) => {
+		if (getOpenConversation() === id) return;
+		router.push({ pathname: "/c/[id]", params: { id } });
+	});
 	return (
 		<InboxProvider user={user}>
 			<Stack

@@ -1,7 +1,8 @@
 # Phase 9 — Mobile apps (customer + team): analysis and plan
 
-Status: **plan agreed (owner decisions below and in DECISIONS.md, 2026-12-06). Steps 1–9
-done (step 8 not yet checked end to end on the phone), step 1b's script added** (branch `mobile/step-1-spike`); see
+Status: **plan agreed (owner decisions below and in DECISIONS.md, 2026-12-06). Steps 1–10
+built (8 and 10 not yet checked end to end on the phone; customer app alerts while it runs
+are done ahead of step 11), step 1b's script added** (branch `mobile/step-1-spike`); see
 STATUS.md. Additions made while building: dev sign-in for the apps (`client: "mobile"`), the
 `X-Client` CSRF rule for cookieless app requests, `conversation.deleted` for the inbox, and
 account deletion on the website. Scope summary: [09-mobile.md](09-mobile.md).
@@ -249,6 +250,10 @@ tables (users gain an `apple_sub`; email may be a private relay address).
   `GET /api/app/config` → `{ minVersion }` lets a broken old version be told to update.
 
 ### 5.4 Push notifications (phase 6, designed for both)
+
+> Built 2026-12-07 for Android, with changes: Firebase directly instead of Expo push, and no
+> socket check. [push-v1.md](../api/push-v1.md) and DECISIONS.md are authoritative; below is the
+> original plan.
 
 - Migration: `push_devices (id, user_id, session_id, app, platform, expo_token, created_at,
   last_seen_at)`; `POST /api/me/push-devices`, `POST /api/me/push-devices/{id}/delete`, and
@@ -554,7 +559,7 @@ chat-core and chat-ui, plus `make test` and `go vet` for the API.
 | 8 | **Customer app**: sign-in, chat (outbox/catch-up), attachments, gallery, rules & games, account | no | Maestro flows: sign in, send offline then reconnect, retry, attach, view gallery |
 | 9 | **API: agent token login, sessions list/revoke, revoke on password change** | no | Go tests: token login only for agents, rate limit, revoke |
 | 10 | **Team app**: sign-in + app lock, inbox with swipe actions, conversation, customer panel, dashboard, gallery uploads, live wins, devices | no | Maestro flows: sign in, reply, assign, mark read, upload photo, lock and unlock |
-| 11 | **Push** (phase 6 work: web, customer app, team app) | adds web push | Delivery tests; real-device push on Android for both apps (iOS in step 14) |
+| 11 | **Push** (phase 6 work: web, customer app, team app). _Both apps built 2026-12-07; needs the Firebase project and a device check. Web push not built_ | adds web push | Delivery tests; real-device push on Android for both apps (iOS in step 14) |
 | 12 | **Polish pass** against §8 on real devices, accessibility, performance budgets | no | Checklist in §8.5 met for both apps; §6.7 in place |
 | 12b | **Deploy (phase 8)**: Dockerfiles for web/admin (web installs only its own workspace), Dokploy services, domain + HTTPS, `/api` + WebSocket routing, production env, backups, uptime checks, CI. Sample data seeded; nightly reset; "Demo" ribbon | deploy only | Website, inbox and API live on the domain; real Google sign-in works; a deploy loses no messages |
 | 13 | **Release and showcase**: CI release builds, both APKs on GitHub Releases, icons and splash, README with screen recordings | no | Both APKs install on a clean Android phone and work against the live system; a message from the customer app appears in the team app and the web inbox in real time, and back |

@@ -175,6 +175,8 @@ export const deviceSessionsResponseSchema = z.object({
 	sessions: z.array(deviceSessionSchema),
 });
 
+export const pushDeviceResponseSchema = z.object({ enabled: z.boolean() });
+
 /** How a device is named in the list: its own name, else what kind of client it is. */
 export function deviceLabel(s: Pick<DeviceSession, "client" | "deviceName">) {
 	return s.deviceName ?? (s.client === "mobile" ? "Phone app" : "Web browser");

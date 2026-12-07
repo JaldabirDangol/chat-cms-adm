@@ -1,0 +1,17 @@
+# Reopening the app with a stored session asks for the phone's lock; the PIN opens it.
+appId: com.lqz.team
+env:
+  PIN: "1234"
+---
+- runFlow: sign-in.yaml
+- stopApp
+- launchApp
+- extendedWaitUntil:
+    visible: "Unlock LQZ Team|LQZ Team is locked"
+    timeout: 15000
+- assertNotVisible: "Search conversations"
+- inputText: ${PIN}
+- pressKey: Enter
+- extendedWaitUntil:
+    visible: "Search conversations"
+    timeout: 10000

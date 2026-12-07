@@ -192,7 +192,10 @@ function DevSignIn({ disabled }: { disabled: boolean }) {
 		setError(null);
 		try {
 			const trimmed = email.trim();
-			const session = await devSignIn(trimmed, trimmed.split("@")[0] || "Agent");
+			const session = await devSignIn(
+				trimmed,
+				trimmed.split("@")[0] || "Agent",
+			);
 			const refused = await signIn(session);
 			if (refused) setError(refused);
 		} catch (e) {

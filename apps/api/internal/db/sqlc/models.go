@@ -116,6 +116,23 @@ type Message struct {
 	CreatedAt      time.Time
 }
 
+type PushDevice struct {
+	ID        string
+	SessionID string
+	Token     string
+	Sound     bool
+	CreatedAt time.Time
+	UpdatedAt time.Time
+}
+
+type PushPending struct {
+	DeviceID       string
+	ConversationID string
+	RunAfter       time.Time
+	Attempts       int32
+	Version        int64
+}
+
 type Session struct {
 	ID         string
 	UserID     string

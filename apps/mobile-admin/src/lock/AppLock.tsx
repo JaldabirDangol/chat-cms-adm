@@ -5,6 +5,9 @@
  * - the moment the app leaves the foreground (so the app switcher shows no messages);
  * - after 5 minutes in the background, or on a cold start with a stored session, until
  *   the phone's biometrics or passcode unlock it (expo-local-authentication).
+ * The cover is an in-tree view plus a native window on top (Android: Modal, iOS:
+ * FullWindowOverlay), because open sheets and dialogs are windows of their own and would
+ * otherwise stay readable above a plain view.
  * A phone without any screen lock can't be locked this way: the app explains that and
  * lets the agent continue or sign out, instead of locking them out for good.
  */
@@ -20,9 +23,18 @@ import {
 	useRef,
 	useState,
 } from "react";
-import { AppState, StyleSheet, Text, View } from "react-native";
-import Animated, { FadeIn, FadeOut } from "react-native-reanimated";
+import {
+	AppState,
+	BackHandler,
+	Keyboard,
+	Modal,
+	Platform,
+	StyleSheet,
+	Text,
+	View,
+} from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { FullWindowOverlay } from "react-native-screens";
 import { useSession } from "../auth/SessionProvider";
 import {
 	type DeviceSecurity,
@@ -55,26 +67,57 @@ export function AppLock({
 		return () => sub.remove();
 	}, []);
 
+	useEffect(() => {
+		if (state.covered) Keyboard.dismiss();
+	}, [state.covered]);
+
 	return (
 		<View style={styles.fill}>
-			{children}
+			<View
+				style={styles.fill}
+				accessibilityElementsHidden={state.covered}
+				importantForAccessibility={
+					state.covered ? "no-hide-descendants" : "auto"
+				}
+			>
+				{children}
+			</View>
 			{state.covered ? (
-				<Animated.View
-					style={[StyleSheet.absoluteFill, styles.cover]}
-					exiting={FadeOut.duration(160)}
-					accessibilityViewIsModal
-					importantForAccessibility="yes"
-				>
-					{state.locked ? (
-						<LockScreen onUnlocked={() => dispatch({ type: "unlocked" })} />
-					) : (
-						<View style={styles.center}>
-							<BrandBadge size={96} />
+				<>
+					<View style={[StyleSheet.absoluteFill, styles.cover]} />
+					<CoverWindow>
+						<View style={[styles.fill, styles.cover]}>
+							{state.locked ? (
+								<LockScreen onUnlocked={() => dispatch({ type: "unlocked" })} />
+							) : (
+								<View style={styles.center}>
+									<BrandBadge size={96} />
+								</View>
+							)}
 						</View>
-					)}
-				</Animated.View>
+					</CoverWindow>
+				</>
 			) : null}
 		</View>
+	);
+}
+
+/** A window above everything the app shows, including its own sheets and dialogs. */
+function CoverWindow({ children }: { children: ReactNode }) {
+	if (Platform.OS === "ios") {
+		return <FullWindowOverlay>{children}</FullWindowOverlay>;
+	}
+	return (
+		<Modal
+			visible
+			animationType="none"
+			statusBarTranslucent
+			navigationBarTranslucent
+			// Back never dismisses the lock; it leaves the app.
+			onRequestClose={() => BackHandler.exitApp()}
+		>
+			{children}
+		</Modal>
 	);
 }
 
@@ -132,8 +175,7 @@ function LockScreen({ onUnlocked }: { onUnlocked: () => void }) {
 	}, [security, unlock]);
 
 	return (
-		<Animated.View
-			entering={FadeIn.duration(160)}
+		<View
 			style={[
 				styles.lock,
 				{
@@ -144,7 +186,10 @@ function LockScreen({ onUnlocked }: { onUnlocked: () => void }) {
 		>
 			<View style={styles.hero}>
 				<BrandBadge size={96} />
-				<Text style={[text.display, styles.centerText]} accessibilityRole="header">
+				<Text
+					style={[text.display, styles.centerText]}
+					accessibilityRole="header"
+				>
 					LQZ Team is locked
 				</Text>
 				<Text style={[styles.lead, styles.centerText]}>
@@ -178,7 +223,7 @@ function LockScreen({ onUnlocked }: { onUnlocked: () => void }) {
 					onPress={() => void signOut()}
 				/>
 			</View>
-		</Animated.View>
+		</View>
 	);
 }
 

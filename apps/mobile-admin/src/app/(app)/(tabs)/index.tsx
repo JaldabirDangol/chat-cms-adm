@@ -5,7 +5,6 @@
  * + inboxCache.ts). A new message moves its row to the top with a layout animation; if
  * the agent has scrolled down, a "New" pill appears instead of moving the list.
  */
-import { isApiError } from "@lqz/chat-core/api/client";
 import {
 	assignConversation,
 	markAgentRead,
@@ -32,26 +31,32 @@ import {
 	type NativeScrollEvent,
 	type NativeSyntheticEvent,
 	RefreshControl,
+	ScrollView,
 	StyleSheet,
 	Text,
 	TextInput,
 	View,
 } from "react-native";
-import Animated, { FadeIn, FadeOut, LinearTransition } from "react-native-reanimated";
+import Animated, {
+	FadeIn,
+	FadeOut,
+	LinearTransition,
+} from "react-native-reanimated";
+import { useInbox } from "../../../inbox/InboxProvider";
+import { InboxRow } from "../../../inbox/InboxRow";
 import {
 	applyConversation,
 	getOpenConversation,
 	patchConversation,
 	visibleInView,
 } from "../../../inbox/inboxCache";
-import { useInbox } from "../../../inbox/InboxProvider";
-import { InboxRow } from "../../../inbox/InboxRow";
 import {
 	countsQuery,
 	inboxKeys,
 	listQuery,
 	onlineCustomersQuery,
 } from "../../../inbox/inboxQueries";
+import { errorText } from "../../../lib/errors";
 import {
 	countLabel,
 	emptyText,
@@ -62,11 +67,6 @@ import {
 	VIEW_LABELS,
 } from "../../../lib/inboxRow";
 import { ScreenHeader } from "../../../ui/ScreenHeader";
-
-const errorText = (e: unknown) =>
-	isApiError(e) && !e.isUnavailable
-		? e.message
-		: "Couldn’t reach the server. Try again.";
 
 export default function InboxScreen() {
 	const { user, realtime, typing, fresh } = useInbox();
@@ -108,14 +108,11 @@ export default function InboxScreen() {
 		}
 		lastTop.current = topId;
 	}, [topId]);
-	const onScroll = useCallback(
-		(e: NativeSyntheticEvent<NativeScrollEvent>) => {
-			const down = e.nativeEvent.contentOffset.y > 160;
-			scrolledDown.current = down;
-			if (!down) setNewPill(false);
-		},
-		[],
-	);
+	const onScroll = useCallback((e: NativeSyntheticEvent<NativeScrollEvent>) => {
+		const down = e.nativeEvent.contentOffset.y > 160;
+		scrolledDown.current = down;
+		if (!down) setNewPill(false);
+	}, []);
 
 	const assign = useMutation({
 		mutationFn: (c: Conversation) => assignConversation(c.id, uid),
@@ -143,7 +140,9 @@ export default function InboxScreen() {
 		onError: (e, c) => {
 			haptics.play("error");
 			setActionError(errorText(e));
-			void qc.invalidateQueries({ queryKey: inboxKeys.conversation(uid, c.id) });
+			void qc.invalidateQueries({
+				queryKey: inboxKeys.conversation(uid, c.id),
+			});
 			void qc.invalidateQueries({ queryKey: inboxKeys.lists(uid) });
 		},
 	});
@@ -165,11 +164,7 @@ export default function InboxScreen() {
 		setRefreshing(true);
 		haptics.play("threshold");
 		try {
-			await Promise.all([
-				list.refetch(),
-				counts.refetch(),
-				online.refetch(),
-			]);
+			await Promise.all([list.refetch(), counts.refetch(), online.refetch()]);
 		} finally {
 			setRefreshing(false);
 		}
@@ -203,7 +198,13 @@ export default function InboxScreen() {
 					accessibilityLabel="Search conversations"
 					style={styles.search}
 				/>
-				<View style={styles.views} accessibilityRole="tablist">
+				<ScrollView
+					horizontal
+					showsHorizontalScrollIndicator={false}
+					keyboardShouldPersistTaps="handled"
+					contentContainerStyle={styles.views}
+					accessibilityRole="tablist"
+				>
 					{inboxViews.map((v) => {
 						const active = v === view;
 						const n = countLabel(counts.data, v);
@@ -236,7 +237,7 @@ export default function InboxScreen() {
 							</PressableScale>
 						);
 					})}
-				</View>
+				</ScrollView>
 			</View>
 			{actionError ? (
 				<PressableScale
@@ -333,7 +334,10 @@ export default function InboxScreen() {
 								onPress={() => {
 									haptics.play("select");
 									setNewPill(false);
-									listRef.current?.scrollToOffset({ offset: 0, animated: true });
+									listRef.current?.scrollToOffset({
+										offset: 0,
+										animated: true,
+									});
 								}}
 								style={styles.pill}
 								accessibilityRole="button"
@@ -369,15 +373,16 @@ const styles = StyleSheet.create({
 		borderColor: color.lineStrong,
 		backgroundColor: color.surface,
 	},
-	views: { flexDirection: "row", gap: space[1] },
+	// Fills the width; scrolls on narrow phones and with large text instead of cutting labels.
+	views: { flexGrow: 1, gap: space[1] },
 	viewChip: {
-		flex: 1,
+		flexGrow: 1,
 		minHeight: MIN_TOUCH - 6,
 		flexDirection: "row",
 		alignItems: "center",
 		justifyContent: "center",
 		gap: 4,
-		paddingHorizontal: space[1],
+		paddingHorizontal: space[2],
 		borderRadius: radius.full,
 	},
 	viewActive: { backgroundColor: color.accent },

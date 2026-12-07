@@ -51,6 +51,28 @@ Google client id/secret, `AGENT_EMAILS`, `LOG_FORMAT=json`, `TRUST_PROXY=true`. 
 `MINO_URL`, `MINO_SITE`, `MINO_TOKEN` (read-only Mino token; optional for admin). Google OAuth client: authorized redirect URI
 `https://<domain>/api/auth/google/callback`.
 
+## Push notifications
+
+Messages reach a closed Android app through Firebase Cloud Messaging (free). Contract:
+[api/push-v1.md](api/push-v1.md). Without this setup everything else works, and the apps notify
+only while they are running. One Firebase project serves both apps:
+
+1. <https://console.firebase.google.com> → create a project (Analytics isn't needed).
+2. Add two Android apps to it: `com.lqz.customer` and `com.lqz.team`. Then download
+   `google-services.json` (after adding both, so it lists both) and save the same file as
+   `apps/mobile/google-services.json` and `apps/mobile-admin/google-services.json`.
+3. Project settings → Service accounts → Generate new private key. **This file is a secret**: keep
+   it outside the repo, readable only by you (`chmod 600`), and set
+   `FCM_CREDENTIALS_FILE=/absolute/path/key.json` in `apps/api/.env`. In production mount it into
+   the API container and point the variable at it.
+4. Restart the API; its "listening" log line must say `push=true`. Rebuild and reinstall both apps:
+   `bun run android:mobile`, `bun run android:team`.
+
+Check: sign in on a phone, allow notifications, swipe the app away, send a message from the other
+side; the notification comes after about 3 seconds. "Force stop" in Android's settings blocks
+pushes until the app is opened again. The API log says `push: …` when a delivery fails. Leaked
+key: delete it in Google Cloud → IAM → Service accounts → Keys, create a new one, restart.
+
 ## Deploys
 
 - Build images from `main`; Dokploy redeploys. Migrations run at API startup (advisory lock

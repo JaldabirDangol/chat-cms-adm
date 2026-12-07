@@ -1,0 +1,14 @@
+# Swipe an unassigned conversation to the right: it leaves "Unassigned" and is mine.
+appId: com.lqz.team
+---
+- runFlow: sign-in.yaml
+- tapOn: "Unassigned.*"
+- swipe:
+    from:
+      text: ".*, unassigned"
+      index: 0
+    direction: RIGHT
+- tapOn: "Mine.*"
+- extendedWaitUntil:
+    visible: ".*assigned to you"
+    timeout: 10000
