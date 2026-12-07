@@ -2,7 +2,7 @@
 
 Status: **plan agreed (owner decisions below and in DECISIONS.md, 2026-12-06). Steps 1–10
 built (8 and 10 not yet checked end to end on the phone; customer app alerts while it runs
-are done ahead of step 11), step 1b's script added** (branch `mobile/step-1-spike`); see
+are done ahead of step 11), step 1b's script added** (branch `mobile`); see
 STATUS.md. Additions made while building: dev sign-in for the apps (`client: "mobile"`), the
 `X-Client` CSRF rule for cookieless app requests, `conversation.deleted` for the inbox, and
 account deletion on the website. Scope summary: [09-mobile.md](09-mobile.md).

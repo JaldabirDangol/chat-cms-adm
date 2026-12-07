@@ -109,7 +109,7 @@ func (q *Queries) StatsAgents(ctx context.Context, arg StatsAgentsParams) ([]Sta
 }
 
 const statsDaily = `-- name: StatsDaily :many
-SELECT to_char(m.created_at AT TIME ZONE $1::text, 'YYYY-MM-DD')::text AS day,
+SELECT width_bucket(m.created_at, $1::timestamptz[])::int AS day,
        count(DISTINCT m.sender_id)::int AS customers,
        count(*)::int AS messages
 FROM messages m
@@ -119,19 +119,21 @@ GROUP BY 1
 `
 
 type StatsDailyParams struct {
-	Tz     string
-	FromAt time.Time
+	DayStarts []time.Time
+	FromAt    time.Time
 }
 
 type StatsDailyRow struct {
-	Day       string
+	Day       int32
 	Customers int32
 	Messages  int32
 }
 
-// Customer activity per local day since from_at (days without messages are absent).
+// Customer activity per local day since from_at, as an index into day_starts (from 1; days
+// without messages are absent). Zones are handled in Go: PostgreSQL images lack old zone names
+// that browsers still report, such as Asia/Katmandu.
 func (q *Queries) StatsDaily(ctx context.Context, arg StatsDailyParams) ([]StatsDailyRow, error) {
-	rows, err := q.db.Query(ctx, statsDaily, arg.Tz, arg.FromAt)
+	rows, err := q.db.Query(ctx, statsDaily, arg.DayStarts, arg.FromAt)
 	if err != nil {
 		return nil, err
 	}
@@ -195,27 +197,23 @@ func (q *Queries) StatsFirstReplies(ctx context.Context, arg StatsFirstRepliesPa
 }
 
 const statsHourly = `-- name: StatsHourly :many
-SELECT extract(hour FROM m.created_at AT TIME ZONE $1::text)::int AS hour,
+SELECT date_bin('15 minutes', m.created_at, '2000-01-01 00:00:00+00'::timestamptz)::timestamptz AS quarter,
        count(*)::int AS messages
 FROM messages m
 JOIN conversations c ON c.id = m.conversation_id AND m.sender_id = c.customer_id
-WHERE m.created_at >= $2
+WHERE m.created_at >= $1
 GROUP BY 1
 `
 
-type StatsHourlyParams struct {
-	Tz     string
-	FromAt time.Time
-}
-
 type StatsHourlyRow struct {
-	Hour     int32
+	Quarter  time.Time
 	Messages int32
 }
 
-// Customer messages per local hour of day since from_at.
-func (q *Queries) StatsHourly(ctx context.Context, arg StatsHourlyParams) ([]StatsHourlyRow, error) {
-	rows, err := q.db.Query(ctx, statsHourly, arg.Tz, arg.FromAt)
+// Customer messages per quarter of an hour since from_at; the caller adds them up by local
+// hour. Quarters, because some zones are 30 or 45 minutes off the full hour.
+func (q *Queries) StatsHourly(ctx context.Context, fromAt time.Time) ([]StatsHourlyRow, error) {
+	rows, err := q.db.Query(ctx, statsHourly, fromAt)
 	if err != nil {
 		return nil, err
 	}
@@ -223,7 +221,7 @@ func (q *Queries) StatsHourly(ctx context.Context, arg StatsHourlyParams) ([]Sta
 	var items []StatsHourlyRow
 	for rows.Next() {
 		var i StatsHourlyRow
-		if err := rows.Scan(&i.Hour, &i.Messages); err != nil {
+		if err := rows.Scan(&i.Quarter, &i.Messages); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

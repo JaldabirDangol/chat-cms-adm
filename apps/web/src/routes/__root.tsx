@@ -15,6 +15,7 @@ import { PageMotion, usePageMotion } from "#/components/PageMotion";
 import { SiteFooter } from "#/components/SiteFooter";
 import { SiteHeader } from "#/components/SiteHeader";
 import { SmoothScroll } from "#/components/SmoothScroll";
+import { VisitTracker } from "#/components/VisitTracker";
 import type { SiteResult } from "#/lib/cms/site";
 import { getSiteContent } from "#/lib/cms/site.functions";
 import appCss from "../styles.css?url";
@@ -106,6 +107,7 @@ function RootDocument({ children }: { children: ReactNode }) {
 				{!isChat && <SmoothScroll />}
 				<ChatLauncher />
 				<ChatAlerts />
+				<VisitTracker />
 				<Scripts />
 			</body>
 		</html>

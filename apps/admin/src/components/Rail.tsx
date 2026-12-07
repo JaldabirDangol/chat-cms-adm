@@ -1,6 +1,7 @@
 import { BrandBadge } from "@lqz/chat-ui/BrandBadge";
 import {
 	ChartIcon,
+	EyeIcon,
 	ImageIcon,
 	InboxIcon,
 	LiveIcon,
@@ -18,7 +19,14 @@ export function Rail({
 	onSignOut,
 	signingOut,
 }: {
-	section: "inbox" | "dashboard" | "quiet" | "gallery" | "live" | "settings";
+	section:
+		| "inbox"
+		| "dashboard"
+		| "quiet"
+		| "gallery"
+		| "live"
+		| "visitors"
+		| "settings";
 	unread: number;
 	onSignOut: () => void;
 	signingOut: boolean;
@@ -82,6 +90,19 @@ export function Rail({
 						className={railItemClass(section === "live")}
 					>
 						<RailItemBody icon={<LiveIcon />} label="Live" />
+					</Link>
+				</li>
+				<li>
+					<Link
+						to="/visitors"
+						search={(prev) => ({ view: prev.view ?? "all" })}
+						aria-current={section === "visitors" ? "page" : undefined}
+						className={railItemClass(section === "visitors")}
+					>
+						<RailItemBody
+							icon={<EyeIcon className="size-5" />}
+							label="Visitors"
+						/>
 					</Link>
 				</li>
 				<li>

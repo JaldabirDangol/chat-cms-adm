@@ -44,6 +44,12 @@ Current focus (owner's request): **the website**.
 5. Decide Enter-to-send on mobile (currently sends).
 6. Then **phase 3 — agent inbox** ([phases/03-agent-inbox.md](phases/03-agent-inbox.md)).
 
+## Branches (2026-12-07)
+
+- **`master`**: website, agent inbox and their API changes; folder `chat-cms-site-web`.
+- **`mobile`**: both mobile apps and their API changes; folder `chat-cms-site`. Merge `master` into it
+  after each web change; merge it into `master` when the apps are stable.
+
 ## Changed 2026-12-07 — player pictures in live wins, note in the chat header (owner's request)
 
 - **Live wins**: a win added for a customer picked from the suggestions stores who it is
@@ -105,6 +111,24 @@ Current focus (owner's request): **the website**.
 - **Not checked:** finishing a Google sign-in (the button reaches Google's page), the team app's
   fixes on the real phone, signing out a device, forced update, TalkBack, release builds, a real
   Firebase push.
+## Changed 2026-12-07 — visitors page (owner's request)
+
+- Inbox: new rail item **Visitors** (phones: account menu) → `/visitors`, last 7 / 30 / 90 days:
+  visitors, new visitors, page views, countries, devices, browsers, systems, sources, top pages,
+  and whether customers text from the website or the app.
+- Website: reports each page shown to `POST /api/visits` with a random browser id.
+- Contract [api/visitors-v1.md](api/visitors-v1.md); migration **0018** (`page_views`,
+  `messages.sent_from`). 0014–0017 are on the mobile branch. **Restart the API** to apply it.
+- Visits count from deployment; earlier messages show as unknown (website or app).
+- Built on `master`, merged into the `mobile` branch.
+- **Checks:** Go tests on PostgreSQL 17 with the race detector; tests, typecheck, lint for web,
+  admin, chat-core, chat-ui; web and admin builds. Real browser against a throwaway stack: visits
+  recorded (bot ignored, query string dropped), page at 1280 and 390 px, period switch, menus.
+  App messages were simulated with the `X-Client` header, not sent from a phone.
+- **Fixed:** the **Dashboard** couldn't load in Chrome with Nepal's (or India's) time zone when
+  PostgreSQL is the `postgres:17` image: Chrome sends the old name `Asia/Katmandu`, which that
+  image doesn't know (422). Both pages now compute local days and hours in Go.
+
 ## Changed 2026-12-07 — push notifications (step 11, Android) and team app alerts
 
 - **Push** (contract [api/push-v1.md](api/push-v1.md)): migration `0017_push.sql`, `internal/push`
@@ -337,7 +361,7 @@ Current focus (owner's request): **the website**.
   portfolio project to production standard, **not published to stores**, Android first, iOS
   later, everything connected; **localhost for now**. Full plan:
   [phases/09-mobile-plan.md](phases/09-mobile-plan.md); decision in DECISIONS.md.
-- Branch **`mobile/step-1-spike`** (not committed). `apps/mobile`: Expo SDK 58, React Native
+- Branch **`mobile`** (was `mobile/step-1-spike`). `apps/mobile`: Expo SDK 58, React Native
   0.88, React 19.3.0 (exact, as Expo requires; web keeps 19.3.1). Spike screen imports
   `userSchema` and the `useTypingIndicators` hook from `@lqz/chat-core`.
 - `apps/mobile/metro.config.js`: React, React Native, React Query and zod always resolve to

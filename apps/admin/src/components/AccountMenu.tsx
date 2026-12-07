@@ -2,6 +2,7 @@ import { Avatar } from "@lqz/chat-ui/Avatar";
 import {
 	BellIcon,
 	BellOffIcon,
+	EyeIcon,
 	LiveIcon,
 	LogOutIcon,
 	MoonIcon,
@@ -139,6 +140,17 @@ export function AccountMenu({
 					>
 						<LiveIcon className="size-4" />
 						Live
+					</Link>
+				)}
+				{placement === "header" && (
+					<Link
+						to="/visitors"
+						search={(prev) => ({ view: prev.view ?? "all" })}
+						onClick={() => setOpen(false)}
+						className="flex min-h-11 w-full items-center gap-2.5 rounded-[4px] px-3 text-left text-sm text-ink transition-colors hover:bg-bg-2"
+					>
+						<EyeIcon className="size-4" />
+						Visitors
 					</Link>
 				)}
 				{placement === "header" && (

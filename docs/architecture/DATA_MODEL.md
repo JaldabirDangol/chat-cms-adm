@@ -26,6 +26,13 @@ users ─┬─< sessions
 | `conversations` | id, customer_id, status (`open`/`closed`), last_message_at, created_at | unique customer_id |
 | `messages` | id, conversation_id, sender_id, client_id, body, created_at | unique (sender_id, client_id); index (conversation_id, created_at desc, id desc); body length 1..4000 |
 
+Added 2026-12-07 (migration 0018, [../api/visitors-v1.md](../api/visitors-v1.md)):
+
+| Table / change | Columns (key) | Constraints / indexes |
+|---|---|---|
+| `messages.sent_from` | `web` / `app`; null for agents and older messages | check |
+| `page_views` | id (bigint identity), visitor_id (random browser id, not a user), created_at, path, referrer (host), country, device, browser, os | index created_at; index (visitor_id, created_at) |
+
 ## Planned additions
 
 | Phase | Table / change | Purpose |
@@ -56,3 +63,4 @@ chats), `messages` ✓, `attachments`, `message_receipts`, `notifications`, `aud
 - Account deletion request → delete user's messages bodies/attachments or anonymise sender;
   documented procedure in [../OPERATIONS.md](../OPERATIONS.md).
 - Expired/revoked sessions pruned periodically.
+- Page views deleted after 13 months.

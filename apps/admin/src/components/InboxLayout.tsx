@@ -42,6 +42,10 @@ export function InboxLayout({
 	const onGallery = useMatch({ from: "/_inbox/gallery", shouldThrow: false });
 	const onLive = useMatch({ from: "/_inbox/live", shouldThrow: false });
 	const onQuiet = useMatch({ from: "/_inbox/quiet", shouldThrow: false });
+	const onVisitors = useMatch({
+		from: "/_inbox/visitors",
+		shouldThrow: false,
+	});
 	const onSettings = useMatch({
 		from: "/_inbox/settings",
 		shouldThrow: false,
@@ -54,9 +58,11 @@ export function InboxLayout({
 				? "gallery"
 				: onLive
 					? "live"
-					: onSettings
-						? "settings"
-						: null;
+					: onVisitors
+						? "visitors"
+						: onSettings
+							? "settings"
+							: null;
 	const unread = counts.data?.unread ?? 0;
 	const mobileLink =
 		"relative grid size-11 place-items-center rounded-md text-ink-2 hover:bg-surface hover:text-ink";
@@ -84,7 +90,9 @@ export function InboxLayout({
 										? "Gallery"
 										: page === "live"
 											? "Live"
-											: "Settings"}
+											: page === "visitors"
+												? "Visitors"
+												: "Settings"}
 						</p>
 						{page !== "dashboard" && (
 							<Link

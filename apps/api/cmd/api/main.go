@@ -78,6 +78,7 @@ func run() error {
 	if err := app.SyncAgentLogin(ctx); err != nil {
 		return err
 	}
+	go app.Visitors.RunRetention(ctx, time.Hour)
 	go app.Chat.RunSweeper(ctx, time.Hour)
 	go app.Settings.RunRetention(ctx, time.Hour)
 	go app.Push.Run(ctx, time.Second)
