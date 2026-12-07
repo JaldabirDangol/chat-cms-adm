@@ -25,6 +25,8 @@ Status: ⬜ planned. Depends on phase 3.
   haven't written for 7/14/30/60/90 days, linking to their chat
   (`GET /api/agent/customers/quiet`, [api/agent-v1.md](../api/agent-v1.md)). First piece of the
   "Customers" list above.
+- ✅ 2026-12-07 (early, owner's request): **Visitors** page: website visitors and website/app
+  use in chat ([api/visitors-v1.md](../api/visitors-v1.md)).
 - Confirmation dialogs for every destructive action.
 
 Original brief items "password recovery" and "admin-initiated password reset" are **dropped**:

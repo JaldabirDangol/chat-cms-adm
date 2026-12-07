@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -23,6 +24,12 @@ func TestStatsEndpointAccessAndValidation(t *testing.T) {
 	}
 	if s.Timezone != "Asia/Kathmandu" || len(s.Daily) != chat.StatsDays || len(s.Hourly) != 24 || s.Agents == nil {
 		t.Fatalf("shape: tz=%s daily=%d hourly=%d agents=%v", s.Timezone, len(s.Daily), len(s.Hourly), s.Agents)
+	}
+	// Chrome still reports Nepal and India by old names, which PostgreSQL images don't know.
+	for _, tz := range []string{"Asia/Katmandu", "Asia/Calcutta"} {
+		if st := agent.call("GET", "/api/agent/stats?tz="+tz, nil, &s); st != 200 || s.Timezone != tz {
+			t.Errorf("old zone name %s: %d %s", tz, st, s.Timezone)
+		}
 	}
 	_, body := agent.request("GET", "/api/agent/stats", nil, nil)
 	for _, k := range []string{`"timezone":"UTC"`, `"medianFirstReplySeconds":null`, `"oldestSince":null`} {
@@ -125,6 +132,16 @@ func TestStatsNumbers(t *testing.T) {
 		if n != w {
 			t.Errorf("hour %d: %d, want %d", h, n, w)
 		}
+	}
+
+	// The old name of the same zone gives the same numbers.
+	oldLoc, err := time.LoadLocation("Asia/Katmandu")
+	if err != nil {
+		t.Fatal(err)
+	}
+	old, err := e.app.Chat.Stats(ctx, oldLoc, now)
+	if err != nil || !slices.Equal(old.Daily, s.Daily) || !slices.Equal(old.Hourly, s.Hourly) {
+		t.Errorf("old zone name: %v %+v %v", err, old.Daily, old.Hourly)
 	}
 
 	if len(s.Agents) != 2 || s.Agents[0].Name != "Agent" || s.Agents[0].Messages != 3 || s.Agents[0].Conversations != 2 ||

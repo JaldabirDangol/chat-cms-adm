@@ -18,6 +18,7 @@
 | [api/cms-v1.md](api/cms-v1.md) | What the website reads from Mino (content types, token, fallback) |
 | [api/settings-v1.md](api/settings-v1.md) | Team settings: chat history retention (auto-delete), live wins switch |
 | [api/live-wins-v1.md](api/live-wins-v1.md) | Live wins banner: agents post who won what, website shows it |
+| [api/visitors-v1.md](api/visitors-v1.md) | Website visitors (country, device, source) and website/app use in chat |
 
 | Standards | |
 |---|---|

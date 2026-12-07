@@ -248,6 +248,45 @@ export const statsSchema = z.object({
 	),
 });
 
+/** docs/api/visitors-v1.md */
+export const visitorPeriods = [7, 30, 90] as const;
+export type VisitorPeriod = (typeof visitorPeriods)[number];
+const visitorSlicesSchema = z.array(
+	z.object({ name: z.string().nullable(), visitors: count }),
+);
+const textingClientSchema = z.object({ customers: count, messages: count });
+export const visitorStatsSchema = z.object({
+	timezone: z.string(),
+	generatedAt: timestamp,
+	days: z.union([z.literal(7), z.literal(30), z.literal(90)]),
+	from: timestamp,
+	today: z.object({ visitors: count, previousVisitors: count }),
+	visitors: count,
+	previousVisitors: count,
+	newVisitors: count,
+	pageViews: count,
+	daily: z.array(
+		z.object({
+			date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+			visitors: count,
+			pageViews: count,
+		}),
+	),
+	countries: visitorSlicesSchema,
+	devices: visitorSlicesSchema,
+	browsers: visitorSlicesSchema,
+	systems: visitorSlicesSchema,
+	sources: visitorSlicesSchema,
+	pages: z.array(z.object({ path: z.string(), visitors: count, views: count })),
+	texting: z.object({
+		web: textingClientSchema,
+		app: textingClientSchema,
+		bothCustomers: count,
+		unknownMessages: count,
+	}),
+});
+export type VisitorStats = z.infer<typeof visitorStatsSchema>;
+
 /** A customer in the agents' picker (docs/api/agent-v1.md). */
 export const customerSummarySchema = z.object({
 	id: z.string(),

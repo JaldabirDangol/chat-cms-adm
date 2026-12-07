@@ -67,6 +67,9 @@ import {
 	statsSchema,
 	type User,
 	userResponseSchema,
+	type VisitorPeriod,
+	type VisitorStats,
+	visitorStatsSchema,
 } from "./schemas";
 
 // --- Auth -----------------------------------------------------------------
@@ -528,6 +531,19 @@ export function getStats(tz: string, signal?: AbortSignal): Promise<Stats> {
 	return apiFetch(
 		`/api/agent/stats?${new URLSearchParams({ tz })}`,
 		statsSchema,
+		{ signal },
+	);
+}
+
+/** Website visitors and what customers text from (docs/api/visitors-v1.md). */
+export function getVisitorStats(
+	tz: string,
+	days: VisitorPeriod,
+	signal?: AbortSignal,
+): Promise<VisitorStats> {
+	return apiFetch(
+		`/api/agent/visitors?${new URLSearchParams({ tz, days: String(days) })}`,
+		visitorStatsSchema,
 		{ signal },
 	);
 }

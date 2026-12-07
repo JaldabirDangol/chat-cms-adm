@@ -27,6 +27,7 @@ import (
 	"lqz/api/internal/settings"
 	"lqz/api/internal/storage"
 	"lqz/api/internal/users"
+	"lqz/api/internal/visitors"
 )
 
 // App holds the wired services.
@@ -41,6 +42,7 @@ type App struct {
 	Settings *settings.Service
 	LiveWins *livewins.Service
 	Avatars  *avatars.Service
+	Visitors *visitors.Service
 	Hub      *realtime.Hub
 	Handoffs *auth.Handoffs   // mobile sign-in codes
 	Account  *account.Service // account deletion
@@ -49,6 +51,8 @@ type App struct {
 	Store    storage.Store
 
 	ipLimiter *auth.Limiter // dev-login and OAuth start: 10 / min per IP
+
+	visitLimiter *auth.Limiter // page views: 120 / min per IP
 }
 
 // NewApp wires services from configuration.
@@ -68,6 +72,8 @@ func NewApp(cfg *config.Config, pool *pgxpool.Pool, store storage.Store, log *sl
 	a.Handoffs = auth.NewHandoffs(pool)
 	a.Account = account.NewService(pool, store, hub, log)
 	a.Push = push.NewService(pool, nil, cfg.SupportName, log)
+	a.Visitors = visitors.NewService(pool, cfg.PublicURL, log)
+	a.visitLimiter = auth.NewLimiter(120, time.Minute)
 	hub.Directory = a.Chat
 	hub.SupportName = cfg.SupportName
 	a.Chat.SupportName = cfg.SupportName
@@ -109,6 +115,7 @@ func (a *App) Handler() http.Handler {
 			a.fail(w, r, httpx.Errorf(http.StatusMethodNotAllowed, httpx.CodeBadRequest, "Method not allowed."))
 		})
 
+		r.Post("/visits", a.recordVisit) // public (docs/api/visitors-v1.md)
 		r.Get("/auth/config", a.authConfig)
 		r.Get("/auth/google/start", a.googleStart)
 		r.Get("/auth/google/callback", a.googleCallback)
@@ -173,6 +180,7 @@ func (a *App) Handler() http.Handler {
 			r.Post("/customers/{id}/scam", a.agentSetScam)
 			r.Get("/agents", a.agentList)
 			r.Get("/stats", a.agentStats)
+			r.Get("/visitors", a.agentVisitors)
 			r.Post("/gallery/categories", a.galleryCreateCategory)
 			r.Post("/gallery/categories/order", a.galleryReorder)
 			r.Post("/gallery/categories/{id}", a.galleryRenameCategory)

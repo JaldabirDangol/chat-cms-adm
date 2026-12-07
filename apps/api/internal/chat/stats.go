@@ -2,12 +2,9 @@ package chat
 
 import (
 	"context"
-	"errors"
 	"strings"
 	"time"
 	_ "time/tzdata" // tz validation must not depend on the host or image having zoneinfo
-
-	"github.com/jackc/pgx/v5/pgconn"
 
 	"lqz/api/internal/db/sqlc"
 	"lqz/api/internal/httpx"
@@ -172,35 +169,28 @@ func (s *Service) Stats(ctx context.Context, loc *time.Location, now time.Time) 
 
 	// Last StatsDays local days, today included, zeros filled in.
 	y, m, d := day.Date()
-	first := time.Date(y, m, d-(StatsDays-1), 0, 0, 0, 0, loc)
-	rows, err := q.StatsDaily(ctx, sqlc.StatsDailyParams{Tz: loc.String(), FromAt: first})
-	if pgErr := (*pgconn.PgError)(nil); errors.As(err, &pgErr) && pgErr.Code == "22023" {
-		// A zone Go knows but PostgreSQL's tz database does not.
-		return Stats{}, httpx.Validation("tz must be an IANA time zone name.")
+	starts := make([]time.Time, StatsDays)
+	out.Daily = make([]StatsDay, StatsDays)
+	for i := range StatsDays {
+		starts[i] = time.Date(y, m, d-(StatsDays-1)+i, 0, 0, 0, 0, loc)
+		out.Daily[i].Date = starts[i].Format(time.DateOnly)
 	}
+	rows, err := q.StatsDaily(ctx, sqlc.StatsDailyParams{DayStarts: starts, FromAt: starts[0]})
 	if err != nil {
 		return Stats{}, err
 	}
-	byDay := make(map[string]sqlc.StatsDailyRow, len(rows))
 	for _, r := range rows {
-		byDay[r.Day] = r
-	}
-	out.Daily = make([]StatsDay, 0, StatsDays)
-	for i := range StatsDays {
-		key := time.Date(y, m, d-(StatsDays-1)+i, 0, 0, 0, 0, loc).Format(time.DateOnly)
-		r := byDay[key]
-		out.Daily = append(out.Daily, StatsDay{Date: key, Customers: int(r.Customers), Messages: int(r.Messages)})
+		day := &out.Daily[r.Day-1]
+		day.Customers, day.Messages = int(r.Customers), int(r.Messages)
 	}
 
-	hours, err := q.StatsHourly(ctx, sqlc.StatsHourlyParams{Tz: loc.String(), FromAt: first})
+	quarters, err := q.StatsHourly(ctx, starts[0])
 	if err != nil {
 		return Stats{}, err
 	}
 	out.Hourly = make([]int, 24)
-	for _, h := range hours {
-		if h.Hour >= 0 && h.Hour < 24 {
-			out.Hourly[h.Hour] = int(h.Messages)
-		}
+	for _, r := range quarters {
+		out.Hourly[r.Quarter.In(loc).Hour()] += int(r.Messages)
 	}
 
 	agents, err := q.StatsAgents(ctx, sqlc.StatsAgentsParams{FromAt: week, ToAt: end})
