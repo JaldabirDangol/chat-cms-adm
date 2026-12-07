@@ -50,6 +50,7 @@ export function InboxLayout({
 		from: "/_inbox/settings",
 		shouldThrow: false,
 	});
+	const onExport = useMatch({ from: "/_inbox/export", shouldThrow: false });
 	const page = onDashboard
 		? "dashboard"
 		: onQuiet
@@ -62,7 +63,9 @@ export function InboxLayout({
 						? "visitors"
 						: onSettings
 							? "settings"
-							: null;
+							: onExport
+								? "export"
+								: null;
 	const unread = counts.data?.unread ?? 0;
 	const mobileLink =
 		"relative grid size-11 place-items-center rounded-md text-ink-2 hover:bg-surface hover:text-ink";
@@ -92,7 +95,9 @@ export function InboxLayout({
 											? "Live"
 											: page === "visitors"
 												? "Visitors"
-												: "Settings"}
+												: page === "export"
+													? "Export"
+													: "Settings"}
 						</p>
 						{page !== "dashboard" && (
 							<Link

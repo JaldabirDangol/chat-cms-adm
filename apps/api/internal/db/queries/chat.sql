@@ -192,13 +192,21 @@ LIMIT sqlc.arg(row_limit);
 -- Customers whose own last message is older than the cutoff, most recently quiet first
 -- (docs/api/agent-v1.md, quiet players). Cursor = (last_message_at, id) of the previous row.
 SELECT u.id, u.name, u.email, u.avatar_url, c.id AS conversation_id,
-       q.last_at::timestamptz AS last_message_at
+       q.last_at::timestamptz AS last_message_at,
+       rc.created_at AS last_reached_chat, re.created_at AS last_reached_email,
+       EXISTS (SELECT 1 FROM email_optouts e WHERE e.user_id = u.id) AS email_unsubscribed
 FROM conversations c
 JOIN users u ON u.id = c.customer_id AND u.role = 'customer'
 CROSS JOIN LATERAL (
     SELECT max(m.created_at) AS last_at FROM messages m
     WHERE m.conversation_id = c.id AND m.sender_id = c.customer_id
 ) q
+LEFT JOIN outreach rc ON rc.id = (SELECT o.id FROM outreach o WHERE o.customer_id = u.id
+                                  AND o.channel = 'chat' AND o.status <> 'failed'
+                                  ORDER BY o.created_at DESC, o.id DESC LIMIT 1)
+LEFT JOIN outreach re ON re.id = (SELECT o.id FROM outreach o WHERE o.customer_id = u.id
+                                  AND o.channel = 'email' AND o.status <> 'failed'
+                                  ORDER BY o.created_at DESC, o.id DESC LIMIT 1)
 WHERE q.last_at < sqlc.arg(cutoff)::timestamptz
   AND (sqlc.narg(cursor_at)::timestamptz IS NULL
        OR (q.last_at, u.id) < (sqlc.narg(cursor_at)::timestamptz, sqlc.narg(cursor_id)::uuid))

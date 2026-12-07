@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as InboxRouteImport } from './routes/_inbox'
 import { Route as InboxIndexRouteImport } from './routes/_inbox/index'
 import { Route as InboxDashboardRouteImport } from './routes/_inbox/dashboard'
+import { Route as InboxExportRouteImport } from './routes/_inbox/export'
 import { Route as InboxGalleryRouteImport } from './routes/_inbox/gallery'
 import { Route as InboxLiveRouteImport } from './routes/_inbox/live'
 import { Route as InboxQuietRouteImport } from './routes/_inbox/quiet'
@@ -31,6 +32,11 @@ const InboxIndexRoute = InboxIndexRouteImport.update({
 const InboxDashboardRoute = InboxDashboardRouteImport.update({
   id: '/dashboard',
   path: '/dashboard',
+  getParentRoute: () => InboxRoute,
+} as any)
+const InboxExportRoute = InboxExportRouteImport.update({
+  id: '/export',
+  path: '/export',
   getParentRoute: () => InboxRoute,
 } as any)
 const InboxGalleryRoute = InboxGalleryRouteImport.update({
@@ -67,6 +73,7 @@ const InboxCConversationIdRoute = InboxCConversationIdRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof InboxIndexRoute
   '/dashboard': typeof InboxDashboardRoute
+  '/export': typeof InboxExportRoute
   '/gallery': typeof InboxGalleryRoute
   '/live': typeof InboxLiveRoute
   '/quiet': typeof InboxQuietRoute
@@ -76,6 +83,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/dashboard': typeof InboxDashboardRoute
+  '/export': typeof InboxExportRoute
   '/gallery': typeof InboxGalleryRoute
   '/live': typeof InboxLiveRoute
   '/quiet': typeof InboxQuietRoute
@@ -88,6 +96,7 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/_inbox': typeof InboxRouteWithChildren
   '/_inbox/dashboard': typeof InboxDashboardRoute
+  '/_inbox/export': typeof InboxExportRoute
   '/_inbox/gallery': typeof InboxGalleryRoute
   '/_inbox/live': typeof InboxLiveRoute
   '/_inbox/quiet': typeof InboxQuietRoute
@@ -101,6 +110,7 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/dashboard'
+    | '/export'
     | '/gallery'
     | '/live'
     | '/quiet'
@@ -110,6 +120,7 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/dashboard'
+    | '/export'
     | '/gallery'
     | '/live'
     | '/quiet'
@@ -121,6 +132,7 @@ export interface FileRouteTypes {
     | '__root__'
     | '/_inbox'
     | '/_inbox/dashboard'
+    | '/_inbox/export'
     | '/_inbox/gallery'
     | '/_inbox/live'
     | '/_inbox/quiet'
@@ -155,6 +167,13 @@ declare module '@tanstack/react-router' {
       path: '/dashboard'
       fullPath: '/dashboard'
       preLoaderRoute: typeof InboxDashboardRouteImport
+      parentRoute: typeof InboxRoute
+    }
+    '/_inbox/export': {
+      id: '/_inbox/export'
+      path: '/export'
+      fullPath: '/export'
+      preLoaderRoute: typeof InboxExportRouteImport
       parentRoute: typeof InboxRoute
     }
     '/_inbox/gallery': {
@@ -204,6 +223,7 @@ declare module '@tanstack/react-router' {
 
 interface InboxRouteChildren {
   InboxDashboardRoute: typeof InboxDashboardRoute
+  InboxExportRoute: typeof InboxExportRoute
   InboxGalleryRoute: typeof InboxGalleryRoute
   InboxLiveRoute: typeof InboxLiveRoute
   InboxQuietRoute: typeof InboxQuietRoute
@@ -215,6 +235,7 @@ interface InboxRouteChildren {
 
 const InboxRouteChildren: InboxRouteChildren = {
   InboxDashboardRoute: InboxDashboardRoute,
+  InboxExportRoute: InboxExportRoute,
   InboxGalleryRoute: InboxGalleryRoute,
   InboxLiveRoute: InboxLiveRoute,
   InboxQuietRoute: InboxQuietRoute,

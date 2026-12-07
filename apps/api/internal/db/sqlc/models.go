@@ -71,6 +71,11 @@ type CustomerNote struct {
 	ScamReason            *string
 }
 
+type EmailOptout struct {
+	UserID    string
+	CreatedAt time.Time
+}
+
 type GalleryCategory struct {
 	ID        string
 	Name      string
@@ -116,6 +121,31 @@ type Message struct {
 	Body           string
 	CreatedAt      time.Time
 	SentFrom       *string
+}
+
+type MessageTemplate struct {
+	ID        string
+	Title     string
+	Subject   *string
+	Body      string
+	CreatedAt time.Time
+	UpdatedAt time.Time
+}
+
+type Outreach struct {
+	ID               string
+	CustomerID       string
+	AgentID          *string
+	Channel          string
+	Subject          *string
+	Body             string
+	Status           string
+	Attempts         int32
+	RunAfter         *time.Time
+	Error            *string
+	UnsubscribeToken *string
+	CreatedAt        time.Time
+	SentAt           *time.Time
 }
 
 type PageView struct {

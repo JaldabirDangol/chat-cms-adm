@@ -27,6 +27,13 @@ Status: ⬜ planned. Depends on phase 3.
   "Customers" list above.
 - ✅ 2026-12-07 (early, owner's request): **Visitors** page: website visitors and website/app
   use in chat ([api/visitors-v1.md](../api/visitors-v1.md)).
+- ✅ 2026-12-07 (early, owner's request): **Message quiet players** by chat or email from the
+  Quiet page, web and team app, with team-wide **saved messages** (the "saved replies" above, for
+  outreach) ([api/outreach-v1.md](../api/outreach-v1.md), migration 0020). Only players quiet
+  15+ days; 15-day cooldown per channel. Email needs an SMTP provider (owner).
+- ✅ 2026-12-07 (early, owner's request): **Export** page (web only): dashboard, visitors and
+  customers as CSV ([api/export-v1.md](../api/export-v1.md)). Customer downloads are logged;
+  move that into the audit log when it exists.
 - Confirmation dialogs for every destructive action.
 
 Original brief items "password recovery" and "admin-initiated password reset" are **dropped**:

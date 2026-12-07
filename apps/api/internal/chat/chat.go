@@ -376,71 +376,95 @@ func (s *Service) Send(ctx context.Context, sender users.User, conv Ref, body, c
 		source = &from
 	}
 	err = pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
-		q := sqlc.New(tx)
-		id, err := q.InsertMessage(ctx, sqlc.InsertMessageParams{
-			ConversationID: conv.ID, SenderID: sender.ID, ClientID: &clientID, Body: body, SentFrom: source})
-		if errors.Is(err, pgx.ErrNoRows) {
-			// Conflict on (sender_id, client_id): a retry, or a concurrent duplicate that has
-			// committed (ON CONFLICT waits for it). Return the stored message.
-			row, err := q.GetMessageByClientID(ctx, sqlc.GetMessageByClientIDParams{SenderID: sender.ID, ClientID: &clientID})
-			if err != nil {
-				return fmt.Errorf("load existing message: %w", err)
-			}
-			if row.ConversationID != conv.ID {
-				return httpx.Validation("clientId was already used for another message.")
-			}
-			msg = msgFromRow(sqlc.GetMessageRow(row))
-			return s.withAttachments(ctx, q, []*Message{&msg})
-		}
-		if err != nil {
-			return err
-		}
-		for i, aid := range ids {
-			n, err := q.LinkAttachment(ctx, sqlc.LinkAttachmentParams{
-				MessageID: &id, Position: ptr(int16(i)), ID: aid, UploaderID: sender.ID})
-			if err != nil {
-				return err
-			}
-			if n != 1 {
-				return errAttachmentUnavailable
-			}
-		}
-		row, err := q.GetMessage(ctx, id)
-		if err != nil {
-			return err
-		}
-		if err := q.TouchConversation(ctx, sqlc.TouchConversationParams{At: row.CreatedAt, ID: conv.ID}); err != nil {
-			return err
-		}
-		if sender.IsAgent() {
-			if _, err := q.AutoAssignConversation(ctx, sqlc.AutoAssignConversationParams{AgentID: &sender.ID, ID: conv.ID}); err != nil {
-				return err
-			}
-			_, err = q.MoveAgentReadMarker(ctx, sqlc.MoveAgentReadMarkerParams{ID: conv.ID, MessageID: id})
-		} else {
-			if _, err := q.ReopenConversation(ctx, conv.ID); err != nil {
-				return err
-			}
-			_, err = q.MoveCustomerReadMarker(ctx, sqlc.MoveCustomerReadMarkerParams{ID: conv.ID, MessageID: id})
-		}
-		if err != nil {
-			return err
-		}
-		if s.PushDelay > 0 {
-			if err := q.EnqueuePush(ctx, sqlc.EnqueuePushParams{ConversationID: conv.ID,
-				FromCustomer: !sender.IsAgent(), RunAfter: time.Now().Add(s.PushDelay)}); err != nil {
-				return err
-			}
-		}
-		msg, created = msgFromRow(row), true
-		return s.withAttachments(ctx, q, []*Message{&msg})
+		var err error
+		msg, created, err = s.insertMessage(ctx, tx, sender, conv, body, &clientID, ids, source)
+		return err
 	})
 	if err != nil {
 		return Message{}, false, err
 	}
-	if created && s.pub != nil {
+	if created {
+		s.Publish(ctx, conv, msg)
+	}
+	return msg, created, nil
+}
+
+// SendInTx stores an agent's message inside the caller's transaction, without the send rate
+// limit (outreach-v1.md: one send reaches many players). body must already be validated. After
+// the transaction commits, the caller must call Publish.
+func (s *Service) SendInTx(ctx context.Context, tx pgx.Tx, agent users.User, conv Ref, body string) (Message, error) {
+	msg, _, err := s.insertMessage(ctx, tx, agent, conv, body, nil, nil, nil)
+	return msg, err
+}
+
+// Publish delivers a committed new message in real time.
+func (s *Service) Publish(ctx context.Context, conv Ref, msg Message) {
+	if s.pub != nil {
 		s.pub.MessageCreated(conv.CustomerID, msg)
 		s.publishUpdated(ctx, conv.ID)
 	}
-	return msg, created, nil
+}
+
+// insertMessage stores a message in tx. clientID nil means no retry key. created is false when
+// (sender, clientID) already existed and the stored message is returned instead.
+func (s *Service) insertMessage(ctx context.Context, tx pgx.Tx, sender users.User, conv Ref, body string,
+	clientID *string, ids []string, source *string) (msg Message, created bool, err error) {
+	q := sqlc.New(tx)
+	id, err := q.InsertMessage(ctx, sqlc.InsertMessageParams{
+		ConversationID: conv.ID, SenderID: sender.ID, ClientID: clientID, Body: body, SentFrom: source})
+	if errors.Is(err, pgx.ErrNoRows) && clientID != nil {
+		// Conflict on (sender_id, client_id): a retry, or a concurrent duplicate that has
+		// committed (ON CONFLICT waits for it). Return the stored message.
+		row, err := q.GetMessageByClientID(ctx, sqlc.GetMessageByClientIDParams{SenderID: sender.ID, ClientID: clientID})
+		if err != nil {
+			return Message{}, false, fmt.Errorf("load existing message: %w", err)
+		}
+		if row.ConversationID != conv.ID {
+			return Message{}, false, httpx.Validation("clientId was already used for another message.")
+		}
+		msg = msgFromRow(sqlc.GetMessageRow(row))
+		return msg, false, s.withAttachments(ctx, q, []*Message{&msg})
+	}
+	if err != nil {
+		return Message{}, false, err
+	}
+	for i, aid := range ids {
+		n, err := q.LinkAttachment(ctx, sqlc.LinkAttachmentParams{
+			MessageID: &id, Position: ptr(int16(i)), ID: aid, UploaderID: sender.ID})
+		if err != nil {
+			return Message{}, false, err
+		}
+		if n != 1 {
+			return Message{}, false, errAttachmentUnavailable
+		}
+	}
+	row, err := q.GetMessage(ctx, id)
+	if err != nil {
+		return Message{}, false, err
+	}
+	if err := q.TouchConversation(ctx, sqlc.TouchConversationParams{At: row.CreatedAt, ID: conv.ID}); err != nil {
+		return Message{}, false, err
+	}
+	if sender.IsAgent() {
+		if _, err := q.AutoAssignConversation(ctx, sqlc.AutoAssignConversationParams{AgentID: &sender.ID, ID: conv.ID}); err != nil {
+			return Message{}, false, err
+		}
+		_, err = q.MoveAgentReadMarker(ctx, sqlc.MoveAgentReadMarkerParams{ID: conv.ID, MessageID: id})
+	} else {
+		if _, err := q.ReopenConversation(ctx, conv.ID); err != nil {
+			return Message{}, false, err
+		}
+		_, err = q.MoveCustomerReadMarker(ctx, sqlc.MoveCustomerReadMarkerParams{ID: conv.ID, MessageID: id})
+	}
+	if err != nil {
+		return Message{}, false, err
+	}
+	if s.PushDelay > 0 {
+		if err := q.EnqueuePush(ctx, sqlc.EnqueuePushParams{ConversationID: conv.ID,
+			FromCustomer: !sender.IsAgent(), RunAfter: time.Now().Add(s.PushDelay)}); err != nil {
+			return Message{}, false, err
+		}
+	}
+	msg = msgFromRow(row)
+	return msg, true, s.withAttachments(ctx, q, []*Message{&msg})
 }

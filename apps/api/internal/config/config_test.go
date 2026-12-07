@@ -37,6 +37,12 @@ func TestParseErrors(t *testing.T) {
 		"spaces without bucket":    {"DATABASE_URL": "x", "STORAGE": "spaces", "SPACES_ENDPOINT": "https://sgp1.digitaloceanspaces.com", "SPACES_REGION": "sgp1", "SPACES_KEY": "k", "SPACES_SECRET": "s"},
 		"spaces on http":           {"DATABASE_URL": "x", "STORAGE": "spaces", "SPACES_ENDPOINT": "http://sgp1.digitaloceanspaces.com", "SPACES_REGION": "sgp1", "SPACES_BUCKET": "b", "SPACES_KEY": "k", "SPACES_SECRET": "s"},
 		"huge agent password":      {"DATABASE_URL": "x", "AGENT_LOGIN_EMAIL": "a@x.com", "AGENT_LOGIN_PASSWORD": strings.Repeat("p", 201)},
+		"smtp without from":        {"DATABASE_URL": "x", "SMTP_HOST": "smtp.example.com"},
+		"from without smtp":        {"DATABASE_URL": "x", "MAIL_FROM": "support@example.com"},
+		"bad mail from":            {"DATABASE_URL": "x", "SMTP_HOST": "smtp.example.com", "MAIL_FROM": "Support <support@example.com>"},
+		"bad smtp port":            {"DATABASE_URL": "x", "SMTP_HOST": "smtp.example.com", "MAIL_FROM": "s@example.com", "SMTP_PORT": "99999"},
+		"smtp host with port":      {"DATABASE_URL": "x", "SMTP_HOST": "smtp.example.com:587", "MAIL_FROM": "s@example.com"},
+		"smtp user only":           {"DATABASE_URL": "x", "SMTP_HOST": "smtp.example.com", "MAIL_FROM": "s@example.com", "SMTP_USERNAME": "u"},
 	}
 	for name, m := range cases {
 		if _, err := parse(env(m)); err == nil {
@@ -126,5 +132,20 @@ func TestParseSupportName(t *testing.T) {
 		if _, err := parse(env(map[string]string{"DATABASE_URL": "x", "SUPPORT_NAME": bad})); err == nil {
 			t.Errorf("accepted %q", bad)
 		}
+	}
+}
+
+func TestParseSMTP(t *testing.T) {
+	c, err := parse(env(map[string]string{"DATABASE_URL": "x"}))
+	if err != nil || c.MailEnabled() {
+		t.Fatalf("mail should be off by default: %v %+v", err, c.SMTP)
+	}
+	c, err = parse(env(map[string]string{"DATABASE_URL": "x", "SMTP_HOST": "smtp.example.com",
+		"MAIL_FROM": " Support@Example.com ", "SMTP_USERNAME": "u", "SMTP_PASSWORD": "p", "SMTP_PORT": "465"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !c.MailEnabled() || c.SMTP.From != "support@example.com" || c.SMTP.Port != 465 {
+		t.Fatalf("unexpected smtp: %+v", c.SMTP)
 	}
 }

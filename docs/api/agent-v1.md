@@ -74,6 +74,8 @@ type QuietCustomer = {
   id: string; name: string; email: string; avatarUrl: string | null;
   conversationId: string;
   lastMessageAt: string;            // the customer's own last message
+  lastReached: { chat: string | null; email: string | null };  // outreach-v1.md
+  emailUnsubscribed: boolean;                                  // outreach-v1.md
 };
 ```
 
@@ -99,7 +101,7 @@ All existing endpoints returning `Conversation` return the new shape.
 | POST | `/api/agent/conversations/{id}/read` | Body `{ "messageId" }`, same rules as the customer version, moves `agentLastReadMessageId`. 204. |
 | GET | `/api/agent/customers?q=&limit=20` | Customer picker (gallery audience). `{ customers: { id, name, email, avatarUrl }[] }`: customers whose name or email contains `q` (case-insensitive), by name; empty `q` → most recently created first. `q` ≤ 100 characters, `limit` 1–50 (else 422). |
 | GET | `/api/agent/customers/{id}` | `{ customer: CustomerProfile }`; 404 if not a customer. |
-| GET | `/api/agent/customers/quiet?days=7\|14\|30\|60\|90&limit=30&cursor=` | **Quiet players** (owner's request 2026-12-06): customers whose **own** last message is older than `days` days (agent messages don't count; customers who never wrote are not listed). Order: `lastMessageAt desc, id desc` (most recently gone quiet first). Returns `{ customers: QuietCustomer[], total: n, nextCursor: string \| null }`; `total` counts every match, not the page. `days` required, one of the five values; `limit` 1–100 (else 422). Messages deleted by chat retention ([settings-v1.md](settings-v1.md)) no longer count, so with a 3-month limit the 90-day list misses players whose every message has been deleted. |
+| GET | `/api/agent/customers/quiet?days=7\|15\|30\|60\|90&limit=30&cursor=` | **Quiet players** (owner's request 2026-12-06; 15 replaced 14 on 2026-12-07 to match the outreach rule, 14 is still accepted for older apps): customers whose **own** last message is older than `days` days (agent messages don't count; customers who never wrote are not listed). Order: `lastMessageAt desc, id desc` (most recently gone quiet first). Returns `{ customers: QuietCustomer[], total: n, nextCursor: string \| null }`; `total` counts every match, not the page. `days` required, one of 7, 14, 15, 30, 60, 90; `limit` 1–100 (else 422). Messages deleted by chat retention ([settings-v1.md](settings-v1.md)) no longer count, so with a 3-month limit the 90-day list misses players whose every message has been deleted. |
 | GET | `/api/agent/customers/online` | `{ "customerIds": string[] }` — customers with a live socket right now (same debounce as the events below). Agents refetch it on every (re)connect. |
 | GET | `/api/agent/agents` | `{ agents: AgentSummary[] }` — users with role agent (have signed in at least once), with live online status. |
 

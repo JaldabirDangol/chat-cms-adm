@@ -19,6 +19,8 @@
 | [api/settings-v1.md](api/settings-v1.md) | Team settings: chat history retention (auto-delete), live wins switch |
 | [api/live-wins-v1.md](api/live-wins-v1.md) | Live wins banner: agents post who won what, website shows it |
 | [api/visitors-v1.md](api/visitors-v1.md) | Website visitors (country, device, source) and website/app use in chat |
+| [api/outreach-v1.md](api/outreach-v1.md) | Messaging quiet players by chat or email; saved messages; unsubscribe |
+| [api/export-v1.md](api/export-v1.md) | Export page: dashboard, visitors and customers as CSV |
 
 | Standards | |
 |---|---|

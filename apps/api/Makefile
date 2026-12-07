@@ -4,12 +4,17 @@ TEST_DB ?= postgres://lqz:lqz@localhost:5434/lqz?sslmode=disable
 VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
 SQLC ?= $(shell command -v sqlc 2>/dev/null || echo $(HOME)/go/bin/sqlc)
 
-.PHONY: run build test vet fmt sqlc db-up docker
+.PHONY: run build test vet fmt sqlc db-up docker seed-quiet
 
 # Start the API with variables from .env (falls back to .env.example).
 run:
 	@set -a; if [ -f .env ]; then . ./.env; else echo "no .env, using .env.example"; . ./.env.example; fi; set +a; \
 		go run ./cmd/api
+
+# DEV ONLY: add fake customers who haven't written for 3-95 days (Quiet players, outreach).
+seed-quiet:
+	@set -a; if [ -f .env ]; then . ./.env; else . ./.env.example; fi; set +a; \
+		psql "$$DATABASE_URL" -v ON_ERROR_STOP=1 -q -f scripts/seed-quiet-players.sql
 
 build:
 	CGO_ENABLED=0 go build -trimpath -ldflags="-s -w -X main.version=$(VERSION)" -o bin/api ./cmd/api

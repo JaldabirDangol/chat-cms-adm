@@ -8,8 +8,9 @@ import (
 	"lqz/api/internal/httpx"
 )
 
-// QuietDays are the periods the quiet players list accepts (docs/api/agent-v1.md).
-var QuietDays = []int{7, 14, 30, 60, 90}
+// QuietDays are the periods the quiet players list accepts (docs/api/agent-v1.md). The
+// screens offer 7, 15, 30, 60, 90; 14 stays for apps installed before 15 replaced it.
+var QuietDays = []int{7, 14, 15, 30, 60, 90}
 
 // QuietCustomer is the contract type QuietCustomer.
 type QuietCustomer struct {
@@ -19,6 +20,15 @@ type QuietCustomer struct {
 	AvatarURL      *string   `json:"avatarUrl"`
 	ConversationID string    `json:"conversationId"`
 	LastMessageAt  time.Time `json:"lastMessageAt"` // the customer's own last message
+	// Outreach (docs/api/outreach-v1.md): last time reached per channel, and email opt-out.
+	LastReached       LastReached `json:"lastReached"`
+	EmailUnsubscribed bool        `json:"emailUnsubscribed"`
+}
+
+// LastReached is when a player was last reached on each outreach channel.
+type LastReached struct {
+	Chat  *time.Time `json:"chat"`
+	Email *time.Time `json:"email"`
 }
 
 // QuietQuery selects one page of quiet players.
@@ -42,7 +52,7 @@ func (s *Service) QuietCustomers(ctx context.Context, in QuietQuery, now time.Ti
 		valid = valid || d == in.Days
 	}
 	if !valid {
-		return nil, 0, nil, httpx.Validation("days must be 7, 14, 30, 60 or 90.")
+		return nil, 0, nil, httpx.Validation("days must be 7, 15, 30, 60 or 90.")
 	}
 	cutoff := now.AddDate(0, 0, -in.Days)
 	p := sqlc.ListQuietCustomersParams{Cutoff: cutoff, RowLimit: int32(in.Limit + 1)}
@@ -72,7 +82,9 @@ func (s *Service) QuietCustomers(ctx context.Context, in QuietQuery, now time.Ti
 	out := make([]QuietCustomer, 0, len(rows))
 	for _, r := range rows {
 		out = append(out, QuietCustomer{ID: r.ID, Name: r.Name, Email: r.Email, AvatarURL: r.AvatarUrl,
-			ConversationID: r.ConversationID, LastMessageAt: r.LastMessageAt.UTC()})
+			ConversationID: r.ConversationID, LastMessageAt: r.LastMessageAt.UTC(),
+			LastReached:       LastReached{Chat: utcPtr(r.LastReachedChat), Email: utcPtr(r.LastReachedEmail)},
+			EmailUnsubscribed: r.EmailUnsubscribed})
 	}
 	return out, int(total), next, nil
 }

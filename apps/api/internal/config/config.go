@@ -10,6 +10,7 @@ import (
 	"os"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 	"unicode"
@@ -45,11 +46,26 @@ type Config struct {
 	// (docs/api/push-v1.md).
 	FCMCredentialsFile string
 
+	// Outgoing email (docs/api/outreach-v1.md); off unless SMTP.Host and SMTP.From are set.
+	SMTP SMTPConfig
+
 	// Attachment storage (docs/api/attachments-v1.md): "disk" (default) or "spaces".
 	Storage   string
 	UploadDir string // disk
 	Spaces    SpacesConfig
 }
+
+// SMTPConfig is the mail server used to email players.
+type SMTPConfig struct {
+	Host     string
+	Port     int // 587 (STARTTLS) by default; 465 = TLS from the start
+	Username string
+	Password string
+	From     string // sender address; the display name is SupportName
+}
+
+// MailEnabled reports whether email can be sent.
+func (c *Config) MailEnabled() bool { return c.SMTP.Host != "" && c.SMTP.From != "" }
 
 // SpacesConfig is a DigitalOcean Spaces (S3-compatible) bucket. The bucket must be private.
 type SpacesConfig struct {
@@ -117,6 +133,9 @@ func parse(get func(string) string) (*Config, error) {
 	}
 	if c.DatabaseURL == "" {
 		return nil, errors.New("DATABASE_URL is required")
+	}
+	if err := parseSMTP(get, c); err != nil {
+		return nil, err
 	}
 	c.MobileMinVersionCustomer = orDefault(get("MOBILE_MIN_VERSION_CUSTOMER"), "0.0.0")
 	c.MobileMinVersionTeam = orDefault(get("MOBILE_MIN_VERSION_TEAM"), "0.0.0")
@@ -187,6 +206,38 @@ func parse(get func(string) string) (*Config, error) {
 		}
 	}
 	return c, nil
+}
+
+func parseSMTP(get func(string) string, c *Config) error {
+	c.SMTP = SMTPConfig{
+		Host:     strings.TrimSpace(get("SMTP_HOST")),
+		Username: strings.TrimSpace(get("SMTP_USERNAME")),
+		Password: get("SMTP_PASSWORD"),
+		From:     strings.ToLower(strings.TrimSpace(get("MAIL_FROM"))),
+		Port:     587,
+	}
+	if v := strings.TrimSpace(get("SMTP_PORT")); v != "" {
+		n, err := strconv.Atoi(v)
+		if err != nil || n < 1 || n > 65535 {
+			return fmt.Errorf("SMTP_PORT must be a port number, got %q", v)
+		}
+		c.SMTP.Port = n
+	}
+	if (c.SMTP.Host == "") != (c.SMTP.From == "") {
+		return errors.New("set both SMTP_HOST and MAIL_FROM to send email, or neither")
+	}
+	if (c.SMTP.Username == "") != (c.SMTP.Password == "") {
+		return errors.New("set both SMTP_USERNAME and SMTP_PASSWORD, or neither")
+	}
+	if c.SMTP.From != "" {
+		if addr, err := mail.ParseAddress(c.SMTP.From); err != nil || addr.Address != c.SMTP.From {
+			return fmt.Errorf("MAIL_FROM %q must be a plain email address such as support@example.com", c.SMTP.From)
+		}
+	}
+	if strings.ContainsAny(c.SMTP.Host, " /:") {
+		return fmt.Errorf("SMTP_HOST %q must be a host name without a port", c.SMTP.Host)
+	}
+	return nil
 }
 
 // versionRe matches an app version x.y.z (no leading zeros beyond a single 0).

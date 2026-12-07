@@ -300,11 +300,16 @@ export const customerSearchResponseSchema = z.object({
 });
 
 /** Quiet players: docs/api/agent-v1.md. */
-export const quietDayChoices = [7, 14, 30, 60, 90] as const;
+export const quietDayChoices = [7, 15, 30, 60, 90] as const;
 export type QuietDays = (typeof quietDayChoices)[number];
 export const quietCustomerSchema = customerSummarySchema.extend({
 	conversationId: z.string(),
 	lastMessageAt: timestamp,
+	lastReached: z.object({
+		chat: timestamp.nullable(),
+		email: timestamp.nullable(),
+	}),
+	emailUnsubscribed: z.boolean(),
 });
 export type QuietCustomer = z.infer<typeof quietCustomerSchema>;
 export const quietPageSchema = z.object({
@@ -313,6 +318,58 @@ export const quietPageSchema = z.object({
 	nextCursor: z.string().nullable(),
 });
 export type QuietPage = z.infer<typeof quietPageSchema>;
+
+/** Messaging quiet players: docs/api/outreach-v1.md. */
+export const outreachChannels = ["chat", "email"] as const;
+export type OutreachChannel = (typeof outreachChannels)[number];
+export const outreachConfigSchema = z.object({
+	email: z.boolean(),
+	minQuietDays: z.number().int().positive(),
+	cooldownDays: z.number().int().nonnegative(),
+	maxRecipients: z.number().int().positive(),
+});
+export type OutreachConfig = z.infer<typeof outreachConfigSchema>;
+export const outreachSkipReasons = [
+	"not_found",
+	"not_quiet",
+	"reached_recently",
+	"unsubscribed",
+] as const;
+export type OutreachSkipReason = (typeof outreachSkipReasons)[number];
+export const outreachResultSchema = z.object({
+	customerId: z.string(),
+	status: z.enum(["sent", "queued", "skipped"]),
+	reason: z.enum(outreachSkipReasons).nullable(),
+});
+export type OutreachResult = z.infer<typeof outreachResultSchema>;
+export const outreachResultsSchema = z.object({
+	results: z.array(outreachResultSchema),
+});
+export type OutreachInput = {
+	channel: OutreachChannel;
+	customerIds: string[];
+	subject: string | null;
+	body: string;
+};
+export const messageTemplateSchema = z.object({
+	id: z.string(),
+	title: z.string(),
+	subject: z.string().nullable(),
+	body: z.string(),
+	updatedAt: timestamp,
+});
+export type MessageTemplate = z.infer<typeof messageTemplateSchema>;
+export const messageTemplatesResponseSchema = z.object({
+	templates: z.array(messageTemplateSchema),
+});
+export const messageTemplateResponseSchema = z.object({
+	template: messageTemplateSchema,
+});
+export type MessageTemplateInput = {
+	title: string;
+	subject: string | null;
+	body: string;
+};
 
 /** docs/api/settings-v1.md */
 export const chatRetentionChoices = [3, 6, 12, 24] as const;

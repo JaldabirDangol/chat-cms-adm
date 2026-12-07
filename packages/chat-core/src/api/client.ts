@@ -104,6 +104,27 @@ export async function apiFetch<T>(
 	return parsed.data;
 }
 
+/** GET a file (e.g. a CSV export); errors as in apiFetch. */
+export async function apiFetchBlob(
+	path: string,
+	signal?: AbortSignal,
+): Promise<Blob> {
+	const platform = getPlatform();
+	let res: Response;
+	try {
+		res = await fetch(apiUrl(path), {
+			credentials: platform.credentials,
+			headers: platform.authHeaders(),
+			signal,
+		});
+	} catch (e) {
+		if (isAbortError(e)) throw e;
+		throw new ApiError(0, "network", "Could not reach the chat service.");
+	}
+	if (!res.ok) throw await toApiError(res);
+	return res.blob();
+}
+
 async function toApiError(res: Response): Promise<ApiError> {
 	const json: unknown = await res.json().catch(() => null);
 	const parsed = errorBodySchema.safeParse(json);

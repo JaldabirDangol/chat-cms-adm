@@ -49,6 +49,9 @@ export const inboxKeys = {
 	settings: (uid: string) => ["inbox", uid, "settings"] as const,
 	liveWins: (uid: string) => ["inbox", uid, "live-wins"] as const,
 	quiet: (uid: string, days: number) => ["inbox", uid, "quiet", days] as const,
+	quietAll: (uid: string) => ["inbox", uid, "quiet"] as const,
+	outreachConfig: (uid: string) => ["inbox", uid, "outreach-config"] as const,
+	templates: (uid: string) => ["inbox", uid, "templates"] as const,
 	gameNames: (uid: string) => ["inbox", uid, "game-names"] as const,
 };
 

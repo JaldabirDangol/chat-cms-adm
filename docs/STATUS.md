@@ -46,9 +46,34 @@ Current focus (owner's request): **the website**.
 
 ## Branches (2026-12-07)
 
-- **`master`**: website, agent inbox and their API changes; folder `chat-cms-site-web`.
-- **`mobile`**: both mobile apps and their API changes; folder `chat-cms-site`. Merge `master` into it
-  after each web change; merge it into `master` when the apps are stable.
+- One folder, `chat-cms-site`; the `chat-cms-site-web` worktree was removed (owner).
+- `mobile` was merged into **`master`** (fast-forward): master has the website, inbox, both apps
+  and the full API. Work on `master`; `mobile` is kept but not needed.
+
+## Changed 2026-12-07 — message quiet players, Export page (owner's request)
+
+- **Quiet players → reach out** (web inbox and team app): tick players quiet for **15+ days**,
+  choose **Chat message** or **Email**, write once with `{name}`, send to up to 50. Each player at
+  most once every 15 days per channel; unsubscribed players are never emailed. **Saved messages**
+  shared by the team. The quiet periods are now 7 / **15** / 30 / 60 / 90.
+  Contract [outreach-v1](api/outreach-v1.md), migration **0020**, packages `outreach`, `mail`.
+- **Email is off** until the owner sets up an SMTP provider and domain records
+  ([OPERATIONS.md](OPERATIONS.md) "Email to quiet players"). Chat outreach works without it.
+- **Export** page (web inbox rail, not on phones): dashboard, visitors and customers as CSV.
+  Contract [export-v1](api/export-v1.md), package `export`.
+- Tests: Go `server/outreach_test.go` (chat rules, cooldown, email queue, retries, permanent
+  failures, unsubscribe pages, templates, customer CSV), `mail` (message format, header
+  injection, SMTP against a local test server, TLS refusal), `export`, `config`; chat-core
+  `outreach.test.ts`; admin `exportCsv.test.ts`. All workspaces: typecheck, tests, lint pass;
+  admin build OK.
+- Write first, pick later: **Write message / Write email** is available as soon as a channel is
+  chosen; the draft stays while players are ticked (owner's request).
+- Dev test data: `make -C apps/api seed-quiet` adds 8 fake `@quiet.example.com` customers, quiet
+  3–95 days (`apps/api/scripts/seed-quiet-players.sql`; removal command in the file).
+- **Restart the API** after pulling (migration 0020). The team app needs no rebuild
+  (no new native modules).
+- **Not checked:** the Quiet page and Export page in a browser; the team app screens on the phone;
+  a real email provider.
 
 ## Changed 2026-12-07 — player pictures in live wins, note in the chat header (owner's request)
 

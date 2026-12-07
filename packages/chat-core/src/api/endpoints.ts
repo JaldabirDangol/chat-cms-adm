@@ -6,7 +6,7 @@ import {
 	getPlatform,
 	type UploadFile,
 } from "../platform";
-import { ApiError, apiFetch, isApiError } from "./client";
+import { ApiError, apiFetch, apiFetchBlob, isApiError } from "./client";
 import {
 	type AgentLiveWin,
 	type AgentSummary,
@@ -49,10 +49,19 @@ import {
 	type LiveWinInput,
 	type Message,
 	type MessagePage,
+	type MessageTemplate,
+	type MessageTemplateInput,
 	messagePageSchema,
 	messageResponseSchema,
+	messageTemplateResponseSchema,
+	messageTemplatesResponseSchema,
 	notesResponseSchema,
+	type OutreachConfig,
+	type OutreachInput,
+	type OutreachResult,
 	onlineCustomersSchema,
+	outreachConfigSchema,
+	outreachResultsSchema,
 	type PasswordLoginInput,
 	type PublicLiveWins,
 	publicLiveWinsSchema,
@@ -804,5 +813,89 @@ export function deleteGalleryPhoto(id: string): Promise<void> {
 		`${galleryBase}/photos/${encodeURIComponent(id)}/delete`,
 		undefined,
 		{ method: "POST" },
+	);
+}
+
+// --- Outreach to quiet players (docs/api/outreach-v1.md) --------------------
+
+export function getOutreachConfig(
+	signal?: AbortSignal,
+): Promise<OutreachConfig> {
+	return apiFetch("/api/agent/outreach/config", outreachConfigSchema, {
+		signal,
+	});
+}
+
+export async function sendOutreach(
+	input: OutreachInput,
+): Promise<OutreachResult[]> {
+	const { results } = await apiFetch(
+		"/api/agent/outreach",
+		outreachResultsSchema,
+		{
+			method: "POST",
+			body: {
+				channel: input.channel,
+				customerIds: input.customerIds,
+				body: input.body,
+				...(input.channel === "email" ? { subject: input.subject } : {}),
+			},
+		},
+	);
+	return results;
+}
+
+export async function listMessageTemplates(
+	signal?: AbortSignal,
+): Promise<MessageTemplate[]> {
+	const { templates } = await apiFetch(
+		"/api/agent/outreach/templates",
+		messageTemplatesResponseSchema,
+		{ signal },
+	);
+	return templates;
+}
+
+export async function createMessageTemplate(
+	input: MessageTemplateInput,
+): Promise<MessageTemplate> {
+	const { template } = await apiFetch(
+		"/api/agent/outreach/templates",
+		messageTemplateResponseSchema,
+		{ method: "POST", body: input },
+	);
+	return template;
+}
+
+export async function updateMessageTemplate(
+	id: string,
+	input: MessageTemplateInput,
+): Promise<MessageTemplate> {
+	const { template } = await apiFetch(
+		`/api/agent/outreach/templates/${encodeURIComponent(id)}`,
+		messageTemplateResponseSchema,
+		{ method: "POST", body: input },
+	);
+	return template;
+}
+
+export function deleteMessageTemplate(id: string): Promise<void> {
+	return apiFetch(
+		`/api/agent/outreach/templates/${encodeURIComponent(id)}/delete`,
+		undefined,
+		{ method: "POST" },
+	);
+}
+
+// --- Export (docs/api/export-v1.md) -----------------------------------------
+
+/** The customer list as a CSV file. */
+export function downloadCustomersCsv(
+	tz: string,
+	signal?: AbortSignal,
+): Promise<Blob> {
+	return apiFetchBlob(
+		`/api/agent/export/customers.csv?${new URLSearchParams({ tz })}`,
+		signal,
 	);
 }

@@ -22,6 +22,7 @@ import (
 	"lqz/api/internal/gallery"
 	"lqz/api/internal/httpx"
 	"lqz/api/internal/livewins"
+	"lqz/api/internal/outreach"
 	"lqz/api/internal/push"
 	"lqz/api/internal/realtime"
 	"lqz/api/internal/settings"
@@ -44,15 +45,18 @@ type App struct {
 	Avatars  *avatars.Service
 	Visitors *visitors.Service
 	Hub      *realtime.Hub
-	Handoffs *auth.Handoffs   // mobile sign-in codes
-	Account  *account.Service // account deletion
-	Push     *push.Service    // notifications to the apps; off until EnablePush
-	Google   *auth.Google     // nil when Google sign-in is not configured
+	Handoffs *auth.Handoffs    // mobile sign-in codes
+	Account  *account.Service  // account deletion
+	Push     *push.Service     // notifications to the apps; off until EnablePush
+	Outreach *outreach.Service // messaging quiet players; email off until EnableMail
+	Google   *auth.Google      // nil when Google sign-in is not configured
 	Store    storage.Store
 
 	ipLimiter *auth.Limiter // dev-login and OAuth start: 10 / min per IP
 
 	visitLimiter *auth.Limiter // page views: 120 / min per IP
+
+	exportLimiter *auth.Limiter // customer CSV: 5 / min per agent
 }
 
 // NewApp wires services from configuration.
@@ -74,6 +78,8 @@ func NewApp(cfg *config.Config, pool *pgxpool.Pool, store storage.Store, log *sl
 	a.Push = push.NewService(pool, nil, cfg.SupportName, log)
 	a.Visitors = visitors.NewService(pool, cfg.PublicURL, log)
 	a.visitLimiter = auth.NewLimiter(120, time.Minute)
+	a.exportLimiter = auth.NewLimiter(5, time.Minute)
+	a.Outreach = outreach.NewService(pool, a.Chat, nil, a.supportName(), cfg.PublicURL, log)
 	hub.Directory = a.Chat
 	hub.SupportName = cfg.SupportName
 	a.Chat.SupportName = cfg.SupportName
@@ -131,6 +137,9 @@ func (a *App) Handler() http.Handler {
 		r.With(a.requireUser).Post("/me/push-device", a.mePushDevice)
 		r.With(a.requireUser).Post("/me/push-device/delete", a.mePushDeviceDelete)
 		r.Get("/live-wins", a.publicLiveWins) // public (docs/api/live-wins-v1.md)
+		// Public: the link at the end of every outreach email (docs/api/outreach-v1.md).
+		r.Get("/email/unsubscribe", a.unsubscribeForm)
+		r.Post("/email/unsubscribe", a.unsubscribe)
 
 		r.Method(http.MethodGet, "/ws", &realtime.Handler{Hub: a.Hub, Sessions: a.Sessions,
 			AllowedOrigins: a.Cfg.AllowedOrigins(), LogErr: a.logErr})
@@ -175,6 +184,13 @@ func (a *App) Handler() http.Handler {
 			r.Get("/customers", a.agentSearchCustomers)
 			r.Get("/customers/online", a.agentOnlineCustomers)
 			r.Get("/customers/quiet", a.agentQuietCustomers)
+			r.Get("/outreach/config", a.agentOutreachConfig)
+			r.Post("/outreach", a.agentOutreachSend)
+			r.Get("/outreach/templates", a.agentTemplates)
+			r.Post("/outreach/templates", a.agentCreateTemplate)
+			r.Post("/outreach/templates/{id}", a.agentUpdateTemplate)
+			r.Post("/outreach/templates/{id}/delete", a.agentDeleteTemplate)
+			r.Get("/export/customers.csv", a.agentExportCustomers)
 			r.Get("/customers/{id}", a.agentCustomer)
 			r.Post("/customers/{id}/notes", a.agentSetNotes)
 			r.Post("/customers/{id}/scam", a.agentSetScam)
@@ -231,8 +247,10 @@ func (a *App) csrf(next http.Handler) http.Handler {
 }
 
 // csrfExempt are state-changing endpoints that read no cookie and set none, so a forged
-// cross-site request gains nothing: the app's handoff exchange (a native app sends no Origin).
-var csrfExempt = map[string]bool{"/api/auth/mobile/exchange": true}
+// cross-site request gains nothing: the app's handoff exchange (a native app sends no Origin)
+// and email unsubscribe (mail apps post one-click unsubscribes from their own servers; the
+// secret is the token in the URL).
+var csrfExempt = map[string]bool{"/api/auth/mobile/exchange": true, "/api/email/unsubscribe": true}
 
 func (a *App) requireUser(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

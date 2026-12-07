@@ -2,6 +2,42 @@
 
 Newest first. Each entry: decision, why, consequences. Add one for every significant choice.
 
+## 2026-12-07 — Messaging quiet players: chat and email, 15-day rules
+- Owner's request: from Quiet players, pick players and send a chat message or an email, on the
+  web and in the team app. Contract: [api/outreach-v1.md](api/outreach-v1.md), migration 0020.
+- **Rules live in the API**, not only the screens: only players quiet for **15+ days** (owner:
+  "not 7 days"), each at most once every **15 days per channel** (our suggestion, so a player
+  isn't messaged every time someone opens the page), at most 50 per send, every send recorded.
+  The quiet list offers 15 instead of 14 so the cut-off is on screen; 14 is still accepted for
+  apps installed before.
+- **Email over SMTP with Go's standard library** (`net/smtp`), no new dependency and no vendor
+  SDK: any provider works (SES, Postmark, Resend, Brevo…) and switching is a config change.
+  TLS required except on localhost. Off until `SMTP_HOST` + `MAIL_FROM` are set; the screens
+  then show email as unavailable instead of a button that fails.
+- Emails are queued in `outreach` and sent by an in-process worker (like push), so a 50-player
+  send returns at once and a provider outage is retried (5 attempts), not lost.
+- Every email has an unsubscribe link and one-click `List-Unsubscribe` headers (Gmail/Yahoo bulk
+  sender rules). The GET page only asks; the POST unsubscribes, so link scanners can't. The
+  unsubscribe endpoint is exempt from the Origin check: it uses no cookie, the token is the secret.
+- Chat outreach is an ordinary agent message (persisted in the same transaction as its record,
+  then broadcast), so it reaches the website, the app and push like any reply. It skips the
+  per-agent send rate limit; the outreach endpoint has its own (10 sends / minute).
+- **Saved messages** (`message_templates`) are shared by the team, max 50; `{name}` is the only
+  placeholder (nickname, else Google name).
+- Not decided by us: which provider, the sender address and domain records (owner), and whether
+  the provider's rules allow the content.
+
+## 2026-12-07 — Export page: CSV, web inbox only
+- Owner's request: download dashboard, visitors and customer data on a laptop; not in the team
+  app for now. Contract: [api/export-v1.md](api/export-v1.md).
+- Dashboard and visitors files are built in the browser from the JSON the inbox already loads, so
+  they need no endpoint. The customer list needs one (`GET /api/agent/export/customers.csv`):
+  it is every customer, not a page.
+- CSV (not .xlsx): opens in Excel and Google Sheets, no library. UTF-8 with BOM for Excel,
+  formula-looking cells prefixed with `'` (CSV injection).
+- The customer file holds personal data, so each download is logged (agent, session, rows) and
+  rate-limited. A proper audit log is still phase 5.
+
 ## 2026-12-07 — Opening chat files with expo-file-system
 - `expo-file-system` (SDK 58) downloads with the bearer header and opens a file in an installed
   app (`File.preview`). It is already part of `expo`, so it is in the native builds; the apps and

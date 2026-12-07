@@ -1,6 +1,7 @@
 import { BrandBadge } from "@lqz/chat-ui/BrandBadge";
 import {
 	ChartIcon,
+	DownloadIcon,
 	EyeIcon,
 	ImageIcon,
 	InboxIcon,
@@ -26,6 +27,7 @@ export function Rail({
 		| "gallery"
 		| "live"
 		| "visitors"
+		| "export"
 		| "settings";
 	unread: number;
 	onSignOut: () => void;
@@ -102,6 +104,20 @@ export function Rail({
 						<RailItemBody
 							icon={<EyeIcon className="size-5" />}
 							label="Visitors"
+						/>
+					</Link>
+				</li>
+				<li>
+					{/* Export is for laptops (owner, 2026-12-07): rail only, not in the phone menu. */}
+					<Link
+						to="/export"
+						search={(prev) => ({ view: prev.view ?? "all" })}
+						aria-current={section === "export" ? "page" : undefined}
+						className={railItemClass(section === "export")}
+					>
+						<RailItemBody
+							icon={<DownloadIcon className="size-5" />}
+							label="Export"
 						/>
 					</Link>
 				</li>

@@ -599,6 +599,8 @@ describe("gallery schemas", () => {
 			avatarUrl: null,
 			conversationId: "c1",
 			lastMessageAt: "2026-11-20T10:00:00Z",
+			lastReached: { chat: "2026-12-01T10:00:00Z", email: null },
+			emailUnsubscribed: false,
 		};
 		const page = quietPageSchema.parse({
 			customers: [row],
@@ -606,6 +608,7 @@ describe("gallery schemas", () => {
 			nextCursor: "abc",
 		});
 		expect(page.customers[0]?.conversationId).toBe("c1");
+		expect(page.customers[0]?.lastReached.chat).toBe("2026-12-01T10:00:00Z");
 		expect(page.total).toBe(12);
 		expect(
 			quietPageSchema.safeParse({

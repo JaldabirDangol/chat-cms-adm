@@ -73,6 +73,26 @@ side; the notification comes after about 3 seconds. "Force stop" in Android's se
 pushes until the app is opened again. The API log says `push: …` when a delivery fails. Leaked
 key: delete it in Google Cloud → IAM → Service accounts → Keys, create a new one, restart.
 
+## Email to quiet players
+
+Agents can email quiet players from the Quiet page ([api/outreach-v1.md](api/outreach-v1.md)).
+Until this is set up, email shows as unavailable and chat messages still work.
+
+1. Pick a provider with SMTP (Amazon SES, Postmark, Resend, Brevo…). **Check its rules allow
+   your content first**; many restrict gambling-related mail and close accounts that break them.
+2. Use an address on a domain you own, e.g. `support@<your domain>`. In the domain's DNS add the
+   records the provider gives you: **SPF**, **DKIM**, and a **DMARC** record. Without them most
+   mail lands in spam.
+3. Set in `apps/api/.env` (production: the API's environment): `SMTP_HOST`, `SMTP_PORT` (587, or
+   465), `SMTP_USERNAME`, `SMTP_PASSWORD` (**secret**), `MAIL_FROM`. The sender name is
+   `SUPPORT_NAME`. `PUBLIC_URL` must be the real website address: the unsubscribe link uses it.
+4. Restart the API; its "listening" log line must say `email=true`.
+
+Check: email one test player (a quiet account of your own), open the email, follow the
+unsubscribe link and confirm. The API log says `outreach: email …` when a send fails; failed
+emails are retried 5 times over about 3 hours, then marked failed. Leaked SMTP password: revoke
+it at the provider, set a new one, restart.
+
 ## Deploys
 
 - Build images from `main`; Dokploy redeploys. Migrations run at API startup (advisory lock
