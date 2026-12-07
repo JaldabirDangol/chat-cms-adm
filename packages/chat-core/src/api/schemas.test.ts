@@ -26,6 +26,7 @@ import {
 	socketEventSchema,
 	statsSchema,
 	userSchema,
+	visitorStatsSchema,
 } from "./schemas";
 
 const message: Message = {
@@ -579,6 +580,41 @@ describe("gallery schemas", () => {
 				updatedBy: null,
 			}).success,
 		).toBe(false);
+	});
+
+	test("visitor stats (visitors-v1)", () => {
+		const client = { customers: 1, messages: 2 };
+		const stats = {
+			timezone: "Asia/Kathmandu",
+			generatedAt: "2026-12-07T10:00:00Z",
+			days: 7,
+			from: "2026-11-30T18:15:00Z",
+			today: { visitors: 1, previousVisitors: 0 },
+			visitors: 2,
+			previousVisitors: 0,
+			newVisitors: 2,
+			pageViews: 5,
+			daily: [{ date: "2026-12-07", visitors: 1, pageViews: 2 }],
+			countries: [
+				{ name: "NP", visitors: 1 },
+				{ name: null, visitors: 1 },
+			],
+			devices: [],
+			browsers: [],
+			systems: [],
+			sources: [],
+			pages: [{ path: "/", visitors: 2, views: 5 }],
+			texting: {
+				web: client,
+				app: client,
+				bothCustomers: 1,
+				unknownMessages: 0,
+			},
+		};
+		expect(visitorStatsSchema.parse(stats).countries[1]?.name).toBeNull();
+		expect(visitorStatsSchema.safeParse({ ...stats, days: 8 }).success).toBe(
+			false,
+		);
 	});
 
 	test("isWebUrl", () => {

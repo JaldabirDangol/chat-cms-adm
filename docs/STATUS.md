@@ -2,7 +2,7 @@
 
 **Read this first when resuming work.** Update it at the end of every working session.
 
-_Last updated: 2026-12-06_
+_Last updated: 2026-12-07_
 
 ## Where we are
 
@@ -42,6 +42,26 @@ Current focus (owner's request): **the website**.
 4. Browser-check failed-message Retry/Delete and real system notifications; real phone keyboard test.
 5. Decide Enter-to-send on mobile (currently sends).
 6. Then **phase 3 — agent inbox** ([phases/03-agent-inbox.md](phases/03-agent-inbox.md)).
+
+## Changed 2026-12-07 — visitors page (owner's request)
+
+- Inbox: new rail item **Visitors** (phones: account menu) → `/visitors`, last 7 / 30 / 90 days:
+  visitors, new visitors, page views, countries, devices, browsers, systems, sources, top pages,
+  and whether customers text from the website or the app.
+- Website: reports each page shown to `POST /api/visits` with a random browser id.
+- Contract [api/visitors-v1.md](api/visitors-v1.md); migration **0018** (`page_views`,
+  `messages.sent_from`). 0014–0017 are on the mobile branch. **Restart the API** to apply it.
+- Visits count from deployment; earlier messages show as unknown (website or app).
+- Branch `feature/visitor-stats`, from `master`.
+- **Checks:** Go tests on PostgreSQL 17 with the race detector; tests, typecheck, lint for web,
+  admin, chat-core, chat-ui; web and admin builds. Real browser against a throwaway stack: visits
+  recorded (bot ignored, query string dropped), page at 1280 and 390 px, period switch, menus.
+  App messages were simulated with the `X-Client` header, not sent from a phone.
+- **Already failing on `master`, not from this:** `TestGalleryAudience`, `TestChatRetention`
+  (both fixed on the mobile branch).
+- **Found, not fixed:** the **Dashboard** can't load in Chrome with Nepal's (or India's) time
+  zone when PostgreSQL is the `postgres:17` image: Chrome sends the old name `Asia/Katmandu`,
+  which that image doesn't know (422). Visitors avoids it by computing days in Go.
 
 ## Changed 2026-12-06 — live wins banner (owner's request)
 

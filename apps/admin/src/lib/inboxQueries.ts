@@ -4,13 +4,18 @@ import {
 	getGallery,
 	getInboxCounts,
 	getStats,
+	getVisitorStats,
 	listAgents,
 	listGalleryPhotos,
 	listInbox,
 	listOnlineCustomers,
 } from "@lqz/chat-core/api/endpoints";
-import type { InboxView } from "@lqz/chat-core/api/schemas";
-import { infiniteQueryOptions, queryOptions } from "@tanstack/react-query";
+import type { InboxView, VisitorPeriod } from "@lqz/chat-core/api/schemas";
+import {
+	infiniteQueryOptions,
+	keepPreviousData,
+	queryOptions,
+} from "@tanstack/react-query";
 
 export const INBOX_TITLE = "LQZ Inbox";
 
@@ -31,6 +36,8 @@ export const inboxKeys = {
 		["inbox", uid, "customer", customerId] as const,
 	agents: (uid: string) => ["inbox", uid, "agents"] as const,
 	stats: (uid: string, tz: string) => ["inbox", uid, "stats", tz] as const,
+	visitors: (uid: string, tz: string, days: VisitorPeriod) =>
+		["inbox", uid, "visitors", tz, days] as const,
 	gallery: (uid: string) => ["inbox", uid, "gallery"] as const,
 	galleryCategories: (uid: string) =>
 		["inbox", uid, "gallery", "categories"] as const,
@@ -100,6 +107,16 @@ export const statsQuery = (uid: string, tz: string) =>
 		queryFn: ({ signal }) => getStats(tz, signal),
 		staleTime: 30_000,
 		refetchInterval: 60_000,
+	});
+
+/** Website visitors; the old period stays on screen while another one loads. */
+export const visitorsQuery = (uid: string, tz: string, days: VisitorPeriod) =>
+	queryOptions({
+		queryKey: inboxKeys.visitors(uid, tz, days),
+		queryFn: ({ signal }) => getVisitorStats(tz, days, signal),
+		staleTime: 30_000,
+		refetchInterval: 60_000,
+		placeholderData: keepPreviousData,
 	});
 
 export const galleryCategoriesQuery = (uid: string) =>

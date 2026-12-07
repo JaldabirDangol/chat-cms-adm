@@ -15,6 +15,7 @@ import { Route as InboxDashboardRouteImport } from './routes/_inbox/dashboard'
 import { Route as InboxGalleryRouteImport } from './routes/_inbox/gallery'
 import { Route as InboxLiveRouteImport } from './routes/_inbox/live'
 import { Route as InboxSettingsRouteImport } from './routes/_inbox/settings'
+import { Route as InboxVisitorsRouteImport } from './routes/_inbox/visitors'
 import { Route as InboxCConversationIdRouteImport } from './routes/_inbox/c.$conversationId'
 
 const InboxRoute = InboxRouteImport.update({
@@ -46,6 +47,11 @@ const InboxSettingsRoute = InboxSettingsRouteImport.update({
   path: '/settings',
   getParentRoute: () => InboxRoute,
 } as any)
+const InboxVisitorsRoute = InboxVisitorsRouteImport.update({
+  id: '/visitors',
+  path: '/visitors',
+  getParentRoute: () => InboxRoute,
+} as any)
 const InboxCConversationIdRoute = InboxCConversationIdRouteImport.update({
   id: '/c/$conversationId',
   path: '/c/$conversationId',
@@ -58,6 +64,7 @@ export interface FileRoutesByFullPath {
   '/gallery': typeof InboxGalleryRoute
   '/live': typeof InboxLiveRoute
   '/settings': typeof InboxSettingsRoute
+  '/visitors': typeof InboxVisitorsRoute
   '/c/$conversationId': typeof InboxCConversationIdRoute
 }
 export interface FileRoutesByTo {
@@ -65,6 +72,7 @@ export interface FileRoutesByTo {
   '/gallery': typeof InboxGalleryRoute
   '/live': typeof InboxLiveRoute
   '/settings': typeof InboxSettingsRoute
+  '/visitors': typeof InboxVisitorsRoute
   '/': typeof InboxIndexRoute
   '/c/$conversationId': typeof InboxCConversationIdRoute
 }
@@ -75,6 +83,7 @@ export interface FileRoutesById {
   '/_inbox/gallery': typeof InboxGalleryRoute
   '/_inbox/live': typeof InboxLiveRoute
   '/_inbox/settings': typeof InboxSettingsRoute
+  '/_inbox/visitors': typeof InboxVisitorsRoute
   '/_inbox/': typeof InboxIndexRoute
   '/_inbox/c/$conversationId': typeof InboxCConversationIdRoute
 }
@@ -86,6 +95,7 @@ export interface FileRouteTypes {
     | '/gallery'
     | '/live'
     | '/settings'
+    | '/visitors'
     | '/c/$conversationId'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -93,6 +103,7 @@ export interface FileRouteTypes {
     | '/gallery'
     | '/live'
     | '/settings'
+    | '/visitors'
     | '/'
     | '/c/$conversationId'
   id:
@@ -102,6 +113,7 @@ export interface FileRouteTypes {
     | '/_inbox/gallery'
     | '/_inbox/live'
     | '/_inbox/settings'
+    | '/_inbox/visitors'
     | '/_inbox/'
     | '/_inbox/c/$conversationId'
   fileRoutesById: FileRoutesById
@@ -154,6 +166,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof InboxSettingsRouteImport
       parentRoute: typeof InboxRoute
     }
+    '/_inbox/visitors': {
+      id: '/_inbox/visitors'
+      path: '/visitors'
+      fullPath: '/visitors'
+      preLoaderRoute: typeof InboxVisitorsRouteImport
+      parentRoute: typeof InboxRoute
+    }
     '/_inbox/c/$conversationId': {
       id: '/_inbox/c/$conversationId'
       path: '/c/$conversationId'
@@ -169,6 +188,7 @@ interface InboxRouteChildren {
   InboxGalleryRoute: typeof InboxGalleryRoute
   InboxLiveRoute: typeof InboxLiveRoute
   InboxSettingsRoute: typeof InboxSettingsRoute
+  InboxVisitorsRoute: typeof InboxVisitorsRoute
   InboxIndexRoute: typeof InboxIndexRoute
   InboxCConversationIdRoute: typeof InboxCConversationIdRoute
 }
@@ -178,6 +198,7 @@ const InboxRouteChildren: InboxRouteChildren = {
   InboxGalleryRoute: InboxGalleryRoute,
   InboxLiveRoute: InboxLiveRoute,
   InboxSettingsRoute: InboxSettingsRoute,
+  InboxVisitorsRoute: InboxVisitorsRoute,
   InboxIndexRoute: InboxIndexRoute,
   InboxCConversationIdRoute: InboxCConversationIdRoute,
 }

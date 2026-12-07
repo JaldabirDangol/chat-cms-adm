@@ -334,13 +334,21 @@ func ValidateBody(body string, allowEmpty bool) (string, error) {
 	return body, nil
 }
 
+// What a customer's message was sent from.
+const (
+	FromWeb = "web"
+	FromApp = "app"
+)
+
 // Send stores a message from sender in conv. It is idempotent per (sender, clientID): a
 // retry returns the stored message with created=false and is not published again.
 // The message is committed before it is returned or published.
 //
 // In the same transaction the sender's side has read up to its own message; an agent reply
 // auto-assigns an unassigned conversation; a customer message reopens a closed one.
-func (s *Service) Send(ctx context.Context, sender users.User, conv Ref, body, clientID string, attachmentIDs []string) (Message, bool, error) {
+//
+// from (FromWeb or FromApp) is stored with customers' messages only (docs/api/visitors-v1.md).
+func (s *Service) Send(ctx context.Context, sender users.User, conv Ref, body, clientID string, attachmentIDs []string, from string) (Message, bool, error) {
 	ids, err := validateAttachmentIDs(attachmentIDs)
 	if err != nil {
 		return Message{}, false, err
@@ -359,11 +367,15 @@ func (s *Service) Send(ctx context.Context, sender users.User, conv Ref, body, c
 	var (
 		msg     Message
 		created bool
+		source  *string
 	)
+	if !sender.IsAgent() {
+		source = &from
+	}
 	err = pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		q := sqlc.New(tx)
 		id, err := q.InsertMessage(ctx, sqlc.InsertMessageParams{
-			ConversationID: conv.ID, SenderID: sender.ID, ClientID: &clientID, Body: body})
+			ConversationID: conv.ID, SenderID: sender.ID, ClientID: &clientID, Body: body, SentFrom: source})
 		if errors.Is(err, pgx.ErrNoRows) {
 			// Conflict on (sender_id, client_id): a retry, or a concurrent duplicate that has
 			// committed (ON CONFLICT waits for it). Return the stored message.

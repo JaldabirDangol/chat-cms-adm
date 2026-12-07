@@ -349,7 +349,7 @@ func (q *Queries) GetMessageByClientID(ctx context.Context, arg GetMessageByClie
 }
 
 const insertMessage = `-- name: InsertMessage :one
-INSERT INTO messages (conversation_id, sender_id, client_id, body) VALUES ($1, $2, $3, $4)
+INSERT INTO messages (conversation_id, sender_id, client_id, body, sent_from) VALUES ($1, $2, $3, $4, $5)
 ON CONFLICT (sender_id, client_id) DO NOTHING
 RETURNING id
 `
@@ -359,6 +359,7 @@ type InsertMessageParams struct {
 	SenderID       string
 	ClientID       *string
 	Body           string
+	SentFrom       *string
 }
 
 // Returns no row when (sender_id, client_id) already exists: the send is a retry.
@@ -368,6 +369,7 @@ func (q *Queries) InsertMessage(ctx context.Context, arg InsertMessageParams) (s
 		arg.SenderID,
 		arg.ClientID,
 		arg.Body,
+		arg.SentFrom,
 	)
 	var id string
 	err := row.Scan(&id)

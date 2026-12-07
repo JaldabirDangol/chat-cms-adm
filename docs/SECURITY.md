@@ -79,6 +79,10 @@ Contract: [api/attachments-v1.md](api/attachments-v1.md). Implemented 2026-12-05
 - Logs contain request id, user id, route, status, latency. **Never** message bodies, tokens,
   cookies or OAuth codes.
 - Personal data: name, email, avatar, messages. Deletion/export procedure before launch.
+- Website visits ([api/visitors-v1.md](api/visitors-v1.md)): a random browser id, page path, and
+  derived country, device, browser, system and referring host, for 13 months. Not stored with a
+  visit: IP address, full User-Agent, query strings, the customer's account. The public
+  `POST /api/visits` is limited to 120 / min per IP.
 
 ## Security testing (phase 8, and continuously)
 

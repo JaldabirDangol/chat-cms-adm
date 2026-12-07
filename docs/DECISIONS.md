@@ -2,6 +2,21 @@
 
 Newest first. Each entry: decision, why, consequences. Add one for every significant choice.
 
+## 2026-12-07 — Visitors: counted by our own API, country from the time zone
+Owner's request: see how many people visit the website, from where, and whether customers text
+from the website or the app. The website reports page views to our API instead of a third-party
+analytics service: no new dependency or cookie, and the data stays in our database.
+- **Visitor = a random id in the browser's `localStorage`**, never linked to an account. Hashing
+  the IP address instead would merge people who share one on mobile networks.
+- **Country from the browser's time zone**, not an IP lookup: no database to license and update,
+  no IP address stored with a visit. Consequence: an estimate; travellers can count as home.
+- **Website or app is stored on each customer message** (`messages.sent_from`, from `X-Client`).
+  Older messages stay unknown rather than guessed.
+- **Migration 0018**: 0014–0017 are taken on the mobile branch. Migrations are tracked per
+  number, so either branch can be merged and applied first.
+
+[api/visitors-v1.md](api/visitors-v1.md)
+
 ## 2026-12-06 — Admin reads game names from Mino (server function)
 The Live page's Game field suggests the website's games (owner's request). Game names live
 only in Mino, so the admin app gets the same **read-only** Mino token as the website

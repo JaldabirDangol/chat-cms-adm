@@ -252,7 +252,7 @@ func (a *App) send(w http.ResponseWriter, r *http.Request, conv chat.Ref) {
 		a.fail(w, r, err)
 		return
 	}
-	msg, created, err := a.Chat.Send(r.Context(), currentUser(r), conv, in.Body, in.ClientID, in.AttachmentIDs)
+	msg, created, err := a.Chat.Send(r.Context(), currentUser(r), conv, in.Body, in.ClientID, in.AttachmentIDs, sentFrom(r))
 	if err != nil {
 		a.fail(w, r, err)
 		return

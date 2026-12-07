@@ -99,6 +99,19 @@ type Message struct {
 	ClientID       *string
 	Body           string
 	CreatedAt      time.Time
+	SentFrom       *string
+}
+
+type PageView struct {
+	ID        int64
+	VisitorID string
+	CreatedAt time.Time
+	Path      string
+	Referrer  *string
+	Country   *string
+	Device    string
+	Browser   *string
+	Os        *string
 }
 
 type Session struct {

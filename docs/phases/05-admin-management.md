@@ -21,6 +21,8 @@ Status: ⬜ planned. Depends on phase 3.
   restrict it to owner/admin when the roles above are built.
   ✅ 2026-12-06 (early, owner's request): **Live wins banner** switch + **Live** page where
   agents add/delete wins ([api/live-wins-v1.md](../api/live-wins-v1.md)). Same role note.
+  ✅ 2026-12-07 (early, owner's request): **Visitors** page: website visitors and website/app
+  use in chat ([api/visitors-v1.md](../api/visitors-v1.md)).
 - Confirmation dialogs for every destructive action.
 
 Original brief items "password recovery" and "admin-initiated password reset" are **dropped**:

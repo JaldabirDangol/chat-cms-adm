@@ -144,7 +144,7 @@ WHERE id = sqlc.arg(id);
 
 -- name: InsertMessage :one
 -- Returns no row when (sender_id, client_id) already exists: the send is a retry.
-INSERT INTO messages (conversation_id, sender_id, client_id, body) VALUES ($1, $2, $3, $4)
+INSERT INTO messages (conversation_id, sender_id, client_id, body, sent_from) VALUES ($1, $2, $3, $4, $5)
 ON CONFLICT (sender_id, client_id) DO NOTHING
 RETURNING id;
 

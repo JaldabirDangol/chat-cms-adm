@@ -331,7 +331,7 @@ function Fact({ label, children }: { label: string; children: ReactNode }) {
 	);
 }
 
-function DeltaLine({
+export function DeltaLine({
 	current,
 	previous,
 	vs,
@@ -408,7 +408,7 @@ function NowCell({
 	);
 }
 
-type Bar = {
+export type Bar = {
 	key: string;
 	value: number;
 	/** Axis label under the bar; most bars have none. */
@@ -421,7 +421,7 @@ type Bar = {
  * Single-series column chart: neutral bars, the highlighted one in the accent,
  * hairline grid, per-column hover tooltip. Exact values live in a table.
  */
-function BarChart({
+export function BarChart({
 	bars,
 	label,
 	height = "h-48",
@@ -506,7 +506,7 @@ function BarChart({
 	);
 }
 
-function DataTable({
+export function DataTable({
 	summary,
 	head,
 	rows,
@@ -652,7 +652,7 @@ function HourlyChart({ hourly }: { hourly: number[] }) {
 	);
 }
 
-function EmptyChart({ text }: { text: string }) {
+export function EmptyChart({ text }: { text: string }) {
 	return (
 		<div className="velvet grid h-40 place-items-center px-6 text-center text-sm text-ink-2">
 			{text}
