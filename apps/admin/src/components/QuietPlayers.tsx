@@ -4,12 +4,12 @@ import {
 	type QuietDays,
 	quietDayChoices,
 } from "@lqz/chat-core/api/schemas";
+import { lastMessageLabel, quietSummary } from "@lqz/chat-core/chat/quiet";
 import { Avatar } from "@lqz/chat-ui/Avatar";
 import { ChatBubbleIcon } from "@lqz/chat-ui/icons";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { inboxKeys } from "#/lib/inboxQueries";
-import { lastMessageLabel, quietSummary } from "#/lib/quiet";
 import { useCustomerOnline, useInbox } from "./InboxProvider";
 
 const dateFmt = new Intl.DateTimeFormat(undefined, {

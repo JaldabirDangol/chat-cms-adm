@@ -44,6 +44,39 @@ Current focus (owner's request): **the website**.
 5. Decide Enter-to-send on mobile (currently sends).
 6. Then **phase 3 — agent inbox** ([phases/03-agent-inbox.md](phases/03-agent-inbox.md)).
 
+## Changed 2026-12-07 — both Android apps tested on an emulator, and polished
+
+- Run on an Android 16 emulator at the phone's size, against a throwaway API and database with
+  made-up customers (debug builds).
+- **Fixed:**
+  - Team sign-in, the customer panel and the customer's Account: the keyboard covered the fields
+    (`useKeyboardHeight` in the kit for native sheets).
+  - A screen opened while the API is unreachable now loads by itself once it is back
+    (`unreachableRetryInterval`, every 10 s); before, it needed "Try again".
+  - Photos in a chat open full screen; before, a tap did nothing.
+  - Inbox: the online dot sits on the picture, "Unassigned" is no longer cut off.
+  - All tab labels show; no gap between composer and keyboard; list warning gone.
+- **Checked:** customer: sign-in (developer), chat both ways, offline queue across a restart, photo
+  sending, alerts and their tap, gallery, delete account. Team: password sign-in, inbox views, both
+  swipes, reply, alert tap, customer panel (opens), dashboard, category + photo upload, adding a win,
+  settings and devices (open), PIN lock. Main screens of both at 1.5x text.
+- **Second round, same day (Mino running):**
+  - Gallery: swipe between photos full screen, with a counter; more load on the way
+    (`PhotoPager` in the kit, also for several photos in one chat message; replaces `ImageViewer`).
+  - Games: the website's dashed gold ring, turning and glowing on its own because a phone has no
+    hover; still with reduced motion (`GameCircle`).
+  - Fixed: category/tab buttons were squeezed and cut above a long list (owner's screenshot);
+    disabled buttons looked enabled; dialogs with a text field sat under the keyboard; the two
+    picture buttons on Account.
+  - Checked on the emulator: Rules & Games, customer note, profile picture, file and camera
+    sending, inbox search, assigning, nickname, team note, scam mark.
+  - Checked on the real phone (customer app, looking only): Games, Gallery and swiping.
+- **Not checked:** finishing a Google sign-in (the button reaches Google's page), the team app's
+  fixes on the real phone, signing out a device, forced update, TalkBack, release builds, a real
+  Firebase push.
+- **Not built:** opening a file (PDF, text, zip) from a chat in the apps; the card only shows its
+  name and size. Needs a native module (share/open) and a rebuild.
+
 ## Changed 2026-12-07 — push notifications (step 11, Android) and team app alerts
 
 - **Push** (contract [api/push-v1.md](api/push-v1.md)): migration `0017_push.sql`, `internal/push`

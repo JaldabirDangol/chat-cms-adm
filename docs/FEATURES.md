@@ -133,11 +133,11 @@ Phases are defined in [PLAN.md](PLAN.md) and detailed in [phases/](phases/).
 | Automated backups + restore drill | 8 | ⬜ | |
 | Monitoring + alerting | 8 | ⬜ | |
 | Security testing | 8 | ⬜ | |
-| Customer app (Expo, Android) | 9 | 🟡 | Sign-in, chat with offline queue, attachments, gallery, rules & games, account, forced update; installed on the phone, not yet checked end to end there |
+| Customer app (Expo, Android) | 9 | 🟡 | Sign-in, chat with offline queue, attachments, gallery, rules & games, account, forced update; main flows checked on an emulator, not yet on the phone; files in a chat can’t be opened yet |
 | Customer app alerts while it runs (chime, vibration, notifications, switches) | 9 | 🟡 | No Firebase; checked on an emulator, not yet on the phone |
 | Push to closed apps (Android, both apps) | 6 / 9 | 🟡 | Built and tested against a fake Firebase; needs the owner's Firebase project, then a check on the phone |
-| Team app alerts (chime, vibration, notifications, switches) | 9 | 🟡 | Built; not yet checked on the phone |
-| Team app (Expo, Android) | 9 | 🟡 | Step 10: inbox, replies, dashboard, gallery, live wins, devices, app lock; on the phone only sign-in and the tabs were checked |
+| Team app alerts (chime, vibration, notifications, switches) | 9 | 🟡 | Notifications and their tap checked on an emulator, not yet on the phone |
+| Team app (Expo, Android) | 9 | 🟡 | Step 10: inbox, replies, dashboard, gallery, live wins, devices, app lock; main flows checked on an emulator; on the phone only sign-in and the tabs |
 | API bearer sessions for the apps (CSRF/WebSocket rules, sliding mobile sessions) | 9 | ✅ | `docs/api/chat-v1.md` "Auth" |
 | Sockets closed when their session expires | 2/9 | ✅ | Re-checked at expiry; a renewed mobile session keeps its socket |
 | Phone Google sign-in (handoff code + PKCE, no new Google client) | 9 | ✅ | API only; the app screens come in step 8 |

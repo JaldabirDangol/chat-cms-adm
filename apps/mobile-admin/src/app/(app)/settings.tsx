@@ -1,7 +1,4 @@
-/**
- * Settings (plan §7b). Chat history retention is view-only on the phone: shortening it
- * deletes messages, so it stays in the web inbox with its typed confirmation.
- */
+/** Settings (plan §7b): alerts, how long chat history is kept (as in the web inbox), app lock. */
 import { getSettings } from "@lqz/chat-core/api/endpoints";
 import { AlertSettings } from "@lqz/mobile-kit/alerts";
 import { color, space, text } from "@lqz/mobile-kit/theme";
@@ -15,8 +12,8 @@ import { useInbox } from "../../inbox/InboxProvider";
 import { inboxKeys } from "../../inbox/inboxQueries";
 import { errorText } from "../../lib/errors";
 import { deviceSecurity } from "../../lib/lock";
-import { retentionLabel } from "../../lib/retention";
 import { BackButton } from "../../ui/BackButton";
+import { ChatHistory } from "../../ui/ChatHistory";
 import { ScreenHeader } from "../../ui/ScreenHeader";
 
 export default function SettingsScreen() {
@@ -31,7 +28,6 @@ export default function SettingsScreen() {
 			deviceSecurity(await LocalAuthentication.getEnrolledLevelAsync()),
 		staleTime: 0,
 	});
-	const months = settings.data?.chatRetentionMonths;
 
 	return (
 		<View style={styles.screen}>
@@ -46,16 +42,7 @@ export default function SettingsScreen() {
 				</Section>
 				<Section title="Chat history">
 					{settings.data ? (
-						<>
-							<Text style={text.body}>
-								{months
-									? `Messages older than ${retentionLabel(months)} are deleted.`
-									: "Messages are kept forever."}
-							</Text>
-							<Text style={styles.muted}>
-								Change this in the web inbox, under Settings.
-							</Text>
-						</>
+						<ChatHistory current={settings.data} />
 					) : settings.isError ? (
 						<>
 							<Text style={styles.muted}>{errorText(settings.error)}</Text>

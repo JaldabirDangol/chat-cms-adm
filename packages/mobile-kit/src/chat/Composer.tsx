@@ -19,6 +19,7 @@ import { PressableScale } from "../motion/PressableScale";
 import { springConfig } from "../motion/presets";
 import { useHaptics } from "../provider";
 import { color, MIN_TOUCH, radius, space, text } from "../theme/tokens";
+import { useKeyboardHeight } from "../ui/useKeyboardHeight";
 import { composerState } from "./composerState";
 
 const MAX_LINES = 6;
@@ -68,6 +69,7 @@ export function Composer({
 	bottomInset = 0,
 	handle,
 }: ComposerProps) {
+	const keyboard = useKeyboardHeight();
 	const [draft, setDraft] = useState("");
 	const [error, setError] = useState<string | null>(null);
 	const [focused, setFocused] = useState(false);
@@ -115,7 +117,12 @@ export function Composer({
 	const lineHeight = text.body.lineHeight;
 
 	return (
-		<View style={[styles.wrap, { paddingBottom: space[2] + bottomInset }]}>
+		<View
+			style={[
+				styles.wrap,
+				{ paddingBottom: space[2] + (keyboard > 0 ? 0 : bottomInset) },
+			]}
+		>
 			<View style={styles.row}>
 				{accessory}
 				<View style={[styles.field, focused && styles.fieldFocused]}>

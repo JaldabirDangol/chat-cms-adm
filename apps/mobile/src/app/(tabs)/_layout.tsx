@@ -18,6 +18,7 @@ export default function TabsLayout() {
 			iconColor={{ default: color.ink2, selected: color.bg }}
 			indicatorColor={color.accent}
 			rippleColor={color.surface2}
+			labelVisibilityMode="labeled"
 			labelStyle={{
 				default: { color: color.ink2 },
 				selected: { color: color.accent },

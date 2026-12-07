@@ -11,6 +11,7 @@ import {
 } from "react";
 import {
 	ActivityIndicator,
+	Image,
 	type ImageSourcePropType,
 	type NativeScrollEvent,
 	type NativeSyntheticEvent,
@@ -23,6 +24,7 @@ import { PressableScale } from "../motion/PressableScale";
 import { useEntrance } from "../motion/useEntrance";
 import { useHaptics } from "../provider";
 import { color, MIN_TOUCH, space, text } from "../theme/tokens";
+import { PhotoPager } from "../ui/PhotoPager";
 import { Avatar } from "./Avatar";
 import { attachmentSource } from "./attachments";
 import { ThreadRowView } from "./MessageRow";
@@ -100,6 +102,10 @@ export function ChatThread({
 	const haptics = useHaptics();
 	const [openedAt] = useState(() => Date.now());
 	const [settled, setSettled] = useState(false);
+	const [openImage, setOpenImage] = useState<{
+		images: readonly Attachment[];
+		id: string;
+	} | null>(null);
 	useEffect(() => {
 		const t = setTimeout(() => setSettled(true), SETTLE_MS);
 		return () => clearTimeout(t);
@@ -180,11 +186,14 @@ export function ChatThread({
 				extraData={settled}
 				keyExtractor={(row) => row.key}
 				getItemType={(row) => row.type}
+				// Rows keep state of their own (entrance, shake): never reuse one for another.
+				recycleItems={false}
 				renderItem={({ item }) => (
 					<ThreadRowView
 						row={item}
 						renderAvatar={renderAvatar}
 						imageSource={imageSource}
+						onOpenImage={(images, a) => setOpenImage({ images, id: a.id })}
 						onRetry={onRetry}
 						onDiscard={onDiscard}
 						settled={settled}
@@ -217,6 +226,21 @@ export function ChatThread({
 			{(unseen > 0 || farFromEnd) && (
 				<JumpPill count={unseen} onPress={jumpToLatest} />
 			)}
+			<PhotoPager
+				photos={openImage?.images ?? []}
+				openId={openImage?.id ?? null}
+				onClose={() => setOpenImage(null)}
+				renderPhoto={(a) => (
+					<Image
+						source={imageSource(a)}
+						style={styles.photo}
+						resizeMode="contain"
+						accessible
+						accessibilityRole="image"
+						accessibilityLabel={`Image ${a.name}`}
+					/>
+				)}
+			/>
 		</View>
 	);
 }
@@ -281,6 +305,7 @@ function JumpPill({ count, onPress }: { count: number; onPress: () => void }) {
 }
 
 const styles = StyleSheet.create({
+	photo: { flex: 1, width: "100%" },
 	fill: { flex: 1 },
 	content: { paddingHorizontal: space[3], paddingVertical: space[4] },
 	empty: { flex: 1 },

@@ -1,5 +1,5 @@
 /** Quiet players helpers (docs/api/agent-v1.md). */
-import { type QuietDays, quietDayChoices } from "@lqz/chat-core/api/schemas";
+import { type QuietDays, quietDayChoices } from "../api/schemas";
 
 export const DEFAULT_QUIET_DAYS: QuietDays = 7;
 

@@ -9,7 +9,13 @@ import { color, radius, space, text } from "@lqz/mobile-kit/theme";
 import { Button, ConfirmDialog } from "@lqz/mobile-kit/ui";
 import { useRouter } from "expo-router";
 import { useState } from "react";
-import { ScrollView, StyleSheet, Text, View } from "react-native";
+import {
+	KeyboardAvoidingView,
+	ScrollView,
+	StyleSheet,
+	Text,
+	View,
+} from "react-native";
 import { useProfilePhoto } from "../../account/useProfilePhoto";
 import { YourNote } from "../../account/YourNote";
 import { alerts } from "../../alerts";
@@ -48,7 +54,7 @@ export default function AccountScreen() {
 	};
 
 	return (
-		<View style={styles.screen}>
+		<KeyboardAvoidingView style={styles.screen} behavior="padding">
 			<ScreenHeader title="Account" />
 			<ScrollView
 				contentContainerStyle={styles.content}
@@ -65,13 +71,12 @@ export default function AccountScreen() {
 						</Text>
 					</View>
 				</View>
-				<View style={styles.row}>
+				<View style={styles.buttons}>
 					<Button
 						label="Change picture"
 						variant="secondary"
 						busy={photo.busy}
 						onPress={() => void photo.choose()}
-						style={styles.grow}
 					/>
 					{user.customAvatar ? (
 						<Button
@@ -143,7 +148,7 @@ export default function AccountScreen() {
 				every device. It can’t be undone. Signing in again later starts a new,
 				empty account.
 			</ConfirmDialog>
-		</View>
+		</KeyboardAvoidingView>
 	);
 }
 
@@ -170,8 +175,7 @@ const styles = StyleSheet.create({
 	profile: { flexDirection: "row", alignItems: "center", gap: space[4] },
 	who: { flex: 1, minWidth: 0, gap: space[1] },
 	muted: { ...text.body, color: color.ink2 },
-	row: { flexDirection: "row", alignItems: "center", gap: space[2] },
-	grow: { flex: 1 },
+	buttons: { gap: space[1] },
 	error: { ...text.body, color: color.error },
 	section: {
 		gap: space[3],

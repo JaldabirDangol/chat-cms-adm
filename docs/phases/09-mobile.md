@@ -15,3 +15,8 @@ Status: ⬜ planned (last).
 ## Tests
 
 Shared logic tests reused; device tests on iOS and Android; push delivery.
+
+## Progress
+
+- 2026-12-07: main flows of both Android apps checked on an emulator and polished. What was
+  fixed, checked and is still open: `docs/STATUS.md`.

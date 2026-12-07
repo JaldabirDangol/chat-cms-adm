@@ -56,7 +56,7 @@ export function Chips({
 }
 
 const styles = StyleSheet.create({
-	scroll: { flexGrow: 0 },
+	scroll: { flexGrow: 0, flexShrink: 0 },
 	row: {
 		gap: space[2],
 		paddingHorizontal: space[4],

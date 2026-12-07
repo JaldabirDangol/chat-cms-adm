@@ -19,6 +19,9 @@ scrolling banner when the team turns it on. Same conventions as [chat-v1.md](cha
   returns no wins and the website shows nothing. On but no wins: nothing is shown either.
 - The website shows the **20 newest** wins. Agents see up to 100 newest in the inbox (**Live**
   page) and can delete any of them (permanent). No editing: delete and add again.
+- **Customer app** (owner's request 2026-12-07): the same wins as a **list**, not a strip: a
+  "Live wins" choice next to Rules and Games, with the game's picture when the name matches a
+  website game. Same switch; hidden while off or empty.
 - **Who**: any agent (no admin roles yet, phase 5). Who added each win is stored for agents
   and never sent to the website.
 

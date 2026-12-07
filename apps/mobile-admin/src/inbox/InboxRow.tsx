@@ -147,7 +147,7 @@ export const InboxRow = memo(function InboxRow({
 							pointerEvents="none"
 							style={[StyleSheet.absoluteFill, styles.glow, glowStyle]}
 						/>
-						<View>
+						<View style={styles.avatar}>
 							<Avatar
 								name={c.customer.name}
 								uri={c.customer.avatarUrl}
@@ -302,6 +302,8 @@ const styles = StyleSheet.create({
 	},
 	badgeText: { ...text.caption, color: color.bg, fontSize: 12 },
 	assignee: { ...text.caption },
+	// As tall as the picture, not the row, so the dot sits on it.
+	avatar: { alignSelf: "flex-start" },
 	onlineDot: {
 		position: "absolute",
 		right: 0,

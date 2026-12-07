@@ -8,11 +8,14 @@ import {
 	chatRetentionChoices,
 	type Settings as SettingsData,
 } from "@lqz/chat-core/api/schemas";
+import {
+	retentionLabel,
+	shortensRetention,
+} from "@lqz/chat-core/chat/retention";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useEffect, useId, useRef, useState } from "react";
 import { inboxKeys } from "#/lib/inboxQueries";
-import { retentionLabel, shortensRetention } from "#/lib/retention";
 import { DevicesSection } from "./Devices";
 import { useInbox } from "./InboxProvider";
 
@@ -104,7 +107,8 @@ function LiveWinsSection({ current }: { current: SettingsData }) {
 						className="mt-2 max-w-[60ch] text-sm leading-relaxed text-ink-2"
 					>
 						Shows who won how much on which game in a scrolling banner on every
-						website page. Add and delete wins on the{" "}
+						website page, and as a list in the customer app. Add and delete wins
+						on the{" "}
 						<Link
 							to="/live"
 							search={(prev) => ({ view: prev.view ?? "all" })}

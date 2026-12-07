@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
 import { color, radius, space, text } from "../theme/tokens";
 import { Button } from "./Button";
+import { useKeyboardHeight } from "./useKeyboardHeight";
 
 /**
  * A blocking confirmation (destructive actions): title, what happens, cancel + confirm.
@@ -14,6 +15,7 @@ export function ConfirmDialog({
 	confirmLabel,
 	cancelLabel = "Cancel",
 	danger = true,
+	confirmDisabled = false,
 	busy = false,
 	error = null,
 	onConfirm,
@@ -25,11 +27,15 @@ export function ConfirmDialog({
 	confirmLabel: string;
 	cancelLabel?: string;
 	danger?: boolean;
+	/** Something in the dialog must be filled in first. */
+	confirmDisabled?: boolean;
 	busy?: boolean;
 	error?: string | null;
 	onConfirm: () => void;
 	onCancel: () => void;
 }) {
+	// Dialogs with a text field: stay in the part above the keyboard.
+	const keyboard = useKeyboardHeight();
 	const cancel = () => {
 		if (!busy) onCancel();
 	};
@@ -42,7 +48,7 @@ export function ConfirmDialog({
 			navigationBarTranslucent
 			onRequestClose={cancel}
 		>
-			<View style={styles.backdrop}>
+			<View style={[styles.backdrop, { paddingBottom: space[5] + keyboard }]}>
 				<Pressable
 					style={StyleSheet.absoluteFill}
 					onPress={cancel}
@@ -69,6 +75,7 @@ export function ConfirmDialog({
 						<Button
 							label={confirmLabel}
 							variant={danger ? "danger" : "primary"}
+							disabled={confirmDisabled}
 							busy={busy}
 							onPress={onConfirm}
 						/>

@@ -517,7 +517,7 @@ const styles = StyleSheet.create({
 	facts: {
 		flexDirection: "row",
 		flexWrap: "wrap",
-		gap: space[3],
+		columnGap: space[3],
 		marginTop: space[1],
 	},
 	grid: { flexDirection: "row", flexWrap: "wrap", gap: space[3] },

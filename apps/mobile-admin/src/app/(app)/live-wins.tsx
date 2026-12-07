@@ -105,9 +105,10 @@ function Banner() {
 		<View style={styles.section}>
 			<View style={styles.banner}>
 				<View style={styles.grow}>
-					<Text style={text.bodyStrong}>Show the banner</Text>
+					<Text style={text.bodyStrong}>Show live wins</Text>
 					<Text style={styles.muted}>
-						The newest 20 wins scroll across the website while this is on.
+						The newest 20 wins show on the website and in the customer app while
+						this is on.
 					</Text>
 				</View>
 				<Switch
@@ -119,7 +120,7 @@ function Banner() {
 					}}
 					trackColor={{ false: color.surface2, true: color.accent }}
 					thumbColor={color.ink}
-					accessibilityLabel="Show the live wins banner"
+					accessibilityLabel="Show live wins"
 				/>
 			</View>
 			{error ? (
@@ -318,7 +319,7 @@ function WinList({ wins }: { wins: readonly AgentLiveWin[] }) {
 				onCancel={() => setTarget(null)}
 			>
 				{target
-					? `${target.player} won ${target.amount} on ${target.game}. It leaves the website banner right away.`
+					? `${target.player} won ${target.amount} on ${target.game}. It leaves the website and the customer app.`
 					: ""}
 			</ConfirmDialog>
 		</View>

@@ -23,7 +23,12 @@ import {
 	text,
 	withAlpha,
 } from "@lqz/mobile-kit/theme";
-import { Button, ConfirmDialog, StateView } from "@lqz/mobile-kit/ui";
+import {
+	Button,
+	ConfirmDialog,
+	StateView,
+	useKeyboardHeight,
+} from "@lqz/mobile-kit/ui";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLocalSearchParams } from "expo-router";
 import { type ReactNode, useEffect, useState } from "react";
@@ -66,6 +71,8 @@ export default function CustomerSheet() {
 		enabled: Boolean(conv),
 	});
 	const online = useCustomerOnline(conv?.customer.id ?? "");
+	// Shorter list above the keyboard: Android then scrolls the focused field into view.
+	const keyboard = useKeyboardHeight();
 
 	if (!conv) {
 		return (
@@ -87,7 +94,7 @@ export default function CustomerSheet() {
 
 	return (
 		<ScrollView
-			style={styles.screen}
+			style={[styles.screen, { marginBottom: keyboard }]}
 			contentContainerStyle={styles.content}
 			keyboardShouldPersistTaps="handled"
 		>

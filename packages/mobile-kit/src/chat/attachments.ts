@@ -49,3 +49,14 @@ export function avatarSource(uri: string): {
 } {
 	return uri.startsWith("/") ? attachmentSource({ url: uri }) : { uri };
 }
+
+/** A file name that is safe on disk: no folders or control characters, extension kept. */
+export function safeFileName(name: string): string {
+	const clean = name
+		// biome-ignore lint/suspicious/noControlCharactersInRegex: that is what is removed
+		.replace(/[\u0000-\u001f\u007f/\\:*?"<>|%#]+/g, "_")
+		.replace(/^[.\s]+|\s+$/g, "");
+	if (clean.length <= 80) return clean || "file";
+	const ext = /\.[A-Za-z0-9]{1,8}$/.exec(clean)?.[0] ?? "";
+	return clean.slice(0, 80 - ext.length) + ext;
+}

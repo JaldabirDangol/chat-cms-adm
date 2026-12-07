@@ -9,6 +9,7 @@ import { deleteAccount, getMe, logout } from "@lqz/chat-core/api/endpoints";
 import type { User } from "@lqz/chat-core/api/schemas";
 import { outboxStorageKey } from "@lqz/chat-core/chat/outbox";
 import { chatKeys } from "@lqz/chat-core/chat/queries";
+import { clearOpenedFiles } from "@lqz/mobile-kit/chat";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
 	createContext,
@@ -105,6 +106,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 			setSessionToken(null);
 			void clearSession();
 			alerts.clearAll();
+			clearOpenedFiles();
 			// A message queued while signed in must not be sent by the next person to
 			// sign in on this phone; after a 401 it stays (stored per user) and is sent
 			// once the same person signs in again.

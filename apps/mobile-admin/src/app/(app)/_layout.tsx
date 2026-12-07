@@ -1,7 +1,7 @@
 /**
  * Signed-in area: one socket + outbox for everything (InboxProvider), the tabs, and the
  * screens pushed over them: a conversation, the customer panel (native sheet with
- * medium and large detents, plan §8.3b), live wins, settings and devices.
+ * medium and large detents, plan §8.3b), quiet players, live wins, settings and devices.
  */
 import { useAlertTap } from "@lqz/mobile-kit/alerts";
 import { color } from "@lqz/mobile-kit/theme";
@@ -40,6 +40,7 @@ export default function SignedInLayout() {
 						contentStyle: { backgroundColor: color.bg2 },
 					}}
 				/>
+				<Stack.Screen name="quiet" />
 				<Stack.Screen name="live-wins" />
 				<Stack.Screen name="settings" />
 				<Stack.Screen name="devices" />

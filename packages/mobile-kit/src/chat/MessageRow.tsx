@@ -21,12 +21,15 @@ import { pop, shakeSequence, springConfig } from "../motion/presets";
 import { useEntrance } from "../motion/useEntrance";
 import { useHaptics } from "../provider";
 import { color, MIN_TOUCH, space, text, withAlpha } from "../theme/tokens";
-import { fitImage, formatBytes } from "./attachments";
+import { fitImage } from "./attachments";
+import { FileCard } from "./FileCard";
 import { type BubblePosition, localStatusText, type ThreadRow } from "./rows";
 
 export type RowRenderers = {
 	renderAvatar: (m: Message) => ReactNode;
 	imageSource: (a: Attachment) => ImageSourcePropType;
+	/** A photo was tapped; `images` are all photos of its message. */
+	onOpenImage: (images: readonly Attachment[], a: Attachment) => void;
 	onRetry: (clientId: string) => void;
 	onDiscard: (clientId: string) => void;
 	/** The thread has been open a moment: new "Seen" marks pop, initial ones don't. */
@@ -92,6 +95,7 @@ function MessageBubble({
 	row,
 	renderAvatar,
 	imageSource,
+	onOpenImage,
 	onRetry,
 	onDiscard,
 	settled,
@@ -133,6 +137,7 @@ function MessageBubble({
 							items={m.attachments}
 							mine={mine}
 							imageSource={imageSource}
+							onOpenImage={onOpenImage}
 						/>
 					)}
 					{m.body.length > 0 && (
@@ -237,15 +242,18 @@ function SeenMark({ pop: animate }: { pop: boolean }) {
 	);
 }
 
-/** Images inline, other files as cards (opening them comes with the app screens). */
+/** Images inline (tap opens them full screen), other files as cards (tap opens them in another app). */
 function Attachments({
 	items,
 	mine,
 	imageSource,
+	onOpenImage,
 }: {
 	items: readonly Attachment[];
 	mine: boolean;
 	imageSource: (a: Attachment) => ImageSourcePropType;
+	/** A photo was tapped; `images` are all photos of its message. */
+	onOpenImage: (images: readonly Attachment[], a: Attachment) => void;
 }) {
 	const images = items.filter((a) => a.kind === "image");
 	const files = items.filter((a) => a.kind !== "image");
@@ -262,34 +270,24 @@ function Attachments({
 							images.length > 1 ? 150 : 260,
 						) ?? { width: 200, height: 200 };
 						return (
-							<Image
+							<PressableScale
 								key={a.id}
-								source={imageSource(a)}
-								style={[styles.image, box]}
-								accessibilityLabel={`Image ${a.name}`}
-								resizeMode="cover"
-							/>
+								onPress={() => onOpenImage(images, a)}
+								accessibilityRole="imagebutton"
+								accessibilityLabel={`Open image ${a.name}`}
+							>
+								<Image
+									source={imageSource(a)}
+									style={[styles.image, box]}
+									resizeMode="cover"
+								/>
+							</PressableScale>
 						);
 					})}
 				</View>
 			)}
 			{files.map((a) => (
-				<View
-					key={a.id}
-					style={styles.file}
-					accessible
-					accessibilityLabel={`File ${a.name}, ${formatBytes(a.size)}`}
-				>
-					<View style={styles.fileIcon}>
-						<View style={styles.fileGlyph} />
-					</View>
-					<View style={styles.fileText}>
-						<Text style={[text.body, styles.fileName]} numberOfLines={1}>
-							{a.name}
-						</Text>
-						<Text style={text.caption}>{formatBytes(a.size)}</Text>
-					</View>
-				</View>
+				<FileCard key={a.id} file={a} />
 			))}
 		</View>
 	);
@@ -367,34 +365,4 @@ const styles = StyleSheet.create({
 		borderColor: color.line,
 		backgroundColor: color.bg2,
 	},
-	file: {
-		flexDirection: "row",
-		alignItems: "center",
-		gap: space[3],
-		maxWidth: 288,
-		borderRadius: 14,
-		borderWidth: 1,
-		borderColor: color.line,
-		backgroundColor: color.surface,
-		paddingVertical: space[2],
-		paddingLeft: space[2],
-		paddingRight: space[3],
-	},
-	fileIcon: {
-		width: 40,
-		height: 40,
-		borderRadius: 10,
-		backgroundColor: color.bg2,
-		alignItems: "center",
-		justifyContent: "center",
-	},
-	fileGlyph: {
-		width: 14,
-		height: 18,
-		borderRadius: 2,
-		borderWidth: 1.5,
-		borderColor: color.ink2,
-	},
-	fileText: { flexShrink: 1, minWidth: 0 },
-	fileName: { fontSize: 14 },
 });

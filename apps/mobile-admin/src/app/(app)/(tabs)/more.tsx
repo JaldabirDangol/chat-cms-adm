@@ -1,4 +1,4 @@
-/** More (plan §7b): live wins, settings, signed-in devices, and signing out. */
+/** More (plan §7b): quiet players, live wins, settings, signed-in devices, and signing out. */
 import { Avatar } from "@lqz/mobile-kit/chat";
 import { color, MIN_TOUCH, space, text } from "@lqz/mobile-kit/theme";
 import { Button, ConfirmDialog } from "@lqz/mobile-kit/ui";
@@ -12,9 +12,14 @@ import { ScreenHeader } from "../../../ui/ScreenHeader";
 
 const LINKS: { href: Href; label: string; hint: string }[] = [
 	{
+		href: "/quiet",
+		label: "Quiet players",
+		hint: "Players who haven’t written for a while",
+	},
+	{
 		href: "/live-wins",
 		label: "Live wins",
-		hint: "Add wins, switch the banner on or off",
+		hint: "Add wins, switch them on or off",
 	},
 	{
 		href: "/settings",

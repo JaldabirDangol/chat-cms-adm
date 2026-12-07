@@ -1,7 +1,7 @@
+import { parseQuietDays } from "@lqz/chat-core/chat/quiet";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { z } from "zod";
 import { QuietPlayers } from "#/components/QuietPlayers";
-import { parseQuietDays } from "#/lib/quiet";
 
 const searchSchema = z.object({
 	days: z.coerce.number().optional().catch(undefined),

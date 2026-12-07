@@ -5,11 +5,10 @@
  */
 import { getGallery, listGalleryPhotos } from "@lqz/chat-core/api/endpoints";
 import { type GalleryPhoto, isWebUrl } from "@lqz/chat-core/api/schemas";
-import { useHaptics } from "@lqz/mobile-kit";
 import { attachmentSource } from "@lqz/mobile-kit/chat";
 import { PressableScale } from "@lqz/mobile-kit/motion";
-import { color, MIN_TOUCH, radius, space, text } from "@lqz/mobile-kit/theme";
-import { StateView } from "@lqz/mobile-kit/ui";
+import { color, radius, space, text } from "@lqz/mobile-kit/theme";
+import { PhotoPager, StateView } from "@lqz/mobile-kit/ui";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { Image } from "expo-image";
 import { useMemo, useState } from "react";
@@ -17,7 +16,6 @@ import {
 	ActivityIndicator,
 	FlatList,
 	Linking,
-	Modal,
 	RefreshControl,
 	ScrollView,
 	StyleSheet,
@@ -25,7 +23,6 @@ import {
 	useWindowDimensions,
 	View,
 } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useSite } from "../../content/useContent";
 import { Chips } from "../../ui/Chips";
 import { ScreenHeader } from "../../ui/ScreenHeader";
@@ -89,6 +86,7 @@ export default function GalleryScreen() {
 					<PhotoGrid
 						key={active?.id ?? ALL}
 						categoryId={active?.id ?? null}
+						total={active?.photoCount ?? total}
 						onRefreshCategories={() => void categories.refetch()}
 					/>
 				</>
@@ -99,9 +97,11 @@ export default function GalleryScreen() {
 
 function PhotoGrid({
 	categoryId,
+	total,
 	onRefreshCategories,
 }: {
 	categoryId: string | null;
+	total: number;
 	onRefreshCategories: () => void;
 }) {
 	const { width } = useWindowDimensions();
@@ -122,7 +122,12 @@ function PhotoGrid({
 		() => photos.data?.pages.flatMap((p) => p.photos) ?? [],
 		[photos.data],
 	);
-	const [open, setOpen] = useState<GalleryPhoto | null>(null);
+	const [openId, setOpenId] = useState<string | null>(null);
+	const loadMore = () => {
+		if (photos.hasNextPage && !photos.isFetchingNextPage) {
+			void photos.fetchNextPage();
+		}
+	};
 	const [refreshing, setRefreshing] = useState(false);
 
 	if (photos.isPending)
@@ -147,7 +152,7 @@ function PhotoGrid({
 				contentContainerStyle={[styles.grid, { gap }]}
 				renderItem={({ item }) => (
 					<PressableScale
-						onPress={() => setOpen(item)}
+						onPress={() => setOpenId(item.id)}
 						accessibilityRole="imagebutton"
 						accessibilityLabel={item.caption ?? "Photo"}
 						style={{ width: size, height: size }}
@@ -161,11 +166,7 @@ function PhotoGrid({
 						/>
 					</PressableScale>
 				)}
-				onEndReached={() => {
-					if (photos.hasNextPage && !photos.isFetchingNextPage) {
-						void photos.fetchNextPage();
-					}
-				}}
+				onEndReached={loadMore}
 				onEndReachedThreshold={0.6}
 				refreshControl={
 					<RefreshControl
@@ -195,74 +196,46 @@ function PhotoGrid({
 					) : undefined
 				}
 			/>
-			<PhotoViewer photo={open} onClose={() => setOpen(null)} />
+			<PhotoPager
+				photos={items}
+				openId={openId}
+				onClose={() => setOpenId(null)}
+				total={total}
+				onNearEnd={loadMore}
+				renderPhoto={(p) => (
+					<Image
+						source={attachmentSource(p)}
+						style={styles.full}
+						contentFit="contain"
+						transition={200}
+						accessibilityLabel={p.caption ?? "Photo"}
+					/>
+				)}
+				renderInfo={photoInfo}
+			/>
 		</>
 	);
 }
 
-/** Full-screen photo with its caption and link. Back or "Close" dismisses it. */
-function PhotoViewer({
-	photo,
-	onClose,
-}: {
-	photo: GalleryPhoto | null;
-	onClose: () => void;
-}) {
-	const insets = useSafeAreaInsets();
-	const haptics = useHaptics();
-	const close = () => {
-		haptics.play("dismiss");
-		onClose();
-	};
-	const link = photo?.link && isWebUrl(photo.link.url) ? photo.link : null;
+/** Caption and link under the open photo, or null. */
+function photoInfo(photo: GalleryPhoto) {
+	const link = photo.link && isWebUrl(photo.link.url) ? photo.link : null;
+	if (!photo.caption && !link) return null;
 	return (
-		<Modal
-			visible={photo !== null}
-			animationType="fade"
-			transparent
-			statusBarTranslucent
-			navigationBarTranslucent
-			onRequestClose={close}
-		>
-			<View style={styles.viewer}>
-				{photo ? (
-					<>
-						<Image
-							source={attachmentSource(photo)}
-							style={styles.full}
-							contentFit="contain"
-							transition={200}
-							accessibilityLabel={photo.caption ?? "Photo"}
-						/>
-						<ScrollView
-							style={[styles.info, { paddingBottom: insets.bottom + space[3] }]}
-							contentContainerStyle={styles.infoContent}
-						>
-							{photo.caption ? (
-								<Text style={styles.caption}>{photo.caption}</Text>
-							) : null}
-							{link ? (
-								<Text
-									style={styles.link}
-									accessibilityRole="link"
-									onPress={() => void Linking.openURL(link.url)}
-								>
-									{link.text} ↗
-								</Text>
-							) : null}
-						</ScrollView>
-					</>
-				) : null}
-				<PressableScale
-					style={[styles.close, { top: insets.top + space[2] }]}
-					onPress={close}
-					accessibilityRole="button"
-					accessibilityLabel="Close photo"
+		<ScrollView style={styles.info} contentContainerStyle={styles.infoContent}>
+			{photo.caption ? (
+				<Text style={styles.caption}>{photo.caption}</Text>
+			) : null}
+			{link ? (
+				<Text
+					style={styles.link}
+					accessibilityRole="link"
+					onPress={() => void Linking.openURL(link.url)}
 				>
-					<Text style={styles.closeText}>Close</Text>
-				</PressableScale>
-			</View>
-		</Modal>
+					{link.text} ↗
+				</Text>
+			) : null}
+		</ScrollView>
 	);
 }
 
@@ -277,9 +250,8 @@ const styles = StyleSheet.create({
 		textAlign: "center",
 		padding: space[4],
 	},
-	viewer: { flex: 1, backgroundColor: "rgba(8, 5, 12, 0.97)" },
 	full: { flex: 1 },
-	info: { flexGrow: 0, maxHeight: "35%" },
+	info: { flexGrow: 0, maxHeight: 240 },
 	infoContent: {
 		paddingHorizontal: space[5],
 		paddingTop: space[3],
@@ -287,16 +259,4 @@ const styles = StyleSheet.create({
 	},
 	caption: { ...text.body },
 	link: { ...text.bodyStrong, color: color.accent2 },
-	close: {
-		position: "absolute",
-		right: space[3],
-		minHeight: MIN_TOUCH,
-		paddingHorizontal: space[4],
-		borderRadius: radius.full,
-		justifyContent: "center",
-		backgroundColor: "rgba(20, 14, 29, 0.8)",
-		borderWidth: 1,
-		borderColor: color.lineStrong,
-	},
-	closeText: { ...text.bodyStrong },
 });

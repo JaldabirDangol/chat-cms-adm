@@ -9,6 +9,7 @@ import { getMe, logout } from "@lqz/chat-core/api/endpoints";
 import type { User } from "@lqz/chat-core/api/schemas";
 import { outboxStorageKey } from "@lqz/chat-core/chat/outbox";
 import { chatKeys } from "@lqz/chat-core/chat/queries";
+import { clearOpenedFiles } from "@lqz/mobile-kit/chat";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
 	createContext,
@@ -101,6 +102,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 			setSessionToken(null);
 			void clearSession();
 			alerts.clearAll();
+			clearOpenedFiles();
 			// Replies queued on this phone are not sent by whoever signs in next; after a
 			// 401 they stay (stored per user) for the same login.
 			if (userId && reason !== "expired") {

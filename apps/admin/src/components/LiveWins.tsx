@@ -50,7 +50,8 @@ export function LiveWins() {
 					</h1>
 					<p className="mt-2 max-w-[60ch] text-sm text-ink-2">
 						Who won how much on which game. The newest 20 scroll in a banner
-						across the website while the banner is on.
+						across the website, and show in the customer app, while the banner
+						is on.
 					</p>
 					{settings.data && (
 						<p className="mt-3 flex flex-wrap items-center gap-2 text-sm">
@@ -291,7 +292,7 @@ function WinList({ wins }: { wins: AgentLiveWin[] }) {
 				{target && (
 					<>
 						{target.player} won {target.amount} on {target.game}. It leaves the
-						website banner right away.
+						website and the customer app.
 					</>
 				)}
 			</ConfirmDialog>

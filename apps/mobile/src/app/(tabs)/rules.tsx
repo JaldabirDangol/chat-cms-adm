@@ -1,12 +1,13 @@
 /**
  * Rules & Games (plan §7) from the website's CMS JSON (docs/api/cms-v1.md): rules as chips
- * with one open rule (the website's model), games as a grid of circles. Every text is the
+ * with one open rule (the website's model), games as a grid of circles with the website's
+ * gold ring, and the team's live wins while they are switched on. Every text is the
  * team's; when the CMS can't be reached the screen says so and offers a retry.
  */
 import { useEntrance } from "@lqz/mobile-kit/motion";
 import { color, radius, space, text } from "@lqz/mobile-kit/theme";
 import { StateView } from "@lqz/mobile-kit/ui";
-import { Image } from "expo-image";
+import { useIsFocused } from "expo-router";
 import { useState } from "react";
 import {
 	FlatList,
@@ -18,6 +19,8 @@ import {
 	View,
 } from "react-native";
 import Animated from "react-native-reanimated";
+import { GameCircle, useRingClock } from "../../content/GameCircle";
+import { LiveWinsList, useLiveWins } from "../../content/LiveWins";
 import { useGames, useRules, useSite } from "../../content/useContent";
 import {
 	ContentUnavailableError,
@@ -27,7 +30,7 @@ import {
 import { Chips } from "../../ui/Chips";
 import { ScreenHeader } from "../../ui/ScreenHeader";
 
-type Tab = "rules" | "games";
+type Tab = "rules" | "games" | "wins";
 
 function unavailableMessage(error: unknown): string {
 	return error instanceof ContentUnavailableError && error.reason === "network"
@@ -39,22 +42,35 @@ export default function RulesScreen() {
 	const site = useSite();
 	const [tab, setTab] = useState<Tab>("rules");
 	const labels = site.site?.rules;
+	const live = useLiveWins(useIsFocused());
+	// Switched off, or no wins: the choice is not there (as the website's strip).
+	const hasWins = live.wins.length > 0;
+	const shown = tab === "wins" && !hasWins ? "rules" : tab;
 	return (
 		<View style={styles.screen}>
 			<ScreenHeader
 				title={labels?.heading ?? "Rules"}
 				subtitle={labels?.lead}
 			/>
-			<Chips
-				label="Rules or games"
-				items={[
-					{ key: "rules", label: labels?.rulesTab ?? "Rules" },
-					{ key: "games", label: labels?.gamesTab ?? "Games" },
-				]}
-				selected={tab}
-				onSelect={(k) => setTab(k as Tab)}
-			/>
-			{tab === "rules" ? (
+			<View style={styles.tabs}>
+				<Chips
+					label="Rules, games or live wins"
+					items={[
+						{ key: "rules", label: labels?.rulesTab ?? "Rules" },
+						{ key: "games", label: labels?.gamesTab ?? "Games" },
+						...(hasWins ? [{ key: "wins", label: "Live wins" }] : []),
+					]}
+					selected={shown}
+					onSelect={(k) => setTab(k as Tab)}
+				/>
+			</View>
+			{shown === "wins" ? (
+				<LiveWinsList
+					wins={live.wins}
+					updatedAt={live.updatedAt}
+					onRefresh={live.refetch}
+				/>
+			) : shown === "rules" ? (
 				<RulesView empty={labels?.empty ?? null} />
 			) : (
 				<GamesView empty={labels?.gamesEmpty ?? null} />
@@ -142,6 +158,7 @@ function RuleCard({ rule }: { rule: Rule }) {
 
 function GamesView({ empty }: { empty: string | null }) {
 	const games = useGames();
+	const clock = useRingClock(useIsFocused());
 	const { width } = useWindowDimensions();
 	const columns = width >= 700 ? 4 : 3;
 	const cell = Math.floor(
@@ -193,24 +210,8 @@ function GamesView({ empty }: { empty: string | null }) {
 					}}
 				/>
 			}
-			renderItem={({ item }) => (
-				<View style={[styles.game, { width: cell }]} accessible>
-					<Image
-						source={{ uri: item.image.url }}
-						style={[styles.gameImage, { width: cell, height: cell }]}
-						contentFit="cover"
-						transition={200}
-						accessibilityLabel={item.image.alt || item.name}
-					/>
-					<Text style={styles.gameName} numberOfLines={2}>
-						{item.name}
-					</Text>
-					{item.summary ? (
-						<Text style={text.caption} numberOfLines={3}>
-							{item.summary}
-						</Text>
-					) : null}
-				</View>
+			renderItem={({ item, index }) => (
+				<GameCircle game={item} index={index} size={cell} clock={clock} />
 			)}
 		/>
 	);
@@ -230,12 +231,8 @@ const styles = StyleSheet.create({
 	},
 	paragraph: { ...text.body, color: color.ink },
 	games: { padding: space[4], gap: space[5] },
-	game: { alignItems: "center", gap: space[2] },
-	gameImage: {
-		borderRadius: radius.full,
-		borderWidth: 2,
-		borderColor: color.accentDeep,
-		backgroundColor: color.surface,
+	tabs: {
+		borderBottomWidth: StyleSheet.hairlineWidth,
+		borderBottomColor: color.line,
 	},
-	gameName: { ...text.bodyStrong, fontSize: 14, textAlign: "center" },
 });

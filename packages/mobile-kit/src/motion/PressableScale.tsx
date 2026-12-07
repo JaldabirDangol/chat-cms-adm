@@ -3,6 +3,7 @@ import {
 	Pressable,
 	type PressableProps,
 	type StyleProp,
+	StyleSheet,
 	type ViewStyle,
 } from "react-native";
 import Animated, {
@@ -38,8 +39,11 @@ export function PressableScale({
 }: Props) {
 	const pressed = useSharedValue(0);
 	const reduced = useReducedMotion();
+	// The animated style wins over `style`: start from its opacity (disabled buttons fade).
+	const flat = StyleSheet.flatten(style)?.opacity;
+	const base = typeof flat === "number" ? flat : 1;
 	const animated = useAnimatedStyle(() => ({
-		opacity: 1 - (1 - press.opacity) * pressed.value,
+		opacity: base * (1 - (1 - press.opacity) * pressed.value),
 		transform: [{ scale: reduced ? 1 : 1 - (1 - scaleTo) * pressed.value }],
 	}));
 	const to = (v: number) =>

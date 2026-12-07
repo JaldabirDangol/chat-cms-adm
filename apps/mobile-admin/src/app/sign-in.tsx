@@ -14,7 +14,6 @@ import { useQuery } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import {
 	KeyboardAvoidingView,
-	Platform,
 	ScrollView,
 	StyleSheet,
 	Text,
@@ -78,10 +77,7 @@ export default function SignInScreen() {
 	const showDev = __DEV__ && config.data?.devLogin === true;
 
 	return (
-		<KeyboardAvoidingView
-			style={styles.screen}
-			behavior={Platform.OS === "ios" ? "padding" : undefined}
-		>
+		<KeyboardAvoidingView style={styles.screen} behavior="padding">
 			<ScrollView
 				contentContainerStyle={[
 					styles.content,

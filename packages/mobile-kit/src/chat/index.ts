@@ -7,5 +7,6 @@ export {
 	type ComposerProps,
 } from "./Composer";
 export * from "./composerState";
+export { clearOpenedFiles } from "./openFile";
 export * from "./rows";
 export { TypingDots } from "./TypingDots";
