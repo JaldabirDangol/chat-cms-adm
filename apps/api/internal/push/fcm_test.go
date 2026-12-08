@@ -1,6 +1,8 @@
 package push
 
 import (
+	"lqz/api/internal/db/sqlc"
+
 	"context"
 	"crypto"
 	"crypto/rand"
@@ -180,5 +182,25 @@ func TestPreview(t *testing.T) {
 func TestBackoff(t *testing.T) {
 	if backoff(1) != 5*time.Second || backoff(2) != 20*time.Second || backoff(20) != maxBackoff {
 		t.Errorf("backoff: %v %v %v", backoff(1), backoff(2), backoff(20))
+	}
+}
+
+func TestSummary(t *testing.T) {
+	row := func(body string, files, images, total int32) sqlc.ListPushUnreadRow {
+		return sqlc.ListPushUnreadRow{Body: body, Files: files, Images: images, Total: total}
+	}
+	// One unread: the name and the message, as before.
+	if title, body := summary("Ana", []sqlc.ListPushUnreadRow{row("hi", 0, 0, 1)}); title != "Ana" || body != "hi" {
+		t.Errorf("one: %q %q", title, body)
+	}
+	// Several: oldest first, the count in the title. Rows come newest first.
+	title, body := summary("Ana", []sqlc.ListPushUnreadRow{row("third", 0, 0, 3), row("", 1, 1, 3), row("first", 0, 0, 3)})
+	if title != "Ana · 3 new messages" || body != "first\nSent a photo\nthird" {
+		t.Errorf("three: %q %q", title, body)
+	}
+	// More than fit: a line for the rest.
+	rows := []sqlc.ListPushUnreadRow{row("9", 0, 0, 9), row("8", 0, 0, 9)}
+	if title, body := summary("Ana", rows); title != "Ana · 9 new messages" || body != "+7 earlier messages\n8\n9" {
+		t.Errorf("nine: %q %q", title, body)
 	}
 }

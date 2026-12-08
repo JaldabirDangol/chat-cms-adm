@@ -4,6 +4,7 @@
  * previous period, right now (waiting + longest wait, unread, unassigned), people per
  * day, busiest hours, first reply time, team this week. Polls every 60 s while the tab
  * is open; figures count up once on first open, bars grow from the baseline.
+ * A switch under the header shows website Visitors instead (src/dashboard/Visitors.tsx).
  */
 import { isApiError } from "@lqz/chat-core/api/client";
 import type { Stats, StatsPeriod } from "@lqz/chat-core/api/schemas";
@@ -12,13 +13,7 @@ import { color, radius, space, text } from "@lqz/mobile-kit/theme";
 import { StateView } from "@lqz/mobile-kit/ui";
 import { useQuery } from "@tanstack/react-query";
 import { useFocusEffect } from "expo-router";
-import {
-	type ReactNode,
-	useCallback,
-	useEffect,
-	useRef,
-	useState,
-} from "react";
+import { useCallback, useState } from "react";
 import {
 	RefreshControl,
 	ScrollView,
@@ -26,13 +21,8 @@ import {
 	Text,
 	View,
 } from "react-native";
-import Animated, {
-	useAnimatedStyle,
-	useReducedMotion,
-	useSharedValue,
-	withDelay,
-	withTiming,
-} from "react-native-reanimated";
+import { Bars, CountUp, num, Section } from "../../../dashboard/parts";
+import { VisitorsView } from "../../../dashboard/Visitors";
 import { useInbox } from "../../../inbox/InboxProvider";
 import { countsQuery, statsQuery } from "../../../inbox/inboxQueries";
 import {
@@ -44,8 +34,13 @@ import {
 	peakIndex,
 } from "../../../lib/stats";
 import { ScreenHeader } from "../../../ui/ScreenHeader";
+import { TopTabs } from "../../../ui/TopTabs";
 
-const num = (n: number) => n.toLocaleString();
+const VIEWS = [
+	{ key: "chats", label: "Chats" },
+	{ key: "visitors", label: "Visitors" },
+] as const;
+type DashboardView = (typeof VIEWS)[number]["key"];
 const dayFmt = new Intl.DateTimeFormat(undefined, {
 	weekday: "short",
 	day: "numeric",
@@ -56,6 +51,7 @@ export default function DashboardScreen() {
 	const { user } = useInbox();
 	const [tz] = useState(browserTimeZone);
 	const [focused, setFocused] = useState(true);
+	const [view, setView] = useState<DashboardView>("chats");
 	useFocusEffect(
 		useCallback(() => {
 			setFocused(true);
@@ -64,7 +60,7 @@ export default function DashboardScreen() {
 	);
 	const stats = useQuery({
 		...statsQuery(user.id, tz),
-		refetchInterval: focused ? 60_000 : false,
+		refetchInterval: focused && view === "chats" ? 60_000 : false,
 	});
 	const counts = useQuery(countsQuery(user.id));
 	const haptics = useHaptics();
@@ -85,12 +81,22 @@ export default function DashboardScreen() {
 			<ScreenHeader
 				title="Dashboard"
 				subtitle={
-					stats.data
+					view === "chats" && stats.data
 						? `Updated ${new Date(stats.data.generatedAt).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" })}`
-						: null
+						: view === "visitors"
+							? "Website visits"
+							: null
 				}
 			/>
-			{stats.data ? (
+			<TopTabs
+				items={VIEWS}
+				selected={view}
+				onSelect={setView}
+				label="Numbers to show"
+			/>
+			{view === "visitors" ? (
+				<VisitorsView tz={tz} polling={focused} />
+			) : stats.data ? (
 				<ScrollView
 					contentContainerStyle={styles.content}
 					refreshControl={
@@ -262,33 +268,6 @@ function Body({
 	);
 }
 
-/** Figures count up once (first open), never on the 60 s refresh. */
-const counted = new Set<string>();
-function CountUp({ id, value }: { id: string; value: number }) {
-	const reduced = useReducedMotion();
-	const first = useRef(!counted.has(id) && !reduced);
-	const [shown, setShown] = useState(first.current ? 0 : value);
-	useEffect(() => {
-		if (!first.current) {
-			setShown(value);
-			return;
-		}
-		first.current = false;
-		counted.add(id);
-		const start = Date.now();
-		let frame = 0;
-		const step = () => {
-			const t = Math.min(1, (Date.now() - start) / 600);
-			const eased = 1 - (1 - t) ** 4;
-			setShown(Math.round(value * eased));
-			if (t < 1) frame = requestAnimationFrame(step);
-		};
-		frame = requestAnimationFrame(step);
-		return () => cancelAnimationFrame(frame);
-	}, [id, value]);
-	return <>{num(shown)}</>;
-}
-
 function Period({
 	title,
 	period,
@@ -370,72 +349,6 @@ function NowCell({
 	);
 }
 
-const CHART_HEIGHT = 120;
-
-function Bars({
-	values,
-	label,
-	highlightLast = false,
-	highlight = null,
-}: {
-	values: number[];
-	label: string;
-	highlightLast?: boolean;
-	highlight?: number | null;
-}) {
-	const max = Math.max(1, ...values);
-	return (
-		<View
-			style={styles.chart}
-			accessible
-			accessibilityRole="image"
-			accessibilityLabel={label}
-		>
-			{values.map((v, i) => (
-				<Bar
-					// biome-ignore lint/suspicious/noArrayIndexKey: fixed-length series
-					key={i}
-					index={i}
-					fraction={v / max}
-					strong={(highlightLast && i === values.length - 1) || i === highlight}
-				/>
-			))}
-		</View>
-	);
-}
-
-function Bar({
-	index,
-	fraction,
-	strong,
-}: {
-	index: number;
-	fraction: number;
-	strong: boolean;
-}) {
-	const reduced = useReducedMotion();
-	const grow = useSharedValue(reduced ? 1 : 0);
-	useEffect(() => {
-		if (reduced) return;
-		grow.value = withDelay(index * 20, withTiming(1, { duration: 240 }));
-	}, [grow, index, reduced]);
-	const style = useAnimatedStyle(() => ({
-		transform: [{ scaleY: grow.value }],
-	}));
-	return (
-		<View style={styles.barSlot}>
-			<Animated.View
-				style={[
-					styles.bar,
-					{ height: Math.max(2, Math.round(fraction * CHART_HEIGHT)) },
-					strong && styles.barStrong,
-					style,
-				]}
-			/>
-		</View>
-	);
-}
-
 function HourlyChart({ hourly }: { hourly: number[] }) {
 	const peak = peakIndex(hourly);
 	return (
@@ -463,37 +376,9 @@ function HourlyChart({ hourly }: { hourly: number[] }) {
 	);
 }
 
-function Section({
-	title,
-	note,
-	children,
-}: {
-	title: string;
-	note?: string;
-	children: ReactNode;
-}) {
-	return (
-		<View style={styles.section}>
-			<View style={styles.sectionHead}>
-				<Text
-					style={[text.title, styles.sectionTitle]}
-					accessibilityRole="header"
-				>
-					{title}
-				</Text>
-				{note ? <Text style={text.caption}>{note}</Text> : null}
-			</View>
-			{children}
-		</View>
-	);
-}
-
 const styles = StyleSheet.create({
 	screen: { flex: 1, backgroundColor: color.bg },
 	content: { padding: space[4], gap: space[6], paddingBottom: space[10] },
-	section: { gap: space[3] },
-	sectionHead: { gap: 2 },
-	sectionTitle: { fontSize: 18, lineHeight: 24 },
 	muted: { ...text.body, fontSize: 14, color: color.ink2 },
 	two: { flexDirection: "row", gap: space[3] },
 	grow: { flex: 1 },
@@ -524,22 +409,6 @@ const styles = StyleSheet.create({
 	cell: { flexBasis: "46%", flexGrow: 1 },
 	cellHead: { flexDirection: "row", alignItems: "center", gap: space[1] },
 	dot: { width: 8, height: 8, borderRadius: 4 },
-	chart: {
-		height: CHART_HEIGHT,
-		flexDirection: "row",
-		alignItems: "flex-end",
-		gap: 2,
-		borderBottomWidth: 1,
-		borderBottomColor: color.lineStrong,
-	},
-	barSlot: { flex: 1, justifyContent: "flex-end" },
-	bar: {
-		borderTopLeftRadius: 2,
-		borderTopRightRadius: 2,
-		backgroundColor: color.violet,
-		transformOrigin: "bottom",
-	},
-	barStrong: { backgroundColor: color.accent },
 	axis: { flexDirection: "row", justifyContent: "space-between" },
 	replyRow: {
 		flexDirection: "row",

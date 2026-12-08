@@ -202,3 +202,20 @@ type User struct {
 	AvatarFileID      *string
 	AvatarContentType *string
 }
+
+type VaultNote struct {
+	ID        string
+	Title     string
+	Body      string
+	CreatedAt time.Time
+	UpdatedAt time.Time
+	CreatedBy *string
+	UpdatedBy *string
+}
+
+type VaultPin struct {
+	ID        bool
+	PinHash   string
+	UpdatedAt time.Time
+	UpdatedBy *string
+}

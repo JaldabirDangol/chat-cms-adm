@@ -129,7 +129,8 @@ func TestPushDelivery(t *testing.T) {
 	agent.phone("team1", true)
 	team2 := agent.phone("team2", false)
 
-	// A burst from a customer: one push per team phone, newest text, not to any customer.
+	// A burst from a customer: one push per team phone listing both messages (Messenger style),
+	// not to any customer.
 	ana.send(customerMsgs, "first")
 	ana.send(customerMsgs, "second")
 	if n := e.deliver(0); n != 0 {
@@ -139,8 +140,8 @@ func TestPushDelivery(t *testing.T) {
 	conv := ana.conversation().ID
 	got := f.take()
 	want := []push.Notification{
-		{Token: "team1", Title: "Ana", Body: "second", ConversationID: conv, Sound: true},
-		{Token: "team2", Title: "Ana", Body: "second", ConversationID: conv, Sound: false},
+		{Token: "team1", Title: "Ana · 2 new messages", Body: "first\nsecond", ConversationID: conv, Sound: true},
+		{Token: "team2", Title: "Ana · 2 new messages", Body: "first\nsecond", ConversationID: conv, Sound: false},
 	}
 	if !slices.Equal(got, want) {
 		t.Fatalf("customer burst: %+v", got)

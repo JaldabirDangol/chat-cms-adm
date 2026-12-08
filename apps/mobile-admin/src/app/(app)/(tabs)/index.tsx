@@ -67,6 +67,7 @@ import {
 	VIEW_LABELS,
 } from "../../../lib/inboxRow";
 import { ScreenHeader } from "../../../ui/ScreenHeader";
+import { VaultPinDialog } from "../../../vault/VaultPinDialog";
 
 export default function InboxScreen() {
 	const { user, realtime, typing, fresh } = useInbox();
@@ -79,6 +80,8 @@ export default function InboxScreen() {
 	const [q, setQ] = useState("");
 	const [actionError, setActionError] = useState<string | null>(null);
 	const [refreshing, setRefreshing] = useState(false);
+	// Hidden vault: hold the title for 3 seconds (docs/api/vault-v1.md).
+	const [vaultPin, setVaultPin] = useState(false);
 	useEffect(() => {
 		const t = setTimeout(() => setQ(search.trim()), 300);
 		return () => clearTimeout(t);
@@ -176,6 +179,10 @@ export default function InboxScreen() {
 		<View style={styles.screen}>
 			<ScreenHeader
 				title="Inbox"
+				onTitleHold={() => {
+					haptics.play("threshold");
+					setVaultPin(true);
+				}}
 				subtitle={
 					realtime.state === "online"
 						? "Live"
@@ -349,6 +356,15 @@ export default function InboxScreen() {
 					) : null}
 				</View>
 			)}
+			<VaultPinDialog
+				open={vaultPin}
+				mode="open"
+				onUnlocked={() => {
+					setVaultPin(false);
+					router.push("/vault");
+				}}
+				onClose={() => setVaultPin(false)}
+			/>
 		</View>
 	);
 }

@@ -2,7 +2,7 @@
 
 **Read this first when resuming work.** Update it at the end of every working session.
 
-_Last updated: 2026-12-07_
+_Last updated: 2026-12-08_
 
 ## Where we are
 
@@ -50,6 +50,36 @@ Current focus (owner's request): **the website**.
 - `mobile` was merged into **`master`** (fast-forward): master has the website, inbox, both apps
   and the full API. Work on `master`; `mobile` is kept but not needed.
 
+## Changed 2026-12-08 — team app: Visitors on the Dashboard, hidden vault (owner's request)
+
+- **Visitors** (team app): the Dashboard tab has a **Chats | Visitors** switch at the top
+  (owner's choice: rather than a row in More). Same numbers as the web inbox's Visitors page,
+  7 / 30 / 90 days, pull to refresh, 60 s polling while shown. No API change. Two different
+  controls so the levels aren't confused (owner's request): **Chats | Visitors** are page tabs
+  joined to the header (gold text + underline, `ui/TopTabs.tsx`); the period is a small grey
+  "Last [7|30|90] days" picker inside Visitors (`ui/PeriodPicker.tsx`). The visitors helpers
+  (`countryName`, `deviceName`, `share`) moved from the admin to `@lqz/chat-core/chat/visitors`;
+  the Dashboard's chart pieces moved to `apps/mobile-admin/src/dashboard/parts.tsx`.
+- **Vault** (team app, contract [vault-v1](api/vault-v1.md), migration **0021**, package `vault`):
+  hold the **Inbox** title for 3 seconds → PIN dialog → shared team notes. Owner's choices: shared
+  with the team on the server (not this phone only), its own PIN (not the phone's lock), the Inbox
+  title as the trigger. The first agent to open it creates the PIN; **PIN** in the vault's header
+  changes it. Leaving the screen or the app going to the background locks it.
+  - Not encryption: the PIN hides the notes, the database holds them as text. The owner asked
+    for no warning about this on the vault screen.
+  - Forgotten PIN: only the reset in [OPERATIONS.md](OPERATIONS.md) "Vault PIN", which deletes
+    every note. No reset in the app (any agent could otherwise wipe notes they can't read).
+  - Not in the web inbox; not in Export.
+- Tests: Go `server/vault_test.go` (agents only, PIN format, first PIN, stored as a hash, notes
+  CRUD + limits, token per session, lock, change PIN ends other tokens, sign-out, 5 wrong PINs →
+  429 with Retry-After, token expiry); chat-core `api/vault.test.ts`; team app
+  `vault/vaultToken.test.ts`. Go vet + all Go tests, chat-core, admin (tests, typecheck, lint,
+  build), team app (tests, typecheck, lint), customer app typecheck: pass.
+- **Restart the API** after pulling (migration 0021). The team app needs no rebuild (no new
+  native modules).
+- **Not checked:** either screen on an emulator or the phone (the 3-second hold, the PIN
+  keyboard, the 90-day chart's width). Run the team app and try both before relying on them.
+
 ## Changed 2026-12-07 — message quiet players, Export page (owner's request)
 
 - **Quiet players → reach out** (web inbox and team app): tick players quiet for **15+ days**,
@@ -68,6 +98,11 @@ Current focus (owner's request): **the website**.
   admin build OK.
 - Write first, pick later: **Write message / Write email** is available as soon as a channel is
   chosen; the draft stays while players are ticked (owner's request).
+- **Push, Messenger style** (owner's request): one notification per chat listing every unread
+  message (newest 6, oldest first, "+N earlier messages" above), title "Ana · 3 new messages";
+  it updates in place. API only (`push.ListPushUnread`, [push-v1](api/push-v1.md)); no app rebuild.
+  Push confirmed working on the real phone with the team app (Firebase project set up, team app only
+  so far; the customer app still needs `com.lqz.customer` added in Firebase).
 - Dev test data: `make -C apps/api seed-quiet` adds 8 fake `@quiet.example.com` customers, quiet
   3–95 days (`apps/api/scripts/seed-quiet-players.sql`; removal command in the file).
 - **Restart the API** after pulling (migration 0020). The team app needs no rebuild

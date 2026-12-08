@@ -22,3 +22,6 @@ Shared logic tests reused; device tests on iOS and Android; push delivery.
   fixed, checked and is still open: `docs/STATUS.md`.
 - 2026-12-07: files in a chat open; live wins list (customer app); quiet players and the chat
   history limit (team app); player pictures in live wins, note in the chat header, rules as cards.
+- 2026-12-08: team app: Dashboard has a **Chats | Visitors** switch (the web inbox's Visitors
+  page); a hidden **vault** of team notes behind its own PIN, opened by holding the Inbox title
+  for 3 seconds ([api/vault-v1.md](../api/vault-v1.md)). Not yet checked on an emulator or phone.

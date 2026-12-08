@@ -1,6 +1,6 @@
 /** CSV files for the Export page (docs/api/export-v1.md). */
 import type { Stats, VisitorStats } from "@lqz/chat-core/api/schemas";
-import { countryName, deviceName } from "./visitors";
+import { countryName, deviceName } from "@lqz/chat-core/chat/visitors";
 
 type Cell = string | number | null;
 

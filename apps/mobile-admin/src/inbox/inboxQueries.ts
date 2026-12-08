@@ -8,13 +8,18 @@ import {
 	getGallery,
 	getInboxCounts,
 	getStats,
+	getVisitorStats,
 	listAgents,
 	listGalleryPhotos,
 	listInbox,
 	listOnlineCustomers,
 } from "@lqz/chat-core/api/endpoints";
-import type { InboxView } from "@lqz/chat-core/api/schemas";
-import { infiniteQueryOptions, queryOptions } from "@tanstack/react-query";
+import type { InboxView, VisitorPeriod } from "@lqz/chat-core/api/schemas";
+import {
+	infiniteQueryOptions,
+	keepPreviousData,
+	queryOptions,
+} from "@tanstack/react-query";
 
 /** All agent-side caches live under ["inbox", agentId] so sign-out drops them at once. */
 export const inboxKeys = {
@@ -33,6 +38,8 @@ export const inboxKeys = {
 		["inbox", uid, "customer", customerId] as const,
 	agents: (uid: string) => ["inbox", uid, "agents"] as const,
 	stats: (uid: string, tz: string) => ["inbox", uid, "stats", tz] as const,
+	visitors: (uid: string, tz: string, days: number) =>
+		["inbox", uid, "visitors", tz, days] as const,
 	gallery: (uid: string) => ["inbox", uid, "gallery"] as const,
 	galleryCategories: (uid: string) =>
 		["inbox", uid, "gallery", "categories"] as const,
@@ -122,4 +129,13 @@ export const galleryPhotosQuery = (uid: string, categoryId: string) =>
 			listGalleryPhotos({ categoryId, cursor: pageParam, limit: 40 }, signal),
 		initialPageParam: null as string | null,
 		getNextPageParam: (last) => last.nextCursor,
+	});
+
+/** Website visitors (docs/api/visitors-v1.md); the period switch keeps the old numbers shown. */
+export const visitorsQuery = (uid: string, tz: string, days: VisitorPeriod) =>
+	queryOptions({
+		queryKey: inboxKeys.visitors(uid, tz, days),
+		queryFn: ({ signal }) => getVisitorStats(tz, days, signal),
+		staleTime: 30_000,
+		placeholderData: keepPreviousData,
 	});

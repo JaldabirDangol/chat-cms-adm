@@ -28,6 +28,7 @@ import (
 	"lqz/api/internal/settings"
 	"lqz/api/internal/storage"
 	"lqz/api/internal/users"
+	"lqz/api/internal/vault"
 	"lqz/api/internal/visitors"
 )
 
@@ -44,6 +45,7 @@ type App struct {
 	LiveWins *livewins.Service
 	Avatars  *avatars.Service
 	Visitors *visitors.Service
+	Vault    *vault.Service // the team's hidden notes
 	Hub      *realtime.Hub
 	Handoffs *auth.Handoffs    // mobile sign-in codes
 	Account  *account.Service  // account deletion
@@ -77,6 +79,7 @@ func NewApp(cfg *config.Config, pool *pgxpool.Pool, store storage.Store, log *sl
 	a.Account = account.NewService(pool, store, hub, log)
 	a.Push = push.NewService(pool, nil, cfg.SupportName, log)
 	a.Visitors = visitors.NewService(pool, cfg.PublicURL, log)
+	a.Vault = vault.NewService(pool, log)
 	a.visitLimiter = auth.NewLimiter(120, time.Minute)
 	a.exportLimiter = auth.NewLimiter(5, time.Minute)
 	a.Outreach = outreach.NewService(pool, a.Chat, nil, a.supportName(), cfg.PublicURL, log)
@@ -213,6 +216,18 @@ func (a *App) Handler() http.Handler {
 			r.Get("/live-wins", a.agentLiveWins)
 			r.Post("/live-wins", a.agentCreateLiveWin)
 			r.Post("/live-wins/{id}/delete", a.agentDeleteLiveWin)
+			// The team's hidden notes behind a PIN (docs/api/vault-v1.md).
+			r.Get("/vault", a.agentVaultStatus)
+			r.Post("/vault/pin", a.agentVaultSetPin)
+			r.Post("/vault/unlock", a.agentVaultUnlock)
+			r.Post("/vault/lock", a.agentVaultLock)
+			r.Group(func(r chi.Router) {
+				r.Use(a.requireVault)
+				r.Get("/vault/notes", a.agentVaultNotes)
+				r.Post("/vault/notes", a.agentVaultCreateNote)
+				r.Post("/vault/notes/{id}", a.agentVaultUpdateNote)
+				r.Post("/vault/notes/{id}/delete", a.agentVaultDeleteNote)
+			})
 		})
 	})
 	return r

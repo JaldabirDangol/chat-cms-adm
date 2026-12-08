@@ -88,10 +88,47 @@ Until this is set up, email shows as unavailable and chat messages still work.
    `SUPPORT_NAME`. `PUBLIC_URL` must be the real website address: the unsubscribe link uses it.
 4. Restart the API; its "listening" log line must say `email=true`.
 
+### With Resend (owner's choice, 2026-12-08)
+
+No code change: Resend accepts SMTP, which the API already uses.
+
+1. resend.com → **Domains** → add your domain (a subdomain such as `mail.<your domain>` keeps
+   this mail apart from your other mail). Add the DNS records Resend shows (DKIM, SPF), plus a
+   DMARC record (`_dmarc` TXT, start with `v=DMARC1; p=none;`). Wait until the domain shows
+   **Verified**.
+2. **API Keys** → create a key with **Sending access**, limited to that domain. Copy it once; it
+   is the SMTP password. Never put it in git, chat, or the apps.
+3. `apps/api/.env` (production: the API's environment):
+
+   ```
+   SMTP_HOST=smtp.resend.com
+   SMTP_PORT=465
+   SMTP_USERNAME=resend
+   SMTP_PASSWORD=re_…            # the API key
+   MAIL_FROM=support@<verified domain>
+   ```
+
+   `MAIL_FROM` must be on the verified domain. 587 (STARTTLS) also works if 465 is blocked.
+4. Restart the API; the log line must say `email=true`. Sends and bounces show in Resend's
+   **Emails** page. Read Resend's acceptable use policy for gaming / gambling content first.
+
 Check: email one test player (a quiet account of your own), open the email, follow the
 unsubscribe link and confirm. The API log says `outreach: email …` when a send fails; failed
 emails are retried 5 times over about 3 hours, then marked failed. Leaked SMTP password: revoke
 it at the provider, set a new one, restart.
+
+## Vault PIN
+
+The team app's hidden vault ([api/vault-v1.md](api/vault-v1.md)) has one PIN for the whole team.
+There is no way back from a forgotten PIN: the reset **deletes every vault note** and the PIN,
+and the next agent to open the vault sets a new one. On the database:
+
+```sql
+BEGIN; DELETE FROM vault_notes; DELETE FROM vault_pin; COMMIT;
+```
+
+Restart the API afterwards (or wait 15 minutes) so any open vault on a phone locks. The notes are
+not encrypted: whoever can read the database, or its backups, can read them.
 
 ## Deploys
 

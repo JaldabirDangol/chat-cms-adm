@@ -1,4 +1,4 @@
-/** Pure helpers for the Visitors page (docs/api/visitors-v1.md). */
+/** Pure helpers for the Visitors pages of the web inbox and the team app (docs/api/visitors-v1.md). */
 
 /** "NP" → "Nepal" in the viewer's language; the code itself if it has no name. */
 export function countryName(code: string | null, locale?: string): string {

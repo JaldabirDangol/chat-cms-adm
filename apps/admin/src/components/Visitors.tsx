@@ -3,13 +3,13 @@ import {
 	type VisitorStats,
 	visitorPeriods,
 } from "@lqz/chat-core/api/schemas";
+import { countryName, deviceName, share } from "@lqz/chat-core/chat/visitors";
 import { CountUp } from "@lqz/chat-ui/CountUp";
 import { RotateIcon } from "@lqz/chat-ui/icons";
 import { useQuery } from "@tanstack/react-query";
 import { type ReactNode, useMemo, useState } from "react";
 import { visitorsQuery } from "#/lib/inboxQueries";
 import { browserTimeZone, dayDate } from "#/lib/stats";
-import { countryName, deviceName, share } from "#/lib/visitors";
 import {
 	type Bar,
 	BarChart,

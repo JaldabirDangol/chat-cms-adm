@@ -34,6 +34,7 @@ const (
 	maxBackoff   = 10 * time.Minute
 	maxToken     = 4096
 	previewRunes = 120
+	maxLines     = 6 // unread messages listed in one notification
 )
 
 // Notification is one push to one phone.
@@ -171,10 +172,19 @@ func (s *Service) deliver(ctx context.Context, j sqlc.ClaimPushRow, now time.Tim
 			title = *c.Nickname
 		}
 	}
+	unread, err := q.ListPushUnread(ctx, sqlc.ListPushUnreadParams{DeviceID: j.DeviceID,
+		ConversationID: j.ConversationID, RowLimit: maxLines})
+	if err != nil {
+		return err
+	}
+	if len(unread) == 0 { // GetPushContent found one; keep the newest as a fallback
+		unread = []sqlc.ListPushUnreadRow{{Body: c.Body, Files: c.Files, Images: c.Images, Total: 1}}
+	}
+	title, body := summary(title, unread)
 	sendCtx, cancel := context.WithTimeout(ctx, sendTimeout)
 	defer cancel()
 	err = s.sender.Send(sendCtx, Notification{Token: c.Token, Title: title,
-		Body: preview(c.Body, int(c.Files), int(c.Images)), ConversationID: j.ConversationID, Sound: c.Sound})
+		Body: body, ConversationID: j.ConversationID, Sound: c.Sound})
 	var temp *TemporaryError
 	switch {
 	case err == nil:
@@ -201,6 +211,30 @@ func backoff(attempt int) time.Duration {
 		d = min(d*4, maxBackoff)
 	}
 	return d
+}
+
+// summary is a Messenger-style notification: every unread message (newest first in rows), one
+// line each, oldest first, with the count in the title when there is more than one.
+func summary(name string, rows []sqlc.ListPushUnreadRow) (title, body string) {
+	total := int(rows[0].Total)
+	if total <= 1 {
+		return name, preview(rows[0].Body, int(rows[0].Files), int(rows[0].Images))
+	}
+	lines := make([]string, 0, len(rows)+1)
+	if more := total - len(rows); more > 0 {
+		lines = append(lines, fmt.Sprintf("+%d earlier %s", more, plural(more, "message", "messages")))
+	}
+	for i := len(rows) - 1; i >= 0; i-- {
+		lines = append(lines, preview(rows[i].Body, int(rows[i].Files), int(rows[i].Images)))
+	}
+	return fmt.Sprintf("%s · %d new messages", name, total), strings.Join(lines, "\n")
+}
+
+func plural(n int, one, many string) string {
+	if n == 1 {
+		return one
+	}
+	return many
 }
 
 // preview is the notification text: one line of the message, or what was attached (the same

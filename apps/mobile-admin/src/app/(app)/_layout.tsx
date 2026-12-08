@@ -1,7 +1,8 @@
 /**
  * Signed-in area: one socket + outbox for everything (InboxProvider), the tabs, and the
  * screens pushed over them: a conversation, the customer panel (native sheet with
- * medium and large detents, plan §8.3b), quiet players, live wins, settings and devices.
+ * medium and large detents, plan §8.3b), quiet players, live wins, settings, devices and the
+ * hidden vault (docs/api/vault-v1.md).
  */
 import { useAlertTap } from "@lqz/mobile-kit/alerts";
 import { color } from "@lqz/mobile-kit/theme";
@@ -44,6 +45,7 @@ export default function SignedInLayout() {
 				<Stack.Screen name="live-wins" />
 				<Stack.Screen name="settings" />
 				<Stack.Screen name="devices" />
+				<Stack.Screen name="vault" options={{ animation: "fade" }} />
 			</Stack>
 		</InboxProvider>
 	);

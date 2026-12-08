@@ -58,6 +58,24 @@ JOIN messages lm ON lm.id = (
     ORDER BY m.created_at DESC, m.id DESC LIMIT 1)
 WHERE d.id = sqlc.arg(device_id) AND (r.id IS NULL OR (lm.created_at, lm.id) > (r.created_at, r.id));
 
+-- name: ListPushUnread :many
+-- The device's side's unread messages from the other side, newest first, with how many there are
+-- in all (docs/api/push-v1.md). Same membership rules as GetPushContent.
+SELECT m.body,
+       (SELECT count(*) FROM attachments a WHERE a.message_id = m.id)::int AS files,
+       (SELECT count(*) FROM attachments a WHERE a.message_id = m.id AND a.kind = 'image')::int AS images,
+       count(*) OVER ()::int AS total
+FROM push_devices d
+JOIN sessions s ON s.id = d.session_id
+JOIN users u ON u.id = s.user_id
+JOIN conversations c ON c.id = sqlc.arg(conversation_id) AND (u.role = 'agent' OR u.id = c.customer_id)
+LEFT JOIN messages r ON r.id = CASE WHEN u.role = 'agent' THEN c.agent_last_read_message_id
+                                    ELSE c.customer_last_read_message_id END
+JOIN messages m ON m.conversation_id = c.id AND (m.sender_id = c.customer_id) = (u.role = 'agent')
+WHERE d.id = sqlc.arg(device_id) AND (r.id IS NULL OR (m.created_at, m.id) > (r.created_at, r.id))
+ORDER BY m.created_at DESC, m.id DESC
+LIMIT sqlc.arg(row_limit);
+
 -- name: FinishPush :exec
 DELETE FROM push_pending WHERE device_id = $1 AND conversation_id = $2 AND version = $3;
 

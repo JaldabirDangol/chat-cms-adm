@@ -46,6 +46,8 @@ type RequestOptions = {
 	method?: "GET" | "POST";
 	body?: unknown;
 	signal?: AbortSignal;
+	/** Extra headers, e.g. the vault token (docs/api/vault-v1.md). */
+	headers?: Record<string, string>;
 };
 
 /**
@@ -67,7 +69,7 @@ export async function apiFetch(
 export async function apiFetch<T>(
 	path: string,
 	schema?: z.ZodType<T>,
-	{ method = "GET", body, signal }: RequestOptions = {},
+	{ method = "GET", body, signal, headers }: RequestOptions = {},
 ): Promise<T | undefined> {
 	const platform = getPlatform();
 	let res: Response;
@@ -78,6 +80,7 @@ export async function apiFetch<T>(
 			headers: {
 				Accept: "application/json",
 				...(body !== undefined ? { "Content-Type": "application/json" } : {}),
+				...headers,
 				...platform.authHeaders(),
 			},
 			body: body !== undefined ? JSON.stringify(body) : undefined,

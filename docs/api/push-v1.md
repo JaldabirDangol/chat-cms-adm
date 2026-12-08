@@ -13,14 +13,17 @@ this file first, then api, mobile-kit and the apps.
 - **Who gets a push:** a customer message → every signed-in team phone; a team message → that
   customer's phones. Never the sender's side.
 - **Not for read messages.** A push waits 3 seconds and is dropped if that side has read the
-  message by then (on any device). A burst in one conversation is one push with the newest
-  unread message; a later push replaces the earlier notification.
+  message by then (on any device). One notification per conversation, like Messenger: each push
+  lists **every unread message** from the other side (the newest 6, oldest first, one per line;
+  "+N earlier messages" above them when there are more), and replaces the previous notification.
+  Owner's request 2026-12-07; before, it showed only the newest message.
 - **The server doesn't look at sockets.** Android freezes background apps while their socket
   still looks alive, which would lose notifications. The app hides a push that arrives while it
   is in the foreground (its socket shows the message), and shows no local notification in the
   background once it is registered.
-- **Content:** the support name (customers) or the customer's nickname/name (team), and a preview
-  of at most 120 characters. Google's servers carry this text.
+- **Content:** title = the support name (customers) or the customer's nickname/name (team), with
+  "· 3 new messages" when more than one is unread; text = one line per message, each at most 120
+  characters (a photo or file is "Sent a photo" etc.). Google's servers carry this text.
 
 ## Endpoints (signed in, any role, app sessions only)
 

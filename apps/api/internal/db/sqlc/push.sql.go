@@ -176,6 +176,63 @@ func (q *Queries) GetPushContent(ctx context.Context, arg GetPushContentParams) 
 	return i, err
 }
 
+const listPushUnread = `-- name: ListPushUnread :many
+SELECT m.body,
+       (SELECT count(*) FROM attachments a WHERE a.message_id = m.id)::int AS files,
+       (SELECT count(*) FROM attachments a WHERE a.message_id = m.id AND a.kind = 'image')::int AS images,
+       count(*) OVER ()::int AS total
+FROM push_devices d
+JOIN sessions s ON s.id = d.session_id
+JOIN users u ON u.id = s.user_id
+JOIN conversations c ON c.id = $1 AND (u.role = 'agent' OR u.id = c.customer_id)
+LEFT JOIN messages r ON r.id = CASE WHEN u.role = 'agent' THEN c.agent_last_read_message_id
+                                    ELSE c.customer_last_read_message_id END
+JOIN messages m ON m.conversation_id = c.id AND (m.sender_id = c.customer_id) = (u.role = 'agent')
+WHERE d.id = $2 AND (r.id IS NULL OR (m.created_at, m.id) > (r.created_at, r.id))
+ORDER BY m.created_at DESC, m.id DESC
+LIMIT $3
+`
+
+type ListPushUnreadParams struct {
+	ConversationID string
+	DeviceID       string
+	RowLimit       int32
+}
+
+type ListPushUnreadRow struct {
+	Body   string
+	Files  int32
+	Images int32
+	Total  int32
+}
+
+// The device's side's unread messages from the other side, newest first, with how many there are
+// in all (docs/api/push-v1.md). Same membership rules as GetPushContent.
+func (q *Queries) ListPushUnread(ctx context.Context, arg ListPushUnreadParams) ([]ListPushUnreadRow, error) {
+	rows, err := q.db.Query(ctx, listPushUnread, arg.ConversationID, arg.DeviceID, arg.RowLimit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListPushUnreadRow
+	for rows.Next() {
+		var i ListPushUnreadRow
+		if err := rows.Scan(
+			&i.Body,
+			&i.Files,
+			&i.Images,
+			&i.Total,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const releasePushToken = `-- name: ReleasePushToken :exec
 
 DELETE FROM push_devices WHERE token = $1 AND session_id <> $2
