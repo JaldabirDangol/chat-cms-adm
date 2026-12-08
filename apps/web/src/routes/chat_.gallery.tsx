@@ -14,7 +14,7 @@ import { z } from "zod";
 import { ChatGate } from "#/components/chat/ChatGate";
 import { ChatShell } from "#/components/chat/ChatShell";
 import { EmptyState } from "#/components/ui";
-import { pageTitle, useSite } from "#/lib/cms/useSite";
+import { pageTitle, privatePageHead, useSite } from "#/lib/cms/useSite";
 
 const searchSchema = z.object({
 	category: z.string().max(64).optional().catch(undefined),
@@ -23,13 +23,8 @@ const searchSchema = z.object({
 
 export const Route = createFileRoute("/chat_/gallery")({
 	validateSearch: searchSchema,
-	head: ({ matches }) => ({
-		meta: [
-			{ title: pageTitle("Gallery", matches) },
-			// Needs a signed-in customer: nothing for search engines here.
-			{ name: "robots", content: "noindex" },
-		],
-	}),
+	// Needs a signed-in customer: nothing for search engines here.
+	head: ({ matches }) => privatePageHead(pageTitle("Gallery", matches)),
 	component: GalleryPage,
 });
 

@@ -130,6 +130,61 @@ BEGIN; DELETE FROM vault_notes; DELETE FROM vault_pin; COMMIT;
 Restart the API afterwards (or wait 15 minutes) so any open vault on a phone locks. The notes are
 not encrypted: whoever can read the database, or its backups, can read them.
 
+## Website address, search and app downloads
+
+Website server settings (`apps/web/.env`, production: the web container's environment):
+
+- `SITE_URL` — the live address, e.g. `https://<your domain>`. **Set it in production**: canonical
+  links, share cards, `robots.txt` and `sitemap.xml` use it (without it they use the request's
+  own address, which behind the proxy can be an internal one).
+- Agent inbox server (`apps/admin/.env` / its container): `API_URL` — where it can reach the API
+  to check that a visitor of its **Download** page is a signed-in agent (default
+  `http://localhost:8080`; in production the API container's internal address). It also needs
+  the same `MINO_URL`, `MINO_SITE`, `MINO_TOKEN` as for game names.
+- **App downloads are uploaded in Mino** → *App downloads* (customer app, team app, optional
+  version). Saving publishes; the website shows it within 30 s. Files go wherever Mino keeps
+  media: **DigitalOcean Spaces** in production (Mino's S3 settings). The website offers only the
+  customer app; the team app is only on the agent inbox's **Download** page (signed-in agents).
+  - Phones on the Wi-Fi (dev): run Mino with `MINO_ADDR=0.0.0.0:1338
+    MINO_PUBLIC_URL=http://<computer's IP>:1338` and the website with `bun dev --host`, or the
+    download links point at 127.0.0.1, which on a phone is the phone itself.
+  - Forgot the dev Mino password: `MINO_NEW_PASSWORD='…' bun scripts/cms/reset-password.ts <admin
+    email>` (dev database only).
+  - Mino accepts uploads up to `MINO_UPLOAD_MAX_MB` (default **25**): set it above the APK size
+    (e.g. `150`) on the Mino server, and allow the same body size in any proxy in front of Mino.
+  - First time only: run `bun scripts/cms/setup.ts --no-seed` (Mino admin email + password) to
+    create the *App downloads* type. Mino must be a version that stores `.apk` files as `.apk`.
+- After publishing a new APK, raise `MOBILE_MIN_VERSION_*` on the API only when old versions must
+  stop working.
+- Once live: add the site in Google Search Console and submit `https://<your domain>/sitemap.xml`.
+
+## Android APKs
+
+Built on this computer, signed with each app's own key, uploaded in Mino → *App downloads*.
+
+```bash
+LQZ_API_URL=https://<api address> LQZ_SITE_URL=https://<website> scripts/build-apk.sh customer
+LQZ_API_URL=https://<api address> LQZ_SITE_URL=https://<website> scripts/build-apk.sh team
+```
+
+- Output: `dist/apk/lqz-<app>-<version>.apk` (arm64 phones; `ANDROID_ABI` to change).
+- Upload both into Mino → App downloads in one go (also creates the type the first time):
+  `MINO_ADMIN_EMAIL=… MINO_ADMIN_PASSWORD=… bun scripts/cms/setup.ts --no-seed --apks`.
+  Or upload them by hand in Mino's admin.
+- **Signing keys:** `~/.lqz-keys/lqz-customer.jks` and `lqz-team.jks`, passwords in the `.pass`
+  files next to them, made on the first build. **Back up that folder somewhere safe, offline.**
+  A new version installs over an old one only when signed with the same key; without it, every
+  phone has to uninstall (and lose its sign-in) first. Never put the keys in git or Mino.
+- Before a new release, raise `expo.version` in the app's `app.json`.
+- The server address is fixed in the APK. **Test builds** against this laptop on the local Wi-Fi:
+  `LQZ_API_URL=http://<laptop IP>:8080 LQZ_SITE_URL=http://<laptop IP>:3000 LQZ_ALLOW_HTTP=1`.
+  For those the website must listen on the network (`bun dev --host`); customers' Google sign-in
+  doesn't work there (Google only allows registered addresses), the team password sign-in does.
+  Game pictures come from Mino's address (`MINO_PUBLIC_URL`, 127.0.0.1 in dev) and don't load on
+  the phone unless that is the laptop's IP too. Never give a test build to customers.
+- `scripts/build-apk.sh` regenerates the app's `android/` folder (`expo prebuild --clean`);
+  afterwards `bun run android:mobile` / `android:team` set it up for development again.
+
 ## Deploys
 
 - Build images from `main`; Dokploy redeploys. Migrations run at API startup (advisory lock

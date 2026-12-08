@@ -13,7 +13,7 @@ import { ButtonLink, CrownPip, EmptyState, PageHeader } from "#/components/ui";
 import type { Game, GamesResult } from "#/lib/cms/games";
 import type { Rule, RulesResult } from "#/lib/cms/rules";
 import { getRulesAndGames } from "#/lib/cms/rules.functions";
-import { pageTitle, siteFromMatches, useSite } from "#/lib/cms/useSite";
+import { publicPageHead, siteFromMatches, useSite } from "#/lib/cms/useSite";
 
 const searchSchema = z.object({
 	/** 1-based position of the open rule; the first one when missing or invalid. */
@@ -22,15 +22,13 @@ const searchSchema = z.object({
 
 export const Route = createFileRoute("/rules")({
 	validateSearch: searchSchema,
-	head: ({ matches }) => {
-		const lead = siteFromMatches(matches)?.rules.lead;
-		return {
-			meta: [
-				{ title: pageTitle("Rules & Games", matches) },
-				...(lead ? [{ name: "description", content: lead }] : []),
-			],
-		};
-	},
+	// One canonical address for every ?rule= link, so search engines see one page.
+	head: ({ matches }) =>
+		publicPageHead(matches, {
+			name: "Rules & Games",
+			path: "/rules",
+			description: siteFromMatches(matches)?.rules.lead,
+		}),
 	loader: () => getRulesAndGames(),
 	// Changes rarely; refetch at most every minute while browsing.
 	staleTime: 60_000,

@@ -288,6 +288,16 @@ export function FileIcon({ className = "size-5" }: IconProps) {
 	);
 }
 
+/** A phone: the Android apps (agent inbox → Download). */
+export function PhoneIcon({ className = "size-5" }: IconProps) {
+	return (
+		<svg {...base} className={className} aria-hidden="true">
+			<rect x="6.5" y="2.5" width="11" height="19" rx="2.5" />
+			<path d="M10.5 18.5h3" />
+		</svg>
+	);
+}
+
 export function DownloadIcon({ className = "size-4" }: IconProps) {
 	return (
 		<svg {...base} className={className} aria-hidden="true">

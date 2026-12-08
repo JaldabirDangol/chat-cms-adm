@@ -2,6 +2,17 @@
 
 Newest first. Each entry: decision, why, consequences. Add one for every significant choice.
 
+## 2026-12-08 — Android APKs are uploaded in Mino, not attached to GitHub Releases
+- Owner's request: whoever runs the site uploads a new app in the CMS they already use; the
+  files end up on DigitalOcean Spaces (Mino's media storage). Replaces "APKs on GitHub Releases"
+  in the mobile plan (§ Build / release) for the website's download page.
+- Needed a small **Mino change** (owner asked for it, though Mino is otherwise read-only from
+  here): `.apk` is stored as `.apk` with the Android type instead of `.zip`.
+- Consequences: Mino's upload limit (`MINO_UPLOAD_MAX_MB`, default 25) must be raised above the
+  APK size; the team app's APK sits in the same public media storage, unlisted, and is linked
+  only from the agent inbox's Download page, never from the website (owner, 2026-12-08: "no team
+  app on customer site").
+
 ## 2026-12-07 — Messaging quiet players: chat and email, 15-day rules
 - Owner's request: from Quiet players, pick players and send a chat message or an email, on the
   web and in the team app. Contract: [api/outreach-v1.md](api/outreach-v1.md), migration 0020.

@@ -13,7 +13,7 @@ import {
 	ChatSkeleton,
 } from "#/components/chat/ChatStates";
 import { ChatThread } from "#/components/chat/ChatThread";
-import { useSite } from "#/lib/cms/useSite";
+import { privatePageHead, useSite } from "#/lib/cms/useSite";
 
 const searchSchema = z.object({
 	auth_error: z.coerce.string().optional().catch(undefined),
@@ -21,7 +21,8 @@ const searchSchema = z.object({
 
 export const Route = createFileRoute("/chat")({
 	validateSearch: searchSchema,
-	head: () => ({ meta: [{ title: CHAT_TITLE }] }),
+	// Needs a sign-in: nothing for search engines here.
+	head: () => privatePageHead(CHAT_TITLE),
 	component: ChatPage,
 });
 

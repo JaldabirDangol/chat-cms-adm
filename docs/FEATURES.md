@@ -22,7 +22,8 @@ Phases are defined in [PLAN.md](PLAN.md) and detailed in [phases/](phases/).
 | CMS-powered content (Mino) | 7 | ✅ | All copy (site info, home, about, rules, gallery/chat texts, steps, values, updates, chat notes, contact channels) — [api/cms-v1.md](api/cms-v1.md) |
 | Persistent chat launcher on every page | 3 | ✅ | Floating link to `/chat` with unread badge; expandable panel not built |
 | Motion on every website page | 1 | ✅ | Smooth scroll, word-rise headings, staggered reveals, game circles pop, rule switch, header hides on scroll down, rolling nav, button light sweep, reel spin, cursor spotlight, marquee lights; off for reduced motion (2026-12-06) |
-| SEO meta, sitemap, Open Graph | 8 | ⬜ | |
+| SEO meta, sitemap, Open Graph | 8 | ✅ | Per page: title, description (from Mino), canonical, Open Graph + Twitter card with `/brand/share-1200x630.png`; JSON-LD (WebSite + Organization) on `/`; `noindex` on `/chat` and the gallery; `/robots.txt` and `/sitemap.xml` (`/`, `/about`, `/rules`, `/app` once there is an APK). Production must set `SITE_URL`. `src/lib/seo/`, tested; checked on the dev server |
+| Android app downloads on the website (`/download`, in the header and footer menu) and in the agent inbox (rail **Download**; phones: account menu): APKs uploaded in Mino → *App downloads* (stored on Spaces in production), with version and size | 9 | 🟡 | [cms-v1](api/cms-v1.md) `app-download`. Website: customer app only; team app only in the agent inbox. Hidden until uploaded; Mino failures can't break the site. Mino change: `.apk` stored as `.apk` with the Android type. Tested (web, inbox, Mino); both 1.0.0 APKs uploaded in the dev Mino
 
 ## Customer accounts
 

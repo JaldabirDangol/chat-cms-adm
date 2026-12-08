@@ -5,7 +5,10 @@
  * fields that are still empty. Never overwrites content that exists.
  * Contract: docs/api/cms-v1.md.
  *
- *   MINO_ADMIN_EMAIL=… MINO_ADMIN_PASSWORD=… bun scripts/cms/setup.ts [--no-seed]
+ *   MINO_ADMIN_EMAIL=… MINO_ADMIN_PASSWORD=… bun scripts/cms/setup.ts [--no-seed] [--apks]
+ *
+ * --apks: also uploads dist/apk/lqz-customer-<version>.apk and lqz-team-<version>.apk
+ * (scripts/build-apk.sh) and sets them, with their versions, in App downloads.
  *
  * Optional: MINO_URL (default http://127.0.0.1:1338), MINO_SITE (default lqz).
  * Seeding uses a temporary full-access API token that is deleted at the end.
@@ -19,6 +22,7 @@ const site = process.env.MINO_SITE ?? "lqz";
 const email = process.env.MINO_ADMIN_EMAIL;
 const password = process.env.MINO_ADMIN_PASSWORD;
 const doSeed = !process.argv.includes("--no-seed");
+const doApks = process.argv.includes("--apks");
 if (!email || !password) {
 	console.error("Set MINO_ADMIN_EMAIL and MINO_ADMIN_PASSWORD.");
 	process.exit(1);
@@ -84,9 +88,9 @@ for (const ct of contentTypes) {
 	console.log(`type ${ct.uid}: ok`);
 }
 
-if (!doSeed) process.exit(0);
+if (!doSeed && !doApks) process.exit(0);
 
-// 3. Seed empty types with a temporary full-access token.
+// 3. Seed empty types / upload APKs with a temporary full-access token.
 const tokenName = `setup script ${new Date().toISOString()}`;
 const tokenPage = await (
 	await admin(
@@ -105,6 +109,50 @@ async function api(path: string, init: RequestInit = {}) {
 }
 
 try {
+	if (doSeed) await seedContent();
+	if (doApks) await uploadApks();
+} finally {
+	const tokens = await (await admin(`/s/${site}/tokens`)).text();
+	const escaped = tokenName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+	const id = tokens.match(new RegExp(`tokens/(\\d+)"[^>]*>${escaped}<`))?.[1];
+	const del = id && (await admin(`/s/${site}/tokens/${id}/delete`, form({ _csrf: csrf })));
+	console.log(del && del.status === 303 ? "temporary token deleted" : `DELETE the API token "${tokenName}" in Mino by hand`);
+}
+
+/** App downloads (docs/api/cms-v1.md `app-download`): upload both APKs and link them. */
+async function uploadApks() {
+	const root = new URL("../../", import.meta.url).pathname;
+	const data: Record<string, unknown> = {};
+	for (const [app, dir] of [
+		["customer", "apps/mobile"],
+		["team", "apps/mobile-admin"],
+	] as const) {
+		const version = (await Bun.file(`${root}${dir}/app.json`).json()).expo.version as string;
+		const path = `${root}dist/apk/lqz-${app}-${version}.apk`;
+		const file = Bun.file(path);
+		if (!(await file.exists())) throw new Error(`${path} not found: run scripts/build-apk.sh ${app}`);
+		const body = new FormData();
+		body.append("files", file, `lqz-${app}-${version}.apk`);
+		const res = await fetch(`${base}/api/${site}/upload`, {
+			method: "POST",
+			headers: { Authorization: `Bearer ${token}` },
+			body,
+		});
+		if (!res.ok) throw new Error(`Upload of ${app} failed (${res.status}): ${await res.text()}`);
+		const [uploaded] = (await res.json()).data as { id: number; mime: string; size: number }[];
+		if (uploaded?.mime !== "application/vnd.android.package-archive") {
+			throw new Error(`Mino stored the ${app} app as ${uploaded?.mime}: restart Mino so it runs the version that keeps .apk files`);
+		}
+		console.log(`uploaded ${app} ${version} (${(uploaded.size / 1048576).toFixed(1)} MB)`);
+		data[`${app}Apk`] = uploaded.id;
+		data[`${app}Version`] = version;
+	}
+	const res = await api("app-download", { method: "PUT", body: JSON.stringify({ data }) });
+	if (!res.ok) throw new Error(`Saving App downloads failed (${res.status}): ${await res.text()}`);
+	console.log("content app-download: saved");
+}
+
+async function seedContent() {
 	for (const [uid, data] of Object.entries(seed.singles)) {
 		const current = await api(uid);
 		if (current.status !== 404) {
@@ -142,10 +190,4 @@ try {
 		}
 		console.log(`content ${plural}: seeded ${entries.length}`);
 	}
-} finally {
-	const tokens = await (await admin(`/s/${site}/tokens`)).text();
-	const escaped = tokenName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-	const id = tokens.match(new RegExp(`tokens/(\\d+)"[^>]*>${escaped}<`))?.[1];
-	const del = id && (await admin(`/s/${site}/tokens/${id}/delete`, form({ _csrf: csrf })));
-	console.log(del && del.status === 303 ? "temporary token deleted" : `DELETE the API token "${tokenName}" in Mino by hand`);
 }

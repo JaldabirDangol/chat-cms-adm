@@ -646,5 +646,46 @@
 				"description": "Lower numbers are shown first"
 			}
 		]
+	},
+	{
+		"uid": "app-download",
+		"displayName": "App downloads",
+		"pluralName": "app-downloads",
+		"kind": "single",
+		"draftAndPublish": false,
+		"description": "Android apps on the website's /app page. Upload the .apk files here; saving publishes.",
+		"fields": [
+			{
+				"name": "customerApk",
+				"label": "Customer app (.apk)",
+				"type": "media",
+				"allowedTypes": [
+					"files"
+				],
+				"description": "Shown on the live website and the dev site. Leave empty to hide the download."
+			},
+			{
+				"name": "customerVersion",
+				"label": "Customer app version (optional)",
+				"type": "string",
+				"maxLength": 20,
+				"description": "e.g. 1.2.0, shown next to the button"
+			},
+			{
+				"name": "teamApk",
+				"label": "Team app (.apk)",
+				"type": "media",
+				"allowedTypes": [
+					"files"
+				],
+				"description": "Only shown on the dev site, never on the live website."
+			},
+			{
+				"name": "teamVersion",
+				"label": "Team app version (optional)",
+				"type": "string",
+				"maxLength": 20
+			}
+		]
 	}
 ]

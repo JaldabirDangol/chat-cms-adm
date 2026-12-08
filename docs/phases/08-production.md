@@ -13,7 +13,7 @@ Status: 🟡 build artifacts done (Dockerfiles, CI); hosting, domain, backups an
 - CI: lint, typecheck, tests (with PostgreSQL), `govulncheck`, image builds.
 - Security testing checklist (SECURITY.md), load test of sockets and sends.
 - Privacy: retention policy, data deletion/export procedure.
-- SEO meta, sitemap, Open Graph images.
+- SEO meta, sitemap, Open Graph images. ✅ 2026-12-08 (`apps/web/src/lib/seo/`; set `SITE_URL` in production).
 
 ## Progress
 

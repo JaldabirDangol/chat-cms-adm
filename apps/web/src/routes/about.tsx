@@ -1,12 +1,15 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { usePageMotion } from "#/components/PageMotion";
 import { ButtonLink, CrownPip, PageHeader } from "#/components/ui";
-import { pageTitle, useSite } from "#/lib/cms/useSite";
+import { publicPageHead, siteFromMatches, useSite } from "#/lib/cms/useSite";
 
 export const Route = createFileRoute("/about")({
-	head: ({ matches }) => ({
-		meta: [{ title: pageTitle("About", matches) }],
-	}),
+	head: ({ matches }) =>
+		publicPageHead(matches, {
+			name: "About",
+			path: "/about",
+			description: siteFromMatches(matches)?.about.lead,
+		}),
 	component: About,
 });
 

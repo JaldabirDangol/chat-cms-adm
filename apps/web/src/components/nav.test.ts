@@ -10,4 +10,14 @@ describe("nav", () => {
 	test("routes are unique", () => {
 		expect(new Set(navItems.map((n) => n.to)).size).toBe(navItems.length);
 	});
+
+	test("Download is in the menu, before Chat", () => {
+		expect(navItems.map((n) => n.to)).toEqual([
+			"/",
+			"/about",
+			"/rules",
+			"/download",
+			"/chat",
+		]);
+	});
 });

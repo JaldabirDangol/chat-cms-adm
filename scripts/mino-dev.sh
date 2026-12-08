@@ -22,4 +22,6 @@ export MINO_PUBLIC_URL="${MINO_PUBLIC_URL:-http://127.0.0.1:1338}"
 export MINO_UPLOAD_DIR="$PWD/.mino/uploads"
 export MINO_CORS_ORIGINS="${MINO_CORS_ORIGINS:-http://localhost:3000}"
 export MINO_LOG_FORMAT="${MINO_LOG_FORMAT:-text}"
+# Android APKs are uploaded here (Mino → App downloads); the default 25 MB is too small.
+export MINO_UPLOAD_MAX_MB="${MINO_UPLOAD_MAX_MB:-200}"
 exec .mino/mino

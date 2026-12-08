@@ -7,6 +7,7 @@ import {
 	InboxIcon,
 	LiveIcon,
 	MoonIcon,
+	PhoneIcon,
 	SettingsIcon,
 } from "@lqz/chat-ui/icons";
 import { RailItemBody, railItemClass, railNavClass } from "@lqz/chat-ui/Rail";
@@ -28,6 +29,7 @@ export function Rail({
 		| "live"
 		| "visitors"
 		| "export"
+		| "download"
 		| "settings";
 	unread: number;
 	onSignOut: () => void;
@@ -119,6 +121,17 @@ export function Rail({
 							icon={<DownloadIcon className="size-5" />}
 							label="Export"
 						/>
+					</Link>
+				</li>
+				<li>
+					<Link
+						to="/download"
+						search={(prev) => ({ view: prev.view ?? "all" })}
+						aria-current={section === "download" ? "page" : undefined}
+						aria-label="Download the Android apps"
+						className={railItemClass(section === "download")}
+					>
+						<RailItemBody icon={<PhoneIcon />} label="Download" />
 					</Link>
 				</li>
 				<li>

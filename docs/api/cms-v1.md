@@ -53,6 +53,13 @@ except Update, are ordered by `position` (lower first).
 | `contact-channels` | collection | footer | label, value (shown), href, position — only real channels |
 | `rules` | collection | `/rules` Rules tab | title, details (optional), position |
 | `games` | collection | `/rules?tab=games` | name, image (media, images only, required), summary (optional, ≤ 120), position |
+| `app-download` | single | website `/download` (header + footer link, sitemap), agent inbox Download page | customerApk (media, files, optional), customerVersion (≤ 20, optional), teamApk (media, files, optional), teamVersion (≤ 20, optional) |
+
+App downloads (added 2026-12-08, owner's request): `GET /api/lqz/app-download?populate=*`. A file
+counts only with mime `application/vnd.android.package-archive` (Mino stores `.apk` as that since
+the same date) and an `http(s)` URL. The website shows only the customer app; the team app is read only by
+the agent inbox's Download page (signed-in agents). Loaded separately from the rest of the site with its own 30 s cache and
+last-good copy: if the type doesn't exist yet or Mino fails, there are simply no downloads.
 
 Games: `GET /api/lqz/games?sort=position:asc&populate=image&fields=name,summary,position&pagination[pageSize]=100`;
 games without a name or an `http(s)` image are skipped. Images are loaded by the browser

@@ -4,11 +4,11 @@ import viteReact from "@vitejs/plugin-react";
 import { defineConfig, loadEnv } from "vite";
 
 export default defineConfig(({ mode }) => {
-	// Server-only settings (Mino URL/token) from apps/web/.env into process.env for
+	// Server-only settings (Mino URL/token, SITE_URL, SITE_ENV) from apps/web/.env into process.env for
 	// server functions. Real environment variables win. Never exposed to the client:
 	// only VITE_-prefixed variables are.
 	for (const [key, value] of Object.entries(
-		loadEnv(mode, process.cwd(), "MINO_"),
+		loadEnv(mode, process.cwd(), ["MINO_", "SITE_"]),
 	)) {
 		process.env[key] ??= value;
 	}

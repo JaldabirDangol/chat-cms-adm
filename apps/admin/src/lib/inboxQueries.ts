@@ -47,6 +47,7 @@ export const inboxKeys = {
 	customerSearch: (uid: string, q: string) =>
 		["inbox", uid, "customer-search", q] as const,
 	settings: (uid: string) => ["inbox", uid, "settings"] as const,
+	appDownloads: (uid: string) => ["inbox", uid, "app-downloads"] as const,
 	liveWins: (uid: string) => ["inbox", uid, "live-wins"] as const,
 	quiet: (uid: string, days: number) => ["inbox", uid, "quiet", days] as const,
 	quietAll: (uid: string) => ["inbox", uid, "quiet"] as const,

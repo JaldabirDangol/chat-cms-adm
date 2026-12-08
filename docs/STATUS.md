@@ -50,6 +50,39 @@ Current focus (owner's request): **the website**.
 - `mobile` was merged into **`master`** (fast-forward): master has the website, inbox, both apps
   and the full API. Work on `master`; `mobile` is kept but not needed.
 
+## Changed 2026-12-08 — SEO, sitemap, app downloads, Resend (owner's request)
+
+- **SEO** (website): every public page has its title, Mino description, canonical link, Open Graph
+  and Twitter card (share image `public/brand/share-1200x630.png`: the badge on plum, made from
+  `badge-720.webp`); JSON-LD on Home; chat and gallery `noindex`. `/robots.txt` and
+  `/sitemap.xml` (server routes). Helpers in `apps/web/src/lib/seo/` with tests. Checked on the
+  dev server. **Production must set `SITE_URL`** ([OPERATIONS.md](OPERATIONS.md) "Website
+  address, search and app downloads").
+- **App downloads**: website page `/download` (install steps, version, size), **Download** always in the header and footer menus (owner; the page says when no app is uploaded yet); agent inbox **Download** page (rail; phones: account menu) with both apps on every site, only for signed-in agents (the inbox server checks the session with the API, `API_URL`, default http://localhost:8080). The APKs are
+  **uploaded in Mino** → *App downloads* (owner's choice, instead of GitHub Releases); Mino keeps
+  them on DigitalOcean Spaces in production. The website offers only the customer app (never the
+  team app, on any site); the team app is in the agent inbox only. Page redesigned 2026-12-08
+  (owner: "looks AI generated"): one hero with the download, three plain install lines, and a phone
+  showing the real app icon and the real notification title format. **Uploaded** in the dev Mino
+  (both 1.0.0, via `setup.ts --apks`); website `/download` checked.
+  - **Mino changed** (`~/jaldabir/work-repo/mino`, owner's request): `.apk` uploads are stored as
+    `.apk` with `application/vnd.android.package-archive` (they were turned into `.zip`), and
+    served with that type from local storage. Test in `internal/media/service_test.go`; all Mino
+    tests pass. Not committed in Mino.
+  - **To do (owner):** restart Mino; run `bun scripts/cms/setup.ts --no-seed` to create the type;
+    set `MINO_UPLOAD_MAX_MB` above the APK size (default 25); upload the APKs.
+- **APKs built** (owner's request, 2026-12-08): `scripts/build-apk.sh` + config plugin
+  `scripts/expo/withReleaseBuild.js` (release signing from `~/.lqz-keys`, optional plain http
+  for test builds). Real signing keys created in `~/.lqz-keys` — **the owner must back them up**.
+  `dist/apk/lqz-customer-1.0.0.apk` and `lqz-team-1.0.0.apk` (37 MB each, arm64) are **Wi-Fi test
+  builds** against this laptop (`http://192.168.1.71`): not for customers; rebuild against the
+  real https addresses after phase 8. Signatures and manifests checked; **not installed or run
+  on a phone yet**. Not uploaded to Mino yet (Mino needs a restart and the setup script, see
+  OPERATIONS "Website address, search and app downloads"). `scripts/mino-dev.sh` now allows
+  200 MB uploads.
+- **Resend**: steps in [OPERATIONS.md](OPERATIONS.md) "Email to quiet players → With Resend". No
+  code change; waiting for the owner's domain and key.
+
 ## Changed 2026-12-08 — team app: Visitors on the Dashboard, hidden vault (owner's request)
 
 - **Visitors** (team app): the Dashboard tab has a **Chats | Visitors** switch at the top

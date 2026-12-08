@@ -12,7 +12,10 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AboutRouteImport } from './routes/about'
 import { Route as ChatRouteImport } from './routes/chat'
+import { Route as DownloadRouteImport } from './routes/download'
+import { Route as RobotsDottxtRouteImport } from './routes/robots[.]txt'
 import { Route as RulesRouteImport } from './routes/rules'
+import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as ChatGalleryRouteImport } from './routes/chat_.gallery'
 import { Route as ContentGamesDotjsonRouteImport } from './routes/content/games[.]json'
 import { Route as ContentRulesDotjsonRouteImport } from './routes/content/rules[.]json'
@@ -33,9 +36,24 @@ const ChatRoute = ChatRouteImport.update({
   path: '/chat',
   getParentRoute: () => rootRouteImport,
 } as any)
+const DownloadRoute = DownloadRouteImport.update({
+  id: '/download',
+  path: '/download',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RobotsDottxtRoute = RobotsDottxtRouteImport.update({
+  id: '/robots.txt',
+  path: '/robots.txt',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const RulesRoute = RulesRouteImport.update({
   id: '/rules',
   path: '/rules',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SitemapDotxmlRoute = SitemapDotxmlRouteImport.update({
+  id: '/sitemap.xml',
+  path: '/sitemap.xml',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ChatGalleryRoute = ChatGalleryRouteImport.update({
@@ -63,7 +81,10 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/about': typeof AboutRoute
   '/chat': typeof ChatRoute
+  '/download': typeof DownloadRoute
+  '/robots.txt': typeof RobotsDottxtRoute
   '/rules': typeof RulesRoute
+  '/sitemap.xml': typeof SitemapDotxmlRoute
   '/chat/gallery': typeof ChatGalleryRoute
   '/content/games.json': typeof ContentGamesDotjsonRoute
   '/content/rules.json': typeof ContentRulesDotjsonRoute
@@ -73,7 +94,10 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/about': typeof AboutRoute
   '/chat': typeof ChatRoute
+  '/download': typeof DownloadRoute
+  '/robots.txt': typeof RobotsDottxtRoute
   '/rules': typeof RulesRoute
+  '/sitemap.xml': typeof SitemapDotxmlRoute
   '/chat/gallery': typeof ChatGalleryRoute
   '/content/games.json': typeof ContentGamesDotjsonRoute
   '/content/rules.json': typeof ContentRulesDotjsonRoute
@@ -84,7 +108,10 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/about': typeof AboutRoute
   '/chat': typeof ChatRoute
+  '/download': typeof DownloadRoute
+  '/robots.txt': typeof RobotsDottxtRoute
   '/rules': typeof RulesRoute
+  '/sitemap.xml': typeof SitemapDotxmlRoute
   '/chat_/gallery': typeof ChatGalleryRoute
   '/content/games.json': typeof ContentGamesDotjsonRoute
   '/content/rules.json': typeof ContentRulesDotjsonRoute
@@ -96,7 +123,10 @@ export interface FileRouteTypes {
     | '/'
     | '/about'
     | '/chat'
+    | '/download'
+    | '/robots.txt'
     | '/rules'
+    | '/sitemap.xml'
     | '/chat/gallery'
     | '/content/games.json'
     | '/content/rules.json'
@@ -106,7 +136,10 @@ export interface FileRouteTypes {
     | '/'
     | '/about'
     | '/chat'
+    | '/download'
+    | '/robots.txt'
     | '/rules'
+    | '/sitemap.xml'
     | '/chat/gallery'
     | '/content/games.json'
     | '/content/rules.json'
@@ -116,7 +149,10 @@ export interface FileRouteTypes {
     | '/'
     | '/about'
     | '/chat'
+    | '/download'
+    | '/robots.txt'
     | '/rules'
+    | '/sitemap.xml'
     | '/chat_/gallery'
     | '/content/games.json'
     | '/content/rules.json'
@@ -127,7 +163,10 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AboutRoute: typeof AboutRoute
   ChatRoute: typeof ChatRoute
+  DownloadRoute: typeof DownloadRoute
+  RobotsDottxtRoute: typeof RobotsDottxtRoute
   RulesRoute: typeof RulesRoute
+  SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   ChatGalleryRoute: typeof ChatGalleryRoute
   ContentGamesDotjsonRoute: typeof ContentGamesDotjsonRoute
   ContentRulesDotjsonRoute: typeof ContentRulesDotjsonRoute
@@ -157,11 +196,32 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ChatRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/download': {
+      id: '/download'
+      path: '/download'
+      fullPath: '/download'
+      preLoaderRoute: typeof DownloadRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/robots.txt': {
+      id: '/robots.txt'
+      path: '/robots.txt'
+      fullPath: '/robots.txt'
+      preLoaderRoute: typeof RobotsDottxtRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/rules': {
       id: '/rules'
       path: '/rules'
       fullPath: '/rules'
       preLoaderRoute: typeof RulesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/sitemap.xml': {
+      id: '/sitemap.xml'
+      path: '/sitemap.xml'
+      fullPath: '/sitemap.xml'
+      preLoaderRoute: typeof SitemapDotxmlRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/chat_/gallery': {
@@ -199,7 +259,10 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AboutRoute: AboutRoute,
   ChatRoute: ChatRoute,
+  DownloadRoute: DownloadRoute,
+  RobotsDottxtRoute: RobotsDottxtRoute,
   RulesRoute: RulesRoute,
+  SitemapDotxmlRoute: SitemapDotxmlRoute,
   ChatGalleryRoute: ChatGalleryRoute,
   ContentGamesDotjsonRoute: ContentGamesDotjsonRoute,
   ContentRulesDotjsonRoute: ContentRulesDotjsonRoute,

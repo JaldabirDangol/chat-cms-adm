@@ -3,10 +3,34 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { type CSSProperties, useId, useRef } from "react";
 import { usePageMotion } from "#/components/PageMotion";
 import { ButtonLink, EmptyState, SectionLabel } from "#/components/ui";
-import { useSite } from "#/lib/cms/useSite";
+import {
+	originFromMatches,
+	publicPageHead,
+	siteFromMatches,
+	useSite,
+} from "#/lib/cms/useSite";
 import { useReels } from "#/lib/motion/useReels";
+import { siteJsonLd } from "#/lib/seo/seo";
 
-export const Route = createFileRoute("/")({ component: Home });
+export const Route = createFileRoute("/")({
+	head: ({ matches }) => {
+		const site = siteFromMatches(matches);
+		const origin = originFromMatches(matches);
+		return {
+			...publicPageHead(matches, { name: null, path: "/" }),
+			scripts:
+				site && origin
+					? [
+							{
+								type: "application/ld+json",
+								children: siteJsonLd(origin, site.name, site.description),
+							},
+						]
+					: [],
+		};
+	},
+	component: Home,
+});
 
 function Home() {
 	// Scroll reveals come from <PageMotion> in the root layout (attributes
