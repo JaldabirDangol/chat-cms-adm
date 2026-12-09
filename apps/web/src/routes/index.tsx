@@ -2,7 +2,7 @@ import { BrandBadge } from "@lqz/chat-ui/BrandBadge";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { type CSSProperties, useId, useRef } from "react";
 import { usePageMotion } from "#/components/PageMotion";
-import { ButtonLink, EmptyState, SectionLabel } from "#/components/ui";
+import { ButtonLink, SectionLabel } from "#/components/ui";
 import {
 	originFromMatches,
 	publicPageHead,
@@ -254,63 +254,191 @@ function Updates() {
 	const { updates } = useSite().home;
 	return (
 		<section className="border-b border-line">
-			<div className="mx-auto grid max-w-7xl gap-10 px-5 py-20 sm:px-8 md:grid-cols-12 lg:py-28">
-				<div className="md:col-span-4">
+			<div className="mx-auto max-w-7xl px-5 py-16 sm:px-8 lg:py-24">
+				<header className="max-w-2xl">
 					<p data-reveal="label" className="label">
 						{updates.label}
 					</p>
 					<h2
 						data-reveal="heading"
-						className="mt-4 font-display text-3xl font-bold tracking-[-0.02em]"
+						className="mt-4 font-display text-[clamp(1.875rem,4vw,2.75rem)] leading-[1.05] font-bold tracking-[-0.025em]"
 					>
 						{updates.heading}
 					</h2>
-				</div>
-				<div className="md:col-span-8">
+				</header>
+				<div className="mt-10">
 					{updates.items.length === 0 ? (
 						<div data-reveal="up">
-							<EmptyState title={updates.emptyTitle} text={updates.emptyText} />
+							<EmptyUpdates
+								title={updates.emptyTitle}
+								text={updates.emptyText}
+							/>
 						</div>
 					) : (
-						<ul>
-							<li
-								aria-hidden="true"
-								data-reveal="line"
-								className="h-px bg-line"
-							/>
-							{updates.items.map((u) => (
-								<li
-									key={u.id}
-									data-reveal-item
-									className="border-b border-line py-7"
-								>
-									<time className="label text-accent" dateTime={u.date}>
-										{formatDate(u.date)}
-									</time>
-									<h3 className="mt-2 font-display text-xl font-bold tracking-[-0.01em]">
-										{u.link ? (
-											<a
-												href={u.link}
-												target="_blank"
-												rel="noopener noreferrer nofollow"
-												className="underline decoration-accent-2/0 underline-offset-4 transition-colors hover:text-accent-2 hover:decoration-accent-2"
-											>
-												{u.title}
-											</a>
-										) : (
-											u.title
-										)}
-									</h3>
-									<p className="mt-2 whitespace-pre-line text-ink-2">
-										{u.summary}
-									</p>
-								</li>
-							))}
-						</ul>
+						<UpdatesList items={updates.items} />
 					)}
 				</div>
 			</div>
 		</section>
+	);
+}
+
+type UpdateItem = {
+	id: number;
+	title: string;
+	summary: string;
+	date: string;
+	link?: string | null;
+};
+
+function UpdateTitle({ u }: { u: UpdateItem }) {
+	if (!u.link) return <>{u.title}</>;
+	return (
+		<a
+			href={u.link}
+			target="_blank"
+			rel="noopener noreferrer nofollow"
+			className="underline decoration-accent-2/0 underline-offset-4 transition-colors hover:text-accent-2 hover:decoration-accent-2"
+		>
+			{u.title}
+		</a>
+	);
+}
+
+/**
+ * Newest update large on the left with a gold-lit panel, the earlier ones on a timeline on
+ * the right. With a single update only the large panel shows.
+ */
+function UpdatesList({ items }: { items: UpdateItem[] }) {
+	const [latest, ...earlier] = items;
+	if (!latest) return null;
+	return (
+		<div
+			className={
+				earlier.length
+					? "grid gap-6 lg:grid-cols-[minmax(0,6fr)_minmax(0,5fr)] lg:gap-8"
+					: ""
+			}
+		>
+			<article
+				data-reveal-item
+				className="frame velvet relative flex flex-col justify-between gap-10 overflow-hidden rounded-xl p-7 sm:p-10"
+			>
+				<span
+					aria-hidden="true"
+					className="pointer-events-none absolute -top-16 -right-16 size-64 rounded-full bg-accent/10 blur-3xl"
+				/>
+				<span
+					aria-hidden="true"
+					className="grid size-12 place-items-center rounded-full bg-accent/10 text-accent ring-1 ring-accent/30"
+				>
+					<svg
+						viewBox="0 0 24 24"
+						fill="none"
+						stroke="currentColor"
+						strokeWidth="1.6"
+						strokeLinecap="round"
+						strokeLinejoin="round"
+						className="size-5"
+					>
+						<path d="M3 10v4h3l5 4V6L6 10H3Z" />
+						<path d="M15 9a4 4 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11" />
+					</svg>
+				</span>
+				<div>
+					<p className="label text-accent">
+						Newest · <time dateTime={latest.date}>{formatDate(latest.date)}</time>
+					</p>
+					<h3 className="mt-3 font-display text-[clamp(1.5rem,3vw,2.125rem)] leading-tight font-bold tracking-[-0.02em]">
+						<UpdateTitle u={latest} />
+					</h3>
+					<p className="mt-3 max-w-xl whitespace-pre-line text-lg text-ink-2">
+						{latest.summary}
+					</p>
+				</div>
+			</article>
+			{earlier.length > 0 && (
+				<ol className="relative flex flex-col gap-4 border-l border-line pl-6 sm:pl-8">
+					{earlier.map((u) => (
+						<li
+							key={u.id}
+							data-reveal-item
+							className="frame velvet relative rounded-lg p-6 transition-colors hover:border-accent-2/50"
+						>
+							<span
+								aria-hidden="true"
+								className="absolute top-8 -left-[1.9rem] size-3 rounded-full bg-accent ring-4 ring-bg sm:-left-[2.4rem]"
+							/>
+							<time className="label text-accent" dateTime={u.date}>
+								{formatDate(u.date)}
+							</time>
+							<h3 className="mt-2 font-display text-lg leading-snug font-bold tracking-[-0.01em]">
+								<UpdateTitle u={u} />
+							</h3>
+							<p className="mt-2 whitespace-pre-line text-ink-2">{u.summary}</p>
+						</li>
+					))}
+				</ol>
+			)}
+		</div>
+	);
+}
+
+/**
+ * Nothing published yet: the message on the left, and on the right a faded preview of
+ * where the first updates will appear. The preview is decoration (empty outlines, no text).
+ */
+function EmptyUpdates({ title, text }: { title: string; text: string }) {
+	return (
+		<div className="frame velvet grid overflow-hidden rounded-xl md:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
+			<div className="flex flex-col justify-center gap-4 p-7 sm:p-10">
+				<span
+					aria-hidden="true"
+					className="grid size-12 place-items-center rounded-full bg-accent/10 text-accent ring-1 ring-accent/30"
+				>
+					<svg
+						viewBox="0 0 24 24"
+						fill="none"
+						stroke="currentColor"
+						strokeWidth="1.6"
+						strokeLinecap="round"
+						strokeLinejoin="round"
+						className="size-6"
+					>
+						<path d="M4 9v6h3l6 4V5L7 9H4z" />
+						<path d="M17 9.5a4 4 0 0 1 0 5M19.5 7a7.5 7.5 0 0 1 0 10" />
+					</svg>
+				</span>
+				<p className="font-display text-2xl leading-tight font-bold tracking-[-0.015em] text-balance sm:text-[1.75rem]">
+					{title}
+				</p>
+				<p className="max-w-[38ch] leading-relaxed text-ink-2">{text}</p>
+			</div>
+			<div
+				aria-hidden="true"
+				className="relative hidden border-l border-line bg-bg/40 p-8 md:block"
+				style={{
+					maskImage: "linear-gradient(to bottom, #000 35%, transparent 100%)",
+					WebkitMaskImage:
+						"linear-gradient(to bottom, #000 35%, transparent 100%)",
+				}}
+			>
+				<div className="space-y-4">
+					{[1, 0.7, 0.45].map((o) => (
+						<div
+							key={o}
+							style={{ opacity: o }}
+							className="rounded-lg border border-dashed border-line-strong p-5"
+						>
+							<div className="h-2.5 w-16 rounded-full bg-accent/40" />
+							<div className="mt-4 h-3.5 w-3/4 rounded-full bg-ink/15" />
+							<div className="mt-3 h-2.5 w-full rounded-full bg-ink/10" />
+							<div className="mt-2 h-2.5 w-2/3 rounded-full bg-ink/10" />
+						</div>
+					))}
+				</div>
+			</div>
+		</div>
 	);
 }
 
@@ -331,20 +459,19 @@ function ClosingBand() {
 	const headingId = useId();
 	return (
 		<section aria-labelledby={headingId}>
-			<div className="mx-auto max-w-7xl px-5 py-16 sm:px-8 sm:py-20 lg:py-28">
+			<div className="mx-auto max-w-7xl px-5 py-16 sm:px-8 lg:py-24">
 				<div
 					data-reveal="up"
 					data-shine
 					data-spotlight
-					className="closing-panel spotlight relative overflow-hidden rounded-lg border border-line-strong"
+					className="closing-panel spotlight relative overflow-hidden rounded-2xl border border-line-strong"
 				>
-					{/* Gold hairline along the top edge, drawn in on arrival. */}
 					<span
 						aria-hidden="true"
 						data-reveal="line"
 						className="absolute inset-x-0 top-0 h-px bg-[linear-gradient(90deg,transparent,rgb(245_194_58/0.55)_30%,rgb(245_194_58/0.55)_70%,transparent)]"
 					/>
-					<div className="grid gap-9 px-6 py-11 sm:px-10 sm:py-14 md:grid-cols-[minmax(0,1fr)_auto] md:items-center md:gap-14 lg:px-16 lg:py-16">
+					<div className="grid items-center gap-10 px-6 py-10 sm:px-10 sm:py-12 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)] lg:gap-16 lg:px-16 lg:py-16">
 						<div>
 							<p
 								data-reveal="label"
@@ -356,34 +483,68 @@ function ClosingBand() {
 							<h2
 								id={headingId}
 								data-reveal="heading"
-								className="mt-5 max-w-[26ch] font-display text-[clamp(2.1rem,5vw,3.6rem)] leading-[1.02] font-bold tracking-[-0.03em] text-balance"
+								className="mt-5 font-display text-[clamp(2.25rem,5vw,3.5rem)] leading-[1.02] font-extrabold tracking-[-0.03em] text-balance"
 							>
 								{closing.heading}
-								{closing.text && (
-									<span className="mt-1.5 block font-semibold text-ink-2">
-										{closing.text}
-									</span>
-								)}
 							</h2>
-						</div>
-						<div data-magnetic="0.2" className="md:justify-self-end">
-							<Link
-								to="/chat"
-								className="btn-shine group flex min-h-14 w-full items-center justify-between gap-6 rounded-full bg-accent py-2 pr-2 pl-7 text-base font-semibold tracking-[-0.01em] text-bg shadow-[0_18px_40px_-18px_rgb(245_194_58/0.65),inset_0_1px_0_rgb(255_255_255/0.35),inset_0_-2px_0_rgb(0_0_0/0.16)] transition-[background-color,box-shadow,transform] duration-300 ease-[var(--ease-out-quart)] hover:bg-accent-hi hover:shadow-[0_22px_48px_-16px_rgb(245_194_58/0.8),inset_0_1px_0_rgb(255_255_255/0.4),inset_0_-2px_0_rgb(0_0_0/0.16)] active:scale-[0.98] md:w-auto"
-							>
-								{closing.cta}
-								<span
-									aria-hidden="true"
-									className="grid size-10 place-items-center overflow-hidden rounded-full bg-bg text-accent transition-colors duration-300 group-hover:bg-[#241933]"
+							{closing.text && (
+								<p className="mt-4 max-w-[34ch] text-lg leading-relaxed text-ink-2 text-pretty">
+									{closing.text}
+								</p>
+							)}
+							<div data-magnetic="0.2" className="mt-8 inline-block">
+								<Link
+									to="/chat"
+									className="btn-shine group flex min-h-14 items-center justify-between gap-6 rounded-full bg-accent py-2 pr-2 pl-7 text-base font-semibold tracking-[-0.01em] text-bg shadow-[0_18px_40px_-18px_rgb(245_194_58/0.65),inset_0_1px_0_rgb(255_255_255/0.35),inset_0_-2px_0_rgb(0_0_0/0.16)] transition-[background-color,box-shadow,transform] duration-300 ease-[var(--ease-out-quart)] hover:bg-accent-hi hover:shadow-[0_22px_48px_-16px_rgb(245_194_58/0.8),inset_0_1px_0_rgb(255_255_255/0.4),inset_0_-2px_0_rgb(0_0_0/0.16)] active:scale-[0.98]"
 								>
-									<ArrowIcon />
-								</span>
-							</Link>
+									{closing.cta}
+									<span
+										aria-hidden="true"
+										className="grid size-10 place-items-center overflow-hidden rounded-full bg-bg text-accent transition-colors duration-300 group-hover:bg-[#241933]"
+									>
+										<ArrowIcon />
+									</span>
+								</Link>
+							</div>
 						</div>
+						<ChatSketch />
 					</div>
 				</div>
 			</div>
 		</section>
+	);
+}
+
+/** A wordless sketch of a conversation: the team's bubble, then the player's. Decoration only. */
+function ChatSketch() {
+	return (
+		<div
+			aria-hidden="true"
+			className="mx-auto hidden w-full max-w-sm space-y-4 sm:block lg:max-w-none"
+		>
+			<div className="flex items-end gap-3">
+				<BrandBadge className="size-10 shrink-0 ring-1 ring-accent/40" />
+				<div className="w-[78%] rounded-2xl rounded-bl-sm border border-line-strong bg-surface/80 p-4 shadow-lg shadow-black/20">
+					<div className="h-2.5 w-11/12 rounded-full bg-ink/20" />
+					<div className="mt-2.5 h-2.5 w-3/4 rounded-full bg-ink/15" />
+					<div className="mt-2.5 h-2.5 w-1/2 rounded-full bg-ink/10" />
+				</div>
+			</div>
+			<div className="flex justify-end">
+				<div className="w-[62%] rounded-2xl rounded-br-sm bg-queen/25 p-4 ring-1 ring-queen/40">
+					<div className="h-2.5 w-4/5 rounded-full bg-ink/25" />
+					<div className="mt-2.5 h-2.5 w-3/5 rounded-full bg-ink/20" />
+				</div>
+			</div>
+			<div className="flex items-end gap-3">
+				<BrandBadge className="size-10 shrink-0 opacity-0" />
+				<div className="flex gap-1.5 rounded-2xl rounded-bl-sm border border-line-strong bg-surface/60 px-4 py-3.5">
+					<span className="size-2 rounded-full bg-accent/70" />
+					<span className="size-2 rounded-full bg-accent/45" />
+					<span className="size-2 rounded-full bg-accent/25" />
+				</div>
+			</div>
+		</div>
 	);
 }
 

@@ -4,7 +4,7 @@ TEST_DB ?= postgres://lqz:lqz@localhost:5434/lqz?sslmode=disable
 VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
 SQLC ?= $(shell command -v sqlc 2>/dev/null || echo $(HOME)/go/bin/sqlc)
 
-.PHONY: run build test vet fmt sqlc db-up docker seed-quiet
+.PHONY: run build test vet fmt sqlc db-up docker seed-quiet seed-demo
 
 # Start the API with variables from .env (falls back to .env.example).
 run:
@@ -15,6 +15,11 @@ run:
 seed-quiet:
 	@set -a; if [ -f .env ]; then . ./.env; else . ./.env.example; fi; set +a; \
 		psql "$$DATABASE_URL" -v ON_ERROR_STOP=1 -q -f scripts/seed-quiet-players.sql
+
+# TEST DATA: demo team + customers with chats, cashouts and payout tags (all @demo.example.com).
+seed-demo:
+	@set -a; if [ -f .env ]; then . ./.env; else . ./.env.example; fi; set +a; \
+		psql "$$DATABASE_URL" -v ON_ERROR_STOP=1 -q -f scripts/seed-demo.sql
 
 build:
 	CGO_ENABLED=0 go build -trimpath -ldflags="-s -w -X main.version=$(VERSION)" -o bin/api ./cmd/api
