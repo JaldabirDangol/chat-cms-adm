@@ -206,8 +206,37 @@ describe("schemas", () => {
 					flaggedBy: { id: "u2", name: "Sam", avatarUrl: null },
 				},
 			},
+			payoutTags: [
+				{
+					id: "t1",
+					name: "$vip",
+					imageUrl: "/api/payout-tags/f1",
+					updatedAt: "2026-12-05T10:00:00Z",
+				},
+			],
+			cashout: {
+				id: "k1",
+				customer: {
+					id: "u1",
+					name: "A",
+					avatarUrl: null,
+					payoutTags: [],
+				},
+				conversationId: "c1",
+				amountCents: 2550,
+				note: null,
+				status: "pending" as const,
+				createdAt: "2026-12-06T10:00:00Z",
+				createdBy: { id: "u2", name: "Sam", avatarUrl: null },
+				clearedAt: null,
+				clearedBy: null,
+			},
 		};
 		expect(customerProfileSchema.parse(profile)).toEqual(profile);
+		// Older API without payout fields: tags default to [], cashout to null.
+		const { payoutTags: _t, cashout: _c, ...noPayout } = profile;
+		expect(customerProfileSchema.parse(noPayout).payoutTags).toEqual([]);
+		expect(customerProfileSchema.parse(noPayout).cashout).toBeNull();
 		// Older API without notes/nickname: defaults to empty.
 		const { notes: _n, ...older } = profile;
 		expect(customerProfileSchema.parse(older).notes.agentNote).toBeNull();

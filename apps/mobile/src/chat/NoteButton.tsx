@@ -1,6 +1,6 @@
 import { myNoteQuery } from "@lqz/chat-core/chat/queries";
 import { PressableScale } from "@lqz/mobile-kit/motion";
-import { color, MIN_TOUCH, radius, space, text } from "@lqz/mobile-kit/theme";
+import { color, MIN_TOUCH, radius } from "@lqz/mobile-kit/theme";
 import { useQuery } from "@tanstack/react-query";
 import { SymbolView } from "expo-symbols";
 import { useState } from "react";
@@ -22,10 +22,9 @@ export function NoteButton({ userId }: { userId: string }) {
 			>
 				<SymbolView
 					name={{ ios: "note.text", android: "edit_note" }}
-					size={20}
+					size={22}
 					tintColor={tint}
 				/>
-				<Text style={[styles.label, { color: tint }]}>Note</Text>
 			</PressableScale>
 			<NoteSheet userId={userId} open={open} onClose={() => setOpen(false)} />
 		</View>
@@ -35,14 +34,12 @@ export function NoteButton({ userId }: { userId: string }) {
 const styles = StyleSheet.create({
 	button: {
 		minHeight: MIN_TOUCH,
-		flexDirection: "row",
+		minWidth: MIN_TOUCH,
 		alignItems: "center",
-		gap: space[1],
-		paddingHorizontal: space[3],
+		justifyContent: "center",
 		borderRadius: radius.full,
 		borderWidth: 1,
 		borderColor: color.lineStrong,
 	},
 	has: { borderColor: color.accent },
-	label: { ...text.bodyStrong, fontSize: 14 },
 });

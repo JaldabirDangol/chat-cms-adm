@@ -124,3 +124,7 @@ shown to signed-in customers at `/chat/gallery`. Contract [../api/gallery-v1.md]
 - Two-agent E2E split (assignment between agents was unit-tested, not driven in a browser).
 - Sound for agent notifications (optional in scope).
 - Launcher opens `/chat`; the expandable in-page panel on desktop is not built.
+
+### Added 2026-12-09
+
+- Cashout tab, customer-panel cashout controls and players' payout tag ([api/cashout-v1.md](../api/cashout-v1.md)). Mobile apps not yet.

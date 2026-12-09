@@ -20,6 +20,8 @@
 | [api/live-wins-v1.md](api/live-wins-v1.md) | Live wins banner: agents post who won what, website shows it |
 | [api/visitors-v1.md](api/visitors-v1.md) | Website visitors (country, device, source) and website/app use in chat |
 | [api/outreach-v1.md](api/outreach-v1.md) | Messaging quiet players by chat or email; saved messages; unsubscribe |
+| [ENV.md](ENV.md) | Every environment variable and secret of the website, inbox, both phone apps and the API (names only) |
+| [api/cashout-v1.md](api/cashout-v1.md) | Players' payout tag (name + image) and the team's Cashout list |
 | [api/vault-v1.md](api/vault-v1.md) | The team app's hidden notes behind a team PIN |
 | [api/export-v1.md](api/export-v1.md) | Export page: dashboard, visitors and customers as CSV |
 

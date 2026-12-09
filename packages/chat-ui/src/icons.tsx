@@ -402,3 +402,13 @@ export function MoonIcon({ className = "size-5" }: IconProps) {
 		</svg>
 	);
 }
+
+export function WalletIcon({ className = "size-5" }: IconProps) {
+	return (
+		<svg {...base} className={className} aria-hidden="true">
+			<path d="M3 7a2 2 0 0 1 2-2h12v4" />
+			<path d="M3 7v10a2 2 0 0 0 2 2h14a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1H5a2 2 0 0 1-2-2z" />
+			<circle cx="16.5" cy="14" r="1" />
+		</svg>
+	);
+}

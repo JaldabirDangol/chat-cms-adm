@@ -2,11 +2,11 @@ import { Avatar } from "@lqz/chat-ui/Avatar";
 import {
 	BellIcon,
 	BellOffIcon,
-	EyeIcon,
 	LiveIcon,
 	LogOutIcon,
 	MoonIcon,
 	PhoneIcon,
+	WalletIcon,
 	SettingsIcon,
 	VolumeIcon,
 	VolumeOffIcon,
@@ -121,7 +121,7 @@ export function AccountMenu({
 					</p>
 				)}
 				{placement === "header" && (
-					// Phones have no rail: Quiet players, Live, Visitors, Download and Settings live here.
+					// Phones have no rail: Quiet players, Live, Cashout, Download and Settings live here.
 					<Link
 						to="/quiet"
 						search={(prev) => ({ view: prev.view ?? "all" })}
@@ -134,6 +134,17 @@ export function AccountMenu({
 				)}
 				{placement === "header" && (
 					<Link
+						to="/cashout"
+						search={(prev) => ({ view: prev.view ?? "all" })}
+						onClick={() => setOpen(false)}
+						className="flex min-h-11 w-full items-center gap-2.5 rounded-[4px] px-3 text-left text-sm text-ink transition-colors hover:bg-bg-2"
+					>
+						<WalletIcon className="size-4" />
+						Cashout
+					</Link>
+				)}
+				{placement === "header" && (
+					<Link
 						to="/live"
 						search={(prev) => ({ view: prev.view ?? "all" })}
 						onClick={() => setOpen(false)}
@@ -141,17 +152,6 @@ export function AccountMenu({
 					>
 						<LiveIcon className="size-4" />
 						Live
-					</Link>
-				)}
-				{placement === "header" && (
-					<Link
-						to="/visitors"
-						search={(prev) => ({ view: prev.view ?? "all" })}
-						onClick={() => setOpen(false)}
-						className="flex min-h-11 w-full items-center gap-2.5 rounded-[4px] px-3 text-left text-sm text-ink transition-colors hover:bg-bg-2"
-					>
-						<EyeIcon className="size-4" />
-						Visitors
 					</Link>
 				)}
 				{placement === "header" && (

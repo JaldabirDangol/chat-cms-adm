@@ -3,6 +3,7 @@ import { SupportAvatar } from "@lqz/chat-ui/Avatar";
 import { ChevronLeftIcon, ImageIcon, PanelRightIcon } from "@lqz/chat-ui/icons";
 import { Link } from "@tanstack/react-router";
 import { NoteButton } from "./NoteButton";
+import { PayoutTagButton } from "./PayoutTagButton";
 
 /**
  * Thread header, like the agent inbox's: back to the website (phones), who you
@@ -47,6 +48,7 @@ export function ChatHeader({
 					agentsOnline={agentsOnline}
 				/>
 			</div>
+			<PayoutTagButton userId={userId} />
 			<NoteButton userId={userId} />
 			<Link
 				to="/chat/gallery"

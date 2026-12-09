@@ -17,6 +17,7 @@ import (
 	"lqz/api/internal/account"
 	"lqz/api/internal/auth"
 	"lqz/api/internal/avatars"
+	"lqz/api/internal/cashout"
 	"lqz/api/internal/chat"
 	"lqz/api/internal/config"
 	"lqz/api/internal/gallery"
@@ -46,6 +47,7 @@ type App struct {
 	Avatars  *avatars.Service
 	Visitors *visitors.Service
 	Vault    *vault.Service // the team's hidden notes
+	Cashout  *cashout.Service
 	Hub      *realtime.Hub
 	Handoffs *auth.Handoffs    // mobile sign-in codes
 	Account  *account.Service  // account deletion
@@ -80,6 +82,7 @@ func NewApp(cfg *config.Config, pool *pgxpool.Pool, store storage.Store, log *sl
 	a.Push = push.NewService(pool, nil, cfg.SupportName, log)
 	a.Visitors = visitors.NewService(pool, cfg.PublicURL, log)
 	a.Vault = vault.NewService(pool, log)
+	a.Cashout = cashout.NewService(pool, store, log)
 	a.visitLimiter = auth.NewLimiter(120, time.Minute)
 	a.exportLimiter = auth.NewLimiter(5, time.Minute)
 	a.Outreach = outreach.NewService(pool, a.Chat, nil, a.supportName(), cfg.PublicURL, log)
@@ -159,6 +162,14 @@ func (a *App) Handler() http.Handler {
 			r.Post("/me/avatar", a.meAvatarUpload)
 			r.Post("/me/avatar/delete", a.meAvatarDelete)
 			r.Get("/avatars/{id}", a.avatarFile)
+			r.Get("/payout-tags/{id}", a.payoutTagFile) // owner or agent (docs/api/cashout-v1.md)
+		})
+		r.Group(func(r chi.Router) { // payout tag: players only
+			r.Use(a.requireUser, requireRole(users.RoleCustomer))
+			r.Get("/me/payout-tags", a.meListPayoutTags)
+			r.Post("/me/payout-tags", a.meAddPayoutTag)
+			r.Post("/me/payout-tags/{id}", a.meUpdatePayoutTag)
+			r.Post("/me/payout-tags/{id}/delete", a.meDeletePayoutTag)
 		})
 
 		r.Route("/chat", func(r chi.Router) {
@@ -217,6 +228,9 @@ func (a *App) Handler() http.Handler {
 			r.Post("/live-wins", a.agentCreateLiveWin)
 			r.Post("/live-wins/{id}/delete", a.agentDeleteLiveWin)
 			// The team's hidden notes behind a PIN (docs/api/vault-v1.md).
+			r.Get("/cashouts", a.agentCashouts)
+			r.Post("/cashouts", a.agentCreateCashout)
+			r.Post("/cashouts/{id}/clear", a.agentClearCashout)
 			r.Get("/vault", a.agentVaultStatus)
 			r.Post("/vault/pin", a.agentVaultSetPin)
 			r.Post("/vault/unlock", a.agentVaultUnlock)

@@ -17,6 +17,7 @@ import {
 	View,
 } from "react-native";
 import { NoteCard } from "../../account/NoteCard";
+import { PayoutTagsCard } from "../../account/PayoutTagsCard";
 import { useProfilePhoto } from "../../account/useProfilePhoto";
 import { alerts } from "../../alerts";
 import { useSession, useUser } from "../../auth/SessionProvider";
@@ -93,6 +94,7 @@ export default function AccountScreen() {
 					</Text>
 				) : null}
 
+				<PayoutTagsCard userId={user.id} />
 				<NoteCard userId={user.id} />
 
 				<Section title="New messages">

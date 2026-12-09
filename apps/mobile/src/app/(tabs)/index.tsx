@@ -18,6 +18,7 @@ import { useUser } from "../../auth/SessionProvider";
 import { AttachmentTray } from "../../chat/AttachmentTray";
 import { AttachSheet } from "../../chat/AttachSheet";
 import { NoteButton } from "../../chat/NoteButton";
+import { PayoutTagButton } from "../../chat/PayoutTagButton";
 import { useAttachments } from "../../chat/useAttachments";
 import { useCustomerChat } from "../../chat/useCustomerChat";
 import { useSite } from "../../content/useContent";
@@ -98,7 +99,12 @@ function ChatView({
 						<View style={[styles.dot, dotStyle[status.tone]]} />
 					</View>
 				}
-				trailing={<NoteButton userId={user.id} />}
+				trailing={
+					<View style={styles.headerActions}>
+						<PayoutTagButton userId={user.id} />
+						<NoteButton userId={user.id} />
+					</View>
+				}
 			/>
 			<ConnectionBanner offline={chat.connection.state === "offline"} />
 			{chat.thread.isError && chat.messages.length === 0 ? (
@@ -183,6 +189,7 @@ const dotStyle = StyleSheet.create({
 
 const styles = StyleSheet.create({
 	screen: { flex: 1, backgroundColor: color.bg },
+	headerActions: { flexDirection: "row", alignItems: "center", gap: 8 },
 	dot: {
 		position: "absolute",
 		right: -1,

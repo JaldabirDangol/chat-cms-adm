@@ -2,7 +2,7 @@
 
 **Read this first when resuming work.** Update it at the end of every working session.
 
-_Last updated: 2026-12-08_
+_Last updated: 2026-12-09_
 
 ## Where we are
 
@@ -49,6 +49,23 @@ Current focus (owner's request): **the website**.
 - One folder, `chat-cms-site`; the `chat-cms-site-web` worktree was removed (owner).
 - `mobile` was merged into **`master`** (fast-forward): master has the website, inbox, both apps
   and the full API. Work on `master`; `mobile` is kept but not needed.
+
+## Changed 2026-12-09 — payout tag and Cashout (owner's request)
+
+- Players save a **payout tag** (name + optional image) from the website's profile menu and a new
+  **Tag** button in the chat header. Agents see it in the customer panel and on each cashout.
+- Agents get a **Cashout** tab in the web inbox (rail + phone menu, pending badge): add a player
+  with an amount and note, **Clear** it, see *Cleared* history. One pending cashout per player.
+  Also controls in the customer panel. Contract: [api/cashout-v1.md](api/cashout-v1.md); migration 0022.
+- Checked: Go tests (race), 181 chat-core / 22 chat-ui / 36 admin / 49 web unit tests, typecheck,
+  admin build. **Not clicked through in a browser.**
+- **Follow-up (same day, owner):** players can keep **up to 5 tags** (migration 0023); tag editor
+  redesigned (cards + image drop area with preview); both phone apps got the feature (customer
+  app: Account card + chat-header Tag button; team app: Cashout chip beside Unread/Unassigned,
+  tags + cashout on the customer sheet); web inbox **Dashboard and Visitors are one page with
+  tabs** (rail/phone menu lose the Visitors item).
+- **Not checked on a device/emulator** (mobile) or in a browser. Open question: show a currency?
+  (none stated, so none is shown.)
 
 ## Changed 2026-12-08 — SEO, sitemap, app downloads, Resend (owner's request)
 

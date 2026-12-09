@@ -10,6 +10,7 @@ import {
 	getStats,
 	getVisitorStats,
 	listAgents,
+	listCashouts,
 	listGalleryPhotos,
 	listInbox,
 	listOnlineCustomers,
@@ -55,6 +56,9 @@ export const inboxKeys = {
 	outreachConfig: (uid: string) => ["inbox", uid, "outreach-config"] as const,
 	templates: (uid: string) => ["inbox", uid, "templates"] as const,
 	gameNames: (uid: string) => ["inbox", uid, "game-names"] as const,
+	cashouts: (uid: string, status: "pending" | "cleared") =>
+		["inbox", uid, "cashouts", status] as const,
+	cashoutsAll: (uid: string) => ["inbox", uid, "cashouts"] as const,
 	devices: (uid: string) => ["inbox", uid, "devices"] as const,
 };
 
@@ -138,4 +142,13 @@ export const visitorsQuery = (uid: string, tz: string, days: VisitorPeriod) =>
 		queryFn: ({ signal }) => getVisitorStats(tz, days, signal),
 		staleTime: 30_000,
 		placeholderData: keepPreviousData,
+	});
+
+/** Cashouts (docs/api/cashout-v1.md). No socket events, so the lists refetch every 15 s. */
+export const cashoutsQuery = (uid: string, status: "pending" | "cleared") =>
+	queryOptions({
+		queryKey: inboxKeys.cashouts(uid, status),
+		queryFn: ({ signal }) => listCashouts(status, signal),
+		refetchInterval: 15_000,
+		staleTime: 5_000,
 	});

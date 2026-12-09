@@ -2,13 +2,13 @@ import { BrandBadge } from "@lqz/chat-ui/BrandBadge";
 import {
 	ChartIcon,
 	DownloadIcon,
-	EyeIcon,
 	ImageIcon,
 	InboxIcon,
 	LiveIcon,
 	MoonIcon,
 	PhoneIcon,
 	SettingsIcon,
+	WalletIcon,
 } from "@lqz/chat-ui/icons";
 import { RailItemBody, railItemClass, railNavClass } from "@lqz/chat-ui/Rail";
 import { Link } from "@tanstack/react-router";
@@ -18,6 +18,7 @@ import { AccountMenu } from "./AccountMenu";
 export function Rail({
 	section,
 	unread,
+	cashouts = 0,
 	onSignOut,
 	signingOut,
 }: {
@@ -25,13 +26,14 @@ export function Rail({
 		| "inbox"
 		| "dashboard"
 		| "quiet"
+		| "cashout"
 		| "gallery"
 		| "live"
-		| "visitors"
 		| "export"
 		| "download"
 		| "settings";
 	unread: number;
+	cashouts?: number;
 	onSignOut: () => void;
 	signingOut: boolean;
 }) {
@@ -78,6 +80,23 @@ export function Rail({
 				</li>
 				<li>
 					<Link
+						to="/cashout"
+						search={(prev) => ({ view: prev.view ?? "all" })}
+						aria-current={section === "cashout" ? "page" : undefined}
+						aria-label={
+							cashouts > 0 ? `Cashout, ${cashouts} pending` : "Cashout"
+						}
+						className={railItemClass(section === "cashout")}
+					>
+						<RailItemBody
+							icon={<WalletIcon />}
+							label="Cashout"
+							badge={cashouts}
+						/>
+					</Link>
+				</li>
+				<li>
+					<Link
 						to="/gallery"
 						search={(prev) => ({ view: prev.view ?? "all" })}
 						aria-current={section === "gallery" ? "page" : undefined}
@@ -94,19 +113,6 @@ export function Rail({
 						className={railItemClass(section === "live")}
 					>
 						<RailItemBody icon={<LiveIcon />} label="Live" />
-					</Link>
-				</li>
-				<li>
-					<Link
-						to="/visitors"
-						search={(prev) => ({ view: prev.view ?? "all" })}
-						aria-current={section === "visitors" ? "page" : undefined}
-						className={railItemClass(section === "visitors")}
-					>
-						<RailItemBody
-							icon={<EyeIcon className="size-5" />}
-							label="Visitors"
-						/>
 					</Link>
 				</li>
 				<li>

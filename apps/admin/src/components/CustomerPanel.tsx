@@ -3,6 +3,7 @@ import { Avatar } from "@lqz/chat-ui/Avatar";
 import { useQuery } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { customerQuery } from "#/lib/inboxQueries";
+import { CustomerCashout } from "./CustomerCashout";
 import { CustomerNotes } from "./CustomerNotes";
 import { useCustomerOnline, useInbox } from "./InboxProvider";
 import { ScamBadge } from "./ScamAlert";
@@ -113,6 +114,8 @@ export function CustomerPanel({
 					</>
 				)}
 			</Section>
+
+			{customer.data && <CustomerCashout customer={customer.data} />}
 
 			{customer.data && (
 				<section className="mt-7 border-t border-line pt-5">

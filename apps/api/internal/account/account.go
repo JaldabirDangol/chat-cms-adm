@@ -61,6 +61,15 @@ func (s *Service) DeleteCustomer(ctx context.Context, userID string) error {
 		if u.AvatarFileID != nil {
 			fileIDs = append(fileIDs, *u.AvatarFileID)
 		}
+		tags, err := q.ListPayoutTags(ctx, []string{userID})
+		if err != nil {
+			return err
+		}
+		for _, t := range tags {
+			if t.FileID != nil {
+				fileIDs = append(fileIDs, *t.FileID)
+			}
+		}
 		if sessionIDs, err = q.ListUserSessionIDs(ctx, userID); err != nil {
 			return err
 		}

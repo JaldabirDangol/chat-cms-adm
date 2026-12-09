@@ -13,7 +13,7 @@ import {
 } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { setOpenConversation, visibleInView } from "#/lib/inboxCache";
-import { countsQuery, listQuery } from "#/lib/inboxQueries";
+import { cashoutsQuery, countsQuery, listQuery } from "#/lib/inboxQueries";
 import { adjacentId, shortcutFor } from "#/lib/shortcuts";
 import { AccountMenu } from "./AccountMenu";
 import { ConversationList } from "./ConversationList";
@@ -41,11 +41,8 @@ export function InboxLayout({
 	});
 	const onGallery = useMatch({ from: "/_inbox/gallery", shouldThrow: false });
 	const onLive = useMatch({ from: "/_inbox/live", shouldThrow: false });
+	const onCashout = useMatch({ from: "/_inbox/cashout", shouldThrow: false });
 	const onQuiet = useMatch({ from: "/_inbox/quiet", shouldThrow: false });
-	const onVisitors = useMatch({
-		from: "/_inbox/visitors",
-		shouldThrow: false,
-	});
 	const onSettings = useMatch({
 		from: "/_inbox/settings",
 		shouldThrow: false,
@@ -57,15 +54,15 @@ export function InboxLayout({
 	});
 	const page = onDashboard
 		? "dashboard"
-		: onQuiet
+		: onCashout
+			? "cashout"
+			: onQuiet
 			? "quiet"
 			: onGallery
 				? "gallery"
 				: onLive
 					? "live"
-					: onVisitors
-						? "visitors"
-						: onSettings
+					: onSettings
 							? "settings"
 							: onExport
 								? "export"
@@ -73,6 +70,7 @@ export function InboxLayout({
 									? "download"
 									: null;
 	const unread = counts.data?.unread ?? 0;
+	const pendingCashouts = useQuery(cashoutsQuery(user.id, "pending")).data?.pendingCount ?? 0;
 	const mobileLink =
 		"relative grid size-11 place-items-center rounded-md text-ink-2 hover:bg-surface hover:text-ink";
 
@@ -81,6 +79,7 @@ export function InboxLayout({
 			<Rail
 				section={page ?? "inbox"}
 				unread={unread}
+				cashouts={pendingCashouts}
 				onSignOut={onSignOut}
 				signingOut={signingOut}
 			/>
@@ -93,15 +92,15 @@ export function InboxLayout({
 						<p className="flex-1 font-display text-lg font-semibold tracking-tight">
 							{page === "dashboard"
 								? "Dashboard"
-								: page === "quiet"
+								: page === "cashout"
+									? "Cashout"
+									: page === "quiet"
 									? "Quiet players"
 									: page === "gallery"
 										? "Gallery"
 										: page === "live"
 											? "Live"
-											: page === "visitors"
-												? "Visitors"
-												: page === "export"
+											: page === "export"
 													? "Export"
 													: page === "download"
 														? "Download"

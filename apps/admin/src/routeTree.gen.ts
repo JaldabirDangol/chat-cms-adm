@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as InboxRouteImport } from './routes/_inbox'
 import { Route as InboxIndexRouteImport } from './routes/_inbox/index'
+import { Route as InboxCashoutRouteImport } from './routes/_inbox/cashout'
 import { Route as InboxDashboardRouteImport } from './routes/_inbox/dashboard'
 import { Route as InboxDownloadRouteImport } from './routes/_inbox/download'
 import { Route as InboxExportRouteImport } from './routes/_inbox/export'
@@ -18,7 +19,6 @@ import { Route as InboxGalleryRouteImport } from './routes/_inbox/gallery'
 import { Route as InboxLiveRouteImport } from './routes/_inbox/live'
 import { Route as InboxQuietRouteImport } from './routes/_inbox/quiet'
 import { Route as InboxSettingsRouteImport } from './routes/_inbox/settings'
-import { Route as InboxVisitorsRouteImport } from './routes/_inbox/visitors'
 import { Route as InboxCConversationIdRouteImport } from './routes/_inbox/c.$conversationId'
 
 const InboxRoute = InboxRouteImport.update({
@@ -28,6 +28,11 @@ const InboxRoute = InboxRouteImport.update({
 const InboxIndexRoute = InboxIndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => InboxRoute,
+} as any)
+const InboxCashoutRoute = InboxCashoutRouteImport.update({
+  id: '/cashout',
+  path: '/cashout',
   getParentRoute: () => InboxRoute,
 } as any)
 const InboxDashboardRoute = InboxDashboardRouteImport.update({
@@ -65,11 +70,6 @@ const InboxSettingsRoute = InboxSettingsRouteImport.update({
   path: '/settings',
   getParentRoute: () => InboxRoute,
 } as any)
-const InboxVisitorsRoute = InboxVisitorsRouteImport.update({
-  id: '/visitors',
-  path: '/visitors',
-  getParentRoute: () => InboxRoute,
-} as any)
 const InboxCConversationIdRoute = InboxCConversationIdRouteImport.update({
   id: '/c/$conversationId',
   path: '/c/$conversationId',
@@ -78,6 +78,7 @@ const InboxCConversationIdRoute = InboxCConversationIdRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof InboxIndexRoute
+  '/cashout': typeof InboxCashoutRoute
   '/dashboard': typeof InboxDashboardRoute
   '/download': typeof InboxDownloadRoute
   '/export': typeof InboxExportRoute
@@ -85,10 +86,10 @@ export interface FileRoutesByFullPath {
   '/live': typeof InboxLiveRoute
   '/quiet': typeof InboxQuietRoute
   '/settings': typeof InboxSettingsRoute
-  '/visitors': typeof InboxVisitorsRoute
   '/c/$conversationId': typeof InboxCConversationIdRoute
 }
 export interface FileRoutesByTo {
+  '/cashout': typeof InboxCashoutRoute
   '/dashboard': typeof InboxDashboardRoute
   '/download': typeof InboxDownloadRoute
   '/export': typeof InboxExportRoute
@@ -96,13 +97,13 @@ export interface FileRoutesByTo {
   '/live': typeof InboxLiveRoute
   '/quiet': typeof InboxQuietRoute
   '/settings': typeof InboxSettingsRoute
-  '/visitors': typeof InboxVisitorsRoute
   '/': typeof InboxIndexRoute
   '/c/$conversationId': typeof InboxCConversationIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/_inbox': typeof InboxRouteWithChildren
+  '/_inbox/cashout': typeof InboxCashoutRoute
   '/_inbox/dashboard': typeof InboxDashboardRoute
   '/_inbox/download': typeof InboxDownloadRoute
   '/_inbox/export': typeof InboxExportRoute
@@ -110,7 +111,6 @@ export interface FileRoutesById {
   '/_inbox/live': typeof InboxLiveRoute
   '/_inbox/quiet': typeof InboxQuietRoute
   '/_inbox/settings': typeof InboxSettingsRoute
-  '/_inbox/visitors': typeof InboxVisitorsRoute
   '/_inbox/': typeof InboxIndexRoute
   '/_inbox/c/$conversationId': typeof InboxCConversationIdRoute
 }
@@ -118,6 +118,7 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/cashout'
     | '/dashboard'
     | '/download'
     | '/export'
@@ -125,10 +126,10 @@ export interface FileRouteTypes {
     | '/live'
     | '/quiet'
     | '/settings'
-    | '/visitors'
     | '/c/$conversationId'
   fileRoutesByTo: FileRoutesByTo
   to:
+    | '/cashout'
     | '/dashboard'
     | '/download'
     | '/export'
@@ -136,12 +137,12 @@ export interface FileRouteTypes {
     | '/live'
     | '/quiet'
     | '/settings'
-    | '/visitors'
     | '/'
     | '/c/$conversationId'
   id:
     | '__root__'
     | '/_inbox'
+    | '/_inbox/cashout'
     | '/_inbox/dashboard'
     | '/_inbox/download'
     | '/_inbox/export'
@@ -149,7 +150,6 @@ export interface FileRouteTypes {
     | '/_inbox/live'
     | '/_inbox/quiet'
     | '/_inbox/settings'
-    | '/_inbox/visitors'
     | '/_inbox/'
     | '/_inbox/c/$conversationId'
   fileRoutesById: FileRoutesById
@@ -172,6 +172,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof InboxIndexRouteImport
+      parentRoute: typeof InboxRoute
+    }
+    '/_inbox/cashout': {
+      id: '/_inbox/cashout'
+      path: '/cashout'
+      fullPath: '/cashout'
+      preLoaderRoute: typeof InboxCashoutRouteImport
       parentRoute: typeof InboxRoute
     }
     '/_inbox/dashboard': {
@@ -223,13 +230,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof InboxSettingsRouteImport
       parentRoute: typeof InboxRoute
     }
-    '/_inbox/visitors': {
-      id: '/_inbox/visitors'
-      path: '/visitors'
-      fullPath: '/visitors'
-      preLoaderRoute: typeof InboxVisitorsRouteImport
-      parentRoute: typeof InboxRoute
-    }
     '/_inbox/c/$conversationId': {
       id: '/_inbox/c/$conversationId'
       path: '/c/$conversationId'
@@ -241,6 +241,7 @@ declare module '@tanstack/react-router' {
 }
 
 interface InboxRouteChildren {
+  InboxCashoutRoute: typeof InboxCashoutRoute
   InboxDashboardRoute: typeof InboxDashboardRoute
   InboxDownloadRoute: typeof InboxDownloadRoute
   InboxExportRoute: typeof InboxExportRoute
@@ -248,12 +249,12 @@ interface InboxRouteChildren {
   InboxLiveRoute: typeof InboxLiveRoute
   InboxQuietRoute: typeof InboxQuietRoute
   InboxSettingsRoute: typeof InboxSettingsRoute
-  InboxVisitorsRoute: typeof InboxVisitorsRoute
   InboxIndexRoute: typeof InboxIndexRoute
   InboxCConversationIdRoute: typeof InboxCConversationIdRoute
 }
 
 const InboxRouteChildren: InboxRouteChildren = {
+  InboxCashoutRoute: InboxCashoutRoute,
   InboxDashboardRoute: InboxDashboardRoute,
   InboxDownloadRoute: InboxDownloadRoute,
   InboxExportRoute: InboxExportRoute,
@@ -261,7 +262,6 @@ const InboxRouteChildren: InboxRouteChildren = {
   InboxLiveRoute: InboxLiveRoute,
   InboxQuietRoute: InboxQuietRoute,
   InboxSettingsRoute: InboxSettingsRoute,
-  InboxVisitorsRoute: InboxVisitorsRoute,
   InboxIndexRoute: InboxIndexRoute,
   InboxCConversationIdRoute: InboxCConversationIdRoute,
 }

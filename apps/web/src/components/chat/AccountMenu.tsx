@@ -1,5 +1,6 @@
 import type { User } from "@lqz/chat-core/api/schemas";
 import { Avatar } from "@lqz/chat-ui/Avatar";
+import { PayoutTagForm } from "@lqz/chat-ui/PayoutTagForm";
 import { ProfilePhoto } from "@lqz/chat-ui/ProfilePhoto";
 import { useOutsideClose } from "@lqz/chat-ui/popover";
 import { useId, useState } from "react";
@@ -34,7 +35,7 @@ export function AccountMenu({
 			<div
 				id={menuId}
 				hidden={!open}
-				className="pop-in absolute bottom-0 left-full z-40 ml-2 w-64 rounded-md border border-line-strong bg-surface p-1.5 shadow-2xl shadow-black/40"
+				className="pop-in absolute bottom-0 left-full z-40 ml-2 w-72 rounded-md border border-line-strong bg-surface p-1.5 shadow-2xl shadow-black/40"
 			>
 				<div className="px-3 py-2.5">
 					<p className="label mb-2.5">Signed in as</p>
@@ -43,6 +44,18 @@ export function AccountMenu({
 						<p className="truncate text-xs text-ink-2">{user.email}</p>
 					</ProfilePhoto>
 				</div>
+				<div className="my-1 h-px bg-line" />
+				<details className="group px-3 py-1">
+					<summary className="flex min-h-11 cursor-pointer list-none items-center justify-between text-sm text-ink">
+						Payout tags
+						<span aria-hidden="true" className="text-ink-2 group-open:rotate-180">
+							▾
+						</span>
+					</summary>
+					<div className="pt-2 pb-2">
+						<PayoutTagForm userId={user.id} />
+					</div>
+				</details>
 				<div className="my-1 h-px bg-line" />
 				<button
 					type="button"

@@ -9,6 +9,13 @@ import {
 import { ApiError, apiFetch, apiFetchBlob, isApiError } from "./client";
 import {
 	type AgentLiveWin,
+	type Cashout,
+	type CashoutList,
+	cashoutResponseSchema,
+	cashoutsResponseSchema,
+	type PayoutTag,
+	payoutTagResponseSchema,
+	payoutTagsResponseSchema,
 	type AgentSummary,
 	type Attachment,
 	type AuthConfig,
@@ -898,4 +905,104 @@ export function downloadCustomersCsv(
 		`/api/agent/export/customers.csv?${new URLSearchParams({ tz })}`,
 		signal,
 	);
+}
+
+/** The signed-in player's payout tags, oldest first (docs/api/cashout-v1.md). */
+export async function listPayoutTags(signal?: AbortSignal): Promise<PayoutTag[]> {
+	const { payoutTags } = await apiFetch(
+		"/api/me/payout-tags",
+		payoutTagsResponseSchema,
+		{ signal },
+	);
+	return payoutTags;
+}
+
+export type PayoutTagInput = {
+	name: string;
+	/** Replaces the picture. */
+	image?: UploadFile;
+	imageName?: string;
+	/** Drops the picture (updates only). */
+	removeImage?: boolean;
+};
+
+async function postTag(
+	path: string,
+	input: PayoutTagInput,
+	options: UploadOptions,
+): Promise<PayoutTag> {
+	const form = new FormData();
+	form.append("name", input.name);
+	if (input.removeImage) form.append("removeImage", "true");
+	if (input.image) {
+		appendFile(form, "file", input.image, input.imageName ?? "tag.jpg");
+	}
+	const { payoutTag } = await uploadForm(
+		path,
+		form,
+		payoutTagResponseSchema,
+		options,
+	);
+	return payoutTag;
+}
+
+export function addPayoutTag(
+	input: PayoutTagInput,
+	options: UploadOptions = {},
+): Promise<PayoutTag> {
+	return postTag("/api/me/payout-tags", input, options);
+}
+
+export function updatePayoutTag(
+	id: string,
+	input: PayoutTagInput,
+	options: UploadOptions = {},
+): Promise<PayoutTag> {
+	return postTag(
+		`/api/me/payout-tags/${encodeURIComponent(id)}`,
+		input,
+		options,
+	);
+}
+
+export function deletePayoutTag(id: string): Promise<void> {
+	return apiFetch(
+		`/api/me/payout-tags/${encodeURIComponent(id)}/delete`,
+		undefined,
+		{ method: "POST" },
+	);
+}
+
+/** Agents: pending cashouts (oldest first) or the last cleared ones. */
+export function listCashouts(
+	status: "pending" | "cleared",
+	signal?: AbortSignal,
+): Promise<CashoutList> {
+	return apiFetch(
+		`/api/agent/cashouts?status=${status}`,
+		cashoutsResponseSchema,
+		{ signal },
+	);
+}
+
+export async function createCashout(input: {
+	customerId: string;
+	amountCents: number;
+	note?: string;
+}): Promise<Cashout> {
+	const { cashout } = await apiFetch(
+		"/api/agent/cashouts",
+		cashoutResponseSchema,
+		{ method: "POST", body: input },
+	);
+	return cashout;
+}
+
+export async function clearCashout(id: string): Promise<Cashout> {
+	const { cashout } = await apiFetch(
+		`/api/agent/cashouts/${encodeURIComponent(id)}/clear`,
+		cashoutResponseSchema,
+		{ method: "POST" },
+	);
+	return cashout;
 }

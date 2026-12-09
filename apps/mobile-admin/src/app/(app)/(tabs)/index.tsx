@@ -42,6 +42,7 @@ import Animated, {
 	FadeOut,
 	LinearTransition,
 } from "react-native-reanimated";
+import { CashoutView } from "../../../cashout/CashoutView";
 import { useInbox } from "../../../inbox/InboxProvider";
 import { InboxRow } from "../../../inbox/InboxRow";
 import {
@@ -51,6 +52,7 @@ import {
 	visibleInView,
 } from "../../../inbox/inboxCache";
 import {
+	cashoutsQuery,
 	countsQuery,
 	inboxKeys,
 	listQuery,
@@ -76,6 +78,10 @@ export default function InboxScreen() {
 	const router = useRouter();
 	const haptics = useHaptics();
 	const [view, setView] = useState<InboxView>("all");
+	// Cashout sits beside the views (docs/api/cashout-v1.md) and replaces the list.
+	const [cashoutTab, setCashoutTab] = useState(false);
+	const pendingCashouts =
+		useQuery(cashoutsQuery(uid, "pending")).data?.pendingCount ?? 0;
 	const [search, setSearch] = useState("");
 	const [q, setQ] = useState("");
 	const [actionError, setActionError] = useState<string | null>(null);
@@ -193,6 +199,7 @@ export default function InboxScreen() {
 			/>
 			<ConnectionBanner offline={realtime.state === "offline"} />
 			<View style={styles.tools}>
+				{cashoutTab ? null : (
 				<TextInput
 					value={search}
 					onChangeText={setSearch}
@@ -205,6 +212,7 @@ export default function InboxScreen() {
 					accessibilityLabel="Search conversations"
 					style={styles.search}
 				/>
+				)}
 				<ScrollView
 					horizontal
 					showsHorizontalScrollIndicator={false}
@@ -213,7 +221,7 @@ export default function InboxScreen() {
 					accessibilityRole="tablist"
 				>
 					{inboxViews.map((v) => {
-						const active = v === view;
+						const active = !cashoutTab && v === view;
 						const n = countLabel(counts.data, v);
 						return (
 							<PressableScale
@@ -221,6 +229,7 @@ export default function InboxScreen() {
 								onPress={() => {
 									if (active) return;
 									haptics.play("select");
+									setCashoutTab(false);
 									setView(v);
 								}}
 								accessibilityRole="tab"
@@ -244,6 +253,31 @@ export default function InboxScreen() {
 							</PressableScale>
 						);
 					})}
+					<PressableScale
+						onPress={() => {
+							if (cashoutTab) return;
+							haptics.play("select");
+							setCashoutTab(true);
+						}}
+						accessibilityRole="tab"
+						accessibilityState={{ selected: cashoutTab }}
+						accessibilityLabel={`Cashout${pendingCashouts ? `, ${pendingCashouts}` : ""}`}
+						style={[styles.viewChip, cashoutTab && styles.viewActive]}
+					>
+						<Text
+							style={[styles.viewText, cashoutTab && styles.viewTextActive]}
+							numberOfLines={1}
+						>
+							Cashout
+						</Text>
+						{pendingCashouts ? (
+							<Text
+								style={[styles.viewCount, cashoutTab && styles.viewTextActive]}
+							>
+								{pendingCashouts}
+							</Text>
+						) : null}
+					</PressableScale>
 				</ScrollView>
 			</View>
 			{actionError ? (
@@ -259,7 +293,9 @@ export default function InboxScreen() {
 				</PressableScale>
 			) : null}
 
-			{list.isPending ? (
+			{cashoutTab ? (
+				<CashoutView />
+			) : list.isPending ? (
 				<StateView kind="loading" title="Loading conversations" />
 			) : list.isError && conversations.length === 0 ? (
 				<StateView

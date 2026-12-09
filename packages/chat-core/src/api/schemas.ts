@@ -129,6 +129,41 @@ export const customerNoteSchema = z.object({
 });
 export const notesResponseSchema = z.object({ notes: customerNotesSchema });
 
+/** docs/api/cashout-v1.md */
+export const MAX_PAYOUT_TAGS = 5;
+export const payoutTagSchema = z.object({
+	id: z.string(),
+	name: z.string(),
+	imageUrl: z.string().nullable(),
+	updatedAt: timestamp,
+});
+export const payoutTagResponseSchema = z.object({ payoutTag: payoutTagSchema });
+export const payoutTagsResponseSchema = z.object({
+	payoutTags: z.array(payoutTagSchema),
+});
+export const cashoutSchema = z.object({
+	id: z.string(),
+	customer: z.object({
+		id: z.string(),
+		name: z.string(),
+		avatarUrl: z.string().nullable(),
+		payoutTags: z.array(payoutTagSchema).default([]),
+	}),
+	conversationId: z.string().nullable(),
+	amountCents: z.number().int().positive(),
+	note: z.string().nullable(),
+	status: z.enum(["pending", "cleared"]),
+	createdAt: timestamp,
+	createdBy: agentRefSchema.nullable(),
+	clearedAt: timestamp.nullable(),
+	clearedBy: agentRefSchema.nullable(),
+});
+export const cashoutResponseSchema = z.object({ cashout: cashoutSchema });
+export const cashoutsResponseSchema = z.object({
+	cashouts: z.array(cashoutSchema),
+	pendingCount: z.number().int().nonnegative(),
+});
+
 export const customerProfileSchema = z.object({
 	id: z.string(),
 	name: z.string(),
@@ -139,6 +174,8 @@ export const customerProfileSchema = z.object({
 	messageCount: z.number().int().nonnegative(),
 	firstMessageAt: timestamp.nullable(),
 	notes: customerNotesSchema.default(emptyNotes),
+	payoutTags: z.array(payoutTagSchema).default([]),
+	cashout: cashoutSchema.nullable().default(null),
 });
 
 export const agentSummarySchema = agentRefSchema.extend({
@@ -576,6 +613,9 @@ export type Conversation = z.infer<typeof conversationSchema>;
 export type ConversationStatus = z.infer<typeof conversationStatusSchema>;
 export type AgentRef = z.infer<typeof agentRefSchema>;
 export type AgentSummary = z.infer<typeof agentSummarySchema>;
+export type PayoutTag = z.infer<typeof payoutTagSchema>;
+export type Cashout = z.infer<typeof cashoutSchema>;
+export type CashoutList = z.infer<typeof cashoutsResponseSchema>;
 export type CustomerProfile = z.infer<typeof customerProfileSchema>;
 export type ConversationPage = z.infer<typeof conversationPageSchema>;
 export type InboxCounts = z.infer<typeof inboxCountsSchema>;

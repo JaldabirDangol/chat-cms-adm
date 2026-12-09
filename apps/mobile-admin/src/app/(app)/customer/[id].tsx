@@ -47,6 +47,7 @@ import {
 	customerQuery,
 	inboxKeys,
 } from "../../../inbox/inboxQueries";
+import { CustomerCashoutSection } from "../../../cashout/CustomerCashoutSection";
 import { errorText } from "../../../lib/errors";
 
 const dateFmt = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
@@ -169,6 +170,10 @@ export default function CustomerSheet() {
 					</>
 				)}
 			</Section>
+
+			{customer.data ? (
+				<CustomerCashoutSection customer={customer.data} />
+			) : null}
 
 			{customer.data ? (
 				<NotesSection

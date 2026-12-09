@@ -470,7 +470,18 @@ func (a *App) agentCustomer(w http.ResponseWriter, r *http.Request) {
 		a.fail(w, r, err)
 		return
 	}
-	httpx.JSON(w, http.StatusOK, map[string]chat.CustomerProfile{"customer": p})
+	tags, err := a.Cashout.Tags(r.Context(), p.ID)
+	if err != nil {
+		a.fail(w, r, err)
+		return
+	}
+	pending, err := a.Cashout.Pending(r.Context(), p.ID)
+	if err != nil {
+		a.fail(w, r, err)
+		return
+	}
+	httpx.JSON(w, http.StatusOK, map[string]customerWithPayout{
+		"customer": {CustomerProfile: p, PayoutTags: tags, Cashout: pending}})
 }
 
 // agentQuietCustomers lists players who have not written for a while (docs/api/agent-v1.md).

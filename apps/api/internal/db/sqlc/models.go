@@ -45,6 +45,17 @@ type AuthHandoff struct {
 	CreatedAt time.Time
 }
 
+type Cashout struct {
+	ID          string
+	CustomerID  string
+	AmountCents int64
+	Note        *string
+	CreatedBy   *string
+	CreatedAt   time.Time
+	ClearedAt   *time.Time
+	ClearedBy   *string
+}
+
 type Conversation struct {
 	ID                        string
 	CustomerID                string
@@ -158,6 +169,16 @@ type PageView struct {
 	Device    string
 	Browser   *string
 	Os        *string
+}
+
+type PayoutTag struct {
+	CustomerID  string
+	Name        string
+	FileID      *string
+	ContentType *string
+	UpdatedAt   time.Time
+	ID          string
+	CreatedAt   time.Time
 }
 
 type PushDevice struct {
