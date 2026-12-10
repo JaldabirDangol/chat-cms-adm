@@ -1,0 +1,33 @@
+# Reverse proxy for deploy/compose.yaml.
+# Each address is a port (plain http, e.g. ":80") or a domain (Caddy gets an https
+# certificate by itself; the domain's DNS must point at this server and 80/443 be open).
+(api) {
+	# /api and the WebSocket (/api/ws) go to the Go API. Origin and Host are passed
+	# through unchanged: the API checks Origin against PUBLIC_URL / ADMIN_URL.
+	handle /api/* {
+		reverse_proxy api:8080 {
+			flush_interval -1
+		}
+	}
+}
+
+{$WEB_ADDRESS::80} {
+	encode zstd gzip
+	import api
+	handle {
+		reverse_proxy web:3000
+	}
+}
+
+{$ADMIN_ADDRESS::3001} {
+	encode zstd gzip
+	import api
+	handle {
+		reverse_proxy admin:3001
+	}
+}
+
+{$MINO_ADDRESS::1337} {
+	encode zstd gzip
+	reverse_proxy mino:1337
+}

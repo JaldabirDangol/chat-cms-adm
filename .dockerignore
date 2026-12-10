@@ -12,6 +12,7 @@ apps/api/bin
 # Secrets and local config: never in an image. Configuration comes from the environment.
 **/.env
 **/.env.*
+**/.env2
 !**/.env.example
 **/*.local
 

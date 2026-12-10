@@ -50,6 +50,14 @@ Current focus (owner's request): **the website**.
 - `mobile` was merged into **`master`** (fast-forward): master has the website, inbox, both apps
   and the full API. Work on `master`; `mobile` is kept but not needed.
 
+## Changed 2026-12-09 — one-command test server (owner's request)
+
+- `deploy/`: `cp .env.example .env && docker compose up -d --build` runs PostgreSQL, API, website,
+  inbox, Mino and Caddy (routes `/api` + WebSocket to the API). Guide: [deploy/README.md](../deploy/README.md).
+- Checked locally: all images build, all services healthy, website/inbox/Mino served, agent
+  password sign-in and WebSocket upgrade through the proxy. **Not yet run on AWS**; Google
+  sign-in for customers needs the domain + https setup.
+
 ## Changed 2026-12-09 — payout tag and Cashout (owner's request)
 
 - Players save a **payout tag** (name + optional image) from the website's profile menu and a new

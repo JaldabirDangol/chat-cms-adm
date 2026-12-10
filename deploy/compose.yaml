@@ -1,0 +1,161 @@
+# Everything in one stack, for a TEST server (e.g. one AWS EC2 instance).
+#
+#   cd deploy
+#   cp .env.example .env        # fill it in (see the comments there)
+#   docker compose up -d --build
+#
+# Services: PostgreSQL, API, website, agent inbox, Mino CMS, and Caddy in front.
+# Caddy sends /api (including the WebSocket) on the website and inbox addresses to the API,
+# like Vite does in dev and Traefik in production, so cookies stay first-party.
+# Only Caddy publishes ports; the database is never exposed.
+# Full guide: deploy/README.md. Not the production setup (docs/OPERATIONS.md).
+
+name: lqz-test
+
+x-restart: &restart
+  restart: unless-stopped
+
+services:
+  db:
+    <<: *restart
+    image: postgres:17
+    environment:
+      POSTGRES_USER: lqz
+      POSTGRES_DB: lqz
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in deploy/.env}
+    volumes:
+      - db-data:/var/lib/postgresql/data
+      # First start only: creates the separate `mino` database (Mino keeps its own data).
+      - ./initdb:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U lqz -d lqz"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  api:
+    <<: *restart
+    build:
+      context: ../apps/api
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://lqz:${POSTGRES_PASSWORD}@db:5432/lqz?sslmode=disable
+      ADDR: ":8080"
+      PUBLIC_URL: ${PUBLIC_URL:?set PUBLIC_URL in deploy/.env}
+      ADMIN_URL: ${ADMIN_URL:?set ADMIN_URL in deploy/.env}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      AGENT_EMAILS: ${AGENT_EMAILS:-}
+      AGENT_LOGIN_EMAIL: ${AGENT_LOGIN_EMAIL:-}
+      AGENT_LOGIN_PASSWORD: ${AGENT_LOGIN_PASSWORD:-}
+      DEV_LOGIN: ${DEV_LOGIN:-false}
+      SESSION_TTL: ${SESSION_TTL:-720h}
+      SUPPORT_NAME: ${SUPPORT_NAME:-Lucy Queen Zone}
+      LOG_FORMAT: json
+      # Exactly one proxy (Caddy) sets X-Forwarded-For.
+      TRUST_PROXY: "true"
+      STORAGE: ${STORAGE:-disk}
+      UPLOAD_DIR: /data/uploads
+      SPACES_ENDPOINT: ${SPACES_ENDPOINT:-}
+      SPACES_REGION: ${SPACES_REGION:-}
+      SPACES_BUCKET: ${SPACES_BUCKET:-}
+      SPACES_KEY: ${SPACES_KEY:-}
+      SPACES_SECRET: ${SPACES_SECRET:-}
+      SPACES_PREFIX: ${SPACES_PREFIX:-attachments/}
+      # Push: put the Firebase key in deploy/secrets/ and set e.g. /secrets/fcm.json
+      FCM_CREDENTIALS_FILE: ${FCM_CREDENTIALS_FILE:-}
+      MOBILE_MIN_VERSION_CUSTOMER: ${MOBILE_MIN_VERSION_CUSTOMER:-}
+      MOBILE_MIN_VERSION_TEAM: ${MOBILE_MIN_VERSION_TEAM:-}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USERNAME: ${SMTP_USERNAME:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      MAIL_FROM: ${MAIL_FROM:-}
+    volumes:
+      - api-data:/data
+      - ./secrets:/secrets:ro
+
+  web:
+    <<: *restart
+    build:
+      context: ..
+      dockerfile: apps/web/Dockerfile
+    depends_on:
+      - api
+    environment:
+      SITE_URL: ${PUBLIC_URL}
+      MINO_URL: http://mino:1337
+      MINO_SITE: ${MINO_SITE:-lqz}
+      MINO_TOKEN: ${MINO_TOKEN:-}
+
+  admin:
+    <<: *restart
+    build:
+      context: ..
+      dockerfile: apps/admin/Dockerfile
+    depends_on:
+      - api
+    environment:
+      API_URL: http://api:8080
+      MINO_URL: http://mino:1337
+      MINO_SITE: ${MINO_SITE:-lqz}
+      MINO_TOKEN: ${MINO_TOKEN:-}
+
+  mino:
+    <<: *restart
+    # Mino is its own repo. Default: build straight from GitHub (needs access to it).
+    # Or upload the mino repo too and point MINO_BUILD_CONTEXT at it, e.g. ../../mino
+    build:
+      context: ${MINO_BUILD_CONTEXT:-https://github.com/JaldabirDangol/mino.git#main}
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      MINO_DATABASE_URL: postgres://lqz:${POSTGRES_PASSWORD}@db:5432/mino?sslmode=disable
+      MINO_ADDR: ":1337"
+      # The address browsers use for Mino (admin and image/APK links).
+      MINO_PUBLIC_URL: ${MINO_PUBLIC_URL:?set MINO_PUBLIC_URL in deploy/.env}
+      MINO_TRUST_PROXY: "true"
+      MINO_CORS_ORIGINS: ${PUBLIC_URL},${ADMIN_URL}
+      MINO_LOG_FORMAT: json
+      MINO_UPLOAD_MAX_MB: ${MINO_UPLOAD_MAX_MB:-200}
+      # Media on S3-compatible storage (DigitalOcean Spaces, AWS S3...); empty = disk volume.
+      MINO_S3_BUCKET: ${MINO_S3_BUCKET:-}
+      MINO_S3_ENDPOINT: ${MINO_S3_ENDPOINT:-}
+      MINO_S3_REGION: ${MINO_S3_REGION:-us-east-1}
+      MINO_S3_ACCESS_KEY: ${MINO_S3_ACCESS_KEY:-}
+      MINO_S3_SECRET_KEY: ${MINO_S3_SECRET_KEY:-}
+      MINO_S3_PUBLIC_URL: ${MINO_S3_PUBLIC_URL:-}
+    volumes:
+      - mino-data:/data
+
+  proxy:
+    <<: *restart
+    image: caddy:2
+    depends_on:
+      - web
+      - admin
+      - api
+      - mino
+    ports:
+      - "80:80"
+      - "443:443"
+      - "${ADMIN_PORT:-3001}:3001"
+      - "${MINO_PORT:-1337}:1337"
+    environment:
+      WEB_ADDRESS: ${WEB_ADDRESS:-:80}
+      ADMIN_ADDRESS: ${ADMIN_ADDRESS:-:3001}
+      MINO_ADDRESS: ${MINO_ADDRESS:-:1337}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+
+volumes:
+  db-data:
+  api-data:
+  mino-data:
+  caddy-data:
+  caddy-config:

@@ -2,6 +2,16 @@
 
 Newest first. Each entry: decision, why, consequences. Add one for every significant choice.
 
+## 2026-12-09 — One-command test stack (`deploy/`) with Caddy in front
+- Owner's request: upload the repo to one AWS server and run everything with `docker compose up`
+  for testing. `deploy/compose.yaml` runs PostgreSQL, API, website, inbox, Mino and Caddy.
+- **Caddy** (official `caddy:2` image, config only, no code dependency) does what Vite does in dev
+  and Traefik in production: routes `/api` (incl. WebSocket) on each app's origin to the API, so
+  cookies stay first-party. Chosen over Traefik for this because one small Caddyfile also gets
+  https certificates by itself when a domain is given.
+- Mino is built from its public GitHub repo (or a local folder) into its own `mino` database.
+- Consequences: test only, not the production setup in OPERATIONS.md; uploads on Docker volumes.
+
 ## 2026-12-08 — Android APKs are uploaded in Mino, not attached to GitHub Releases
 - Owner's request: whoever runs the site uploads a new app in the CMS they already use; the
   files end up on DigitalOcean Spaces (Mino's media storage). Replaces "APKs on GitHub Releases"
