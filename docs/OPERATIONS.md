@@ -24,7 +24,7 @@ Traefik must allow WebSocket upgrades and long-lived connections on `/api/ws`.
 |---|---|---|---|
 | web | `docker build -f apps/web/Dockerfile .` (repo root) | `PORT`, default 3000 | `GET /healthz` |
 | admin | `docker build -f apps/admin/Dockerfile .` (repo root) | `PORT`, default 3001 | `GET /healthz` |
-| api | `docker build apps/api` (or `make docker`) | `ADDR`, default `:8080` | `/healthz`, `/readyz` |
+| api | `docker build -f apps/api/Dockerfile .` (repo root, or `make docker`) | `ADDR`, default `:8080` | `/healthz`, `/readyz` |
 
 - web/admin: multi-stage. Install only the app's workspace (`bun install --frozen-lockfile
   --filter <app>`), `vite build`, then `bun build` bundles the SSR server with its npm imports,
@@ -38,6 +38,10 @@ Traefik must allow WebSocket upgrades and long-lived connections on `/api/ws`.
 - Nothing domain-specific is baked in: no `VITE_*` variables are used; server-side settings
   (`MINO_URL`, `MINO_SITE`, `MINO_TOKEN`) are read from the environment at runtime.
 - `.env` files are excluded by `.dockerignore` and never enter an image.
+- **Dokploy** (build type *Dockerfile*), one application per image: Build Path `apps/web`,
+  `apps/admin` or `apps/api`; Docker File `Dockerfile`; Docker Context Path `.`. Dokploy reads
+  the Dockerfile under the build path but resolves the context from the repo root, so all three
+  build from the root and use the root `.dockerignore`.
 - The website and inbox call the API at same-origin `/api`, so each origin needs Traefik to
   route `/api/*` (incl. `/api/ws` upgrades) to the api service.
 - CI (`.github/workflows/ci.yml`) builds all three images on every PR and push to `main`

@@ -1,10 +1,13 @@
 # syntax=docker/dockerfile:1
+# Chat API (Go). Build from the repo root, like apps/web and apps/admin:
+#   docker build -f apps/api/Dockerfile -t lqz-api .
+# Dokploy: build path apps/api, Dockerfile "Dockerfile", Docker context "." (= repo root).
 FROM golang:1.26-alpine AS build
 WORKDIR /src
-COPY go.mod go.sum ./
+COPY apps/api/go.mod apps/api/go.sum ./
 RUN go mod download
-COPY cmd ./cmd
-COPY internal ./internal
+COPY apps/api/cmd ./cmd
+COPY apps/api/internal ./internal
 ARG VERSION=dev
 RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w -X main.version=${VERSION}" -o /out/api ./cmd/api
 RUN mkdir -p /out/data/uploads

@@ -1,5 +1,4 @@
-# Build context = repo root for apps/web and apps/admin (see their Dockerfiles).
-# apps/api builds with context apps/api and uses apps/api/.dockerignore, not this file.
+# Build context = repo root for every image (apps/web, apps/admin, apps/api).
 
 # Dependencies and build output are recreated inside the image.
 **/node_modules
@@ -8,6 +7,8 @@
 **/.tanstack
 **/.vite
 apps/api/bin
+apps/api/data
+**/*.test
 
 # Secrets and local config: never in an image. Configuration comes from the environment.
 **/.env

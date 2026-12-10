@@ -95,10 +95,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # web/admin build from the repo root (workspace packages); api from apps/api.
+          # Every image builds from the repo root (same as Dokploy: context ".").
           - { name: web, context: ., file: apps/web/Dockerfile }
           - { name: admin, context: ., file: apps/admin/Dockerfile }
-          - { name: api, context: apps/api, file: apps/api/Dockerfile }
+          - { name: api, context: ., file: apps/api/Dockerfile }
     steps:
       - uses: actions/checkout@v5
       - uses: docker/setup-buildx-action@v3

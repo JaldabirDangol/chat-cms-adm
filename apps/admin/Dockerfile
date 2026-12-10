@@ -1,6 +1,7 @@
 # syntax=docker/dockerfile:1
 # Agent inbox (TanStack Start SSR) on Bun. Same layout as apps/web/Dockerfile.
 # Build from the repo root:  docker build -f apps/admin/Dockerfile -t lqz-admin .
+# Dokploy: build path apps/admin, Dockerfile "Dockerfile", Docker context "." (= repo root).
 # Installs only this app's workspace and the shared packages it imports
 # (packages/chat-core, packages/chat-ui); other workspaces contribute only their
 # package.json so the frozen lockfile still matches.

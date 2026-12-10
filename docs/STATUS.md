@@ -2,7 +2,7 @@
 
 **Read this first when resuming work.** Update it at the end of every working session.
 
-_Last updated: 2026-12-09_
+_Last updated: 2026-12-10_
 
 ## Where we are
 
@@ -49,6 +49,12 @@ Current focus (owner's request): **the website**.
 - One folder, `chat-cms-site`; the `chat-cms-site-web` worktree was removed (owner).
 - `mobile` was merged into **`master`** (fast-forward): master has the website, inbox, both apps
   and the full API. Work on `master`; `mobile` is kept but not needed.
+
+## Changed 2026-12-10 — Dokploy builds (owner's request)
+
+- All three images (web, admin, **api**) now build from the repo root, so each Dokploy app uses
+  Build Path `apps/<app>`, Docker File `Dockerfile`, Docker Context Path `.`
+  ([OPERATIONS.md](OPERATIONS.md)). API image checked locally; compose, CI and `make docker` updated.
 
 ## Changed 2026-12-09 — one-command test server (owner's request)
 

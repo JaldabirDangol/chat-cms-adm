@@ -1,6 +1,7 @@
 # syntax=docker/dockerfile:1
 # Customer website (TanStack Start SSR) on Bun.
 # Build from the repo root:  docker build -f apps/web/Dockerfile -t lqz-web .
+# Dokploy: build path apps/web, Dockerfile "Dockerfile", Docker context "." (= repo root).
 # Installs only this app's workspace and the shared packages it imports
 # (packages/chat-core, packages/chat-ui); other workspaces contribute only their
 # package.json so the frozen lockfile still matches.

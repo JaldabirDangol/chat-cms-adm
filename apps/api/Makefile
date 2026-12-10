@@ -45,4 +45,4 @@ db-up:
 	cd ../.. && docker compose up -d --wait db
 
 docker:
-	docker build --build-arg VERSION=$(VERSION) -t lqz-api:$(VERSION) -t lqz-api:latest .
+	docker build --build-arg VERSION=$(VERSION) -t lqz-api:$(VERSION) -t lqz-api:latest -f Dockerfile ../..

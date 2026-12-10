@@ -36,7 +36,8 @@ services:
   api:
     <<: *restart
     build:
-      context: ../apps/api
+      context: ..
+      dockerfile: apps/api/Dockerfile
     depends_on:
       db:
         condition: service_healthy
