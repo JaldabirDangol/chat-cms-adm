@@ -672,6 +672,13 @@
 				"description": "e.g. 1.2.0, shown next to the button"
 			},
 			{
+				"name": "customerMinVersion",
+				"label": "Customer app: oldest version allowed (optional)",
+				"type": "string",
+				"maxLength": 20,
+				"description": "Force update: installed apps older than this (e.g. 1.2.0) must update before they can be used. Must not be higher than the version above, or it is ignored. Leave empty to allow every version."
+			},
+			{
 				"name": "teamApk",
 				"label": "Team app (.apk)",
 				"type": "media",
@@ -685,6 +692,13 @@
 				"label": "Team app version (optional)",
 				"type": "string",
 				"maxLength": 20
+			},
+			{
+				"name": "teamMinVersion",
+				"label": "Team app: oldest version allowed (optional)",
+				"type": "string",
+				"maxLength": 20,
+				"description": "Force update: installed apps older than this (e.g. 1.2.0) must update before they can be used. Must not be higher than the version above, or it is ignored. Leave empty to allow every version."
 			}
 		]
 	}

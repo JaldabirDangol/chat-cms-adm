@@ -81,11 +81,19 @@ func (a *App) issueMobileSession(w http.ResponseWriter, r *http.Request, u users
 	httpx.JSON(w, http.StatusOK, map[string]any{"token": token, "user": u})
 }
 
-// appConfig tells the apps the oldest versions still accepted.
+// appConfig tells the apps the oldest versions still accepted and where the customer app
+// can be downloaded (the team APK link is never public).
 func (a *App) appConfig(w http.ResponseWriter, r *http.Request) {
+	v := a.Versions.Get(r.Context())
+	var download *string
+	if v.CustomerDownload != "" {
+		download = &v.CustomerDownload
+	}
 	w.Header().Set("Cache-Control", "public, max-age=300")
-	httpx.JSON(w, http.StatusOK, map[string]any{"minVersion": map[string]string{
-		"customer": a.Cfg.MobileMinVersionCustomer, "team": a.Cfg.MobileMinVersionTeam}})
+	httpx.JSON(w, http.StatusOK, map[string]any{
+		"minVersion": map[string]string{"customer": v.MinCustomer, "team": v.MinTeam},
+		"download":   map[string]*string{"customer": download},
+	})
 }
 
 // meDelete deletes the signed-in customer's account (agents 403).

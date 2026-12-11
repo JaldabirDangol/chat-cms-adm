@@ -35,7 +35,7 @@ addresses to the API, so both apps and the phone apps talk to the same API.
 4. Content types (from your laptop, in the repo root):
    `MINO_URL=http://<host>:1337 MINO_ADMIN_EMAIL=… MINO_ADMIN_PASSWORD=… bun scripts/cms/setup.ts`
 5. In Mino make a read-only API token, put it in `.env` as `MINO_TOKEN`, then
-   `docker compose up -d` (recreates web and admin with it).
+   `docker compose up -d` (recreates web, admin and api with it).
 
 Update after a new upload: `docker compose up -d --build`. Data stays in Docker volumes;
 `docker compose down -v` deletes **all** of it.

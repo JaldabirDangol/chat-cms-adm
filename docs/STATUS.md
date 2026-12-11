@@ -2,7 +2,7 @@
 
 **Read this first when resuming work.** Update it at the end of every working session.
 
-_Last updated: 2026-12-10_
+_Last updated: 2026-12-11_
 
 ## Where we are
 
@@ -49,6 +49,18 @@ Current focus (owner's request): **the website**.
 - One folder, `chat-cms-site`; the `chat-cms-site-web` worktree was removed (owner).
 - `mobile` was merged into **`master`** (fast-forward): master has the website, inbox, both apps
   and the full API. Work on `master`; `mobile` is kept but not needed.
+
+## Changed 2026-12-11 — forced update from Mino (owner's request)
+
+- Mino's **App downloads** has *oldest version allowed* for each app (`customerMinVersion`,
+  `teamMinVersion`). The API reads it (new `internal/appversion`, 1-minute cache, last good on
+  failure), takes the higher of it and env `MOBILE_MIN_VERSION_*`, and ignores a value above the
+  uploaded APK version. `/api/app/config` also returns the customer APK link.
+- Customer app update screen: **Download update** button. Team app: points to the inbox Download page.
+- **To switch on:** run `bun scripts/cms/setup.ts --no-seed` against Mino (adds the two fields),
+  and give the API `MINO_URL`, `MINO_SITE`, `MINO_TOKEN` (deploy/compose.yaml does; Dokploy by hand).
+- Checked: Go tests (race), chat-core 182, mobile 37, team update tests, typecheck. **Not run on a
+  device or against a real Mino.**
 
 ## Changed 2026-12-10 — Dokploy builds (owner's request)
 

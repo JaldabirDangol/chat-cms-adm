@@ -151,5 +151,5 @@ Phases are defined in [PLAN.md](PLAN.md) and detailed in [phases/](phases/).
 | Account deletion (customers; website control + API) | 9 | ✅ | `docs/api/profile-v1.md`; inbox drops the conversation live |
 | Signed-in devices list + per-device sign-out | 9 | ✅ | API + inbox Settings; team app in step 10 |
 | Password change signs out all agent-login devices | 9 | ✅ | PBKDF2 fingerprint checked at start-up |
-| App minimum version (`/api/app/config`) | 9 | ✅ | API only |
+| App minimum version / forced update (`/api/app/config`) | 9 | ✅ | Owner sets *oldest version allowed* in Mino's App downloads (env `MOBILE_MIN_VERSION_*` is a floor; a value above the uploaded APK is ignored). Customer app's update screen has a **Download update** button; team app points to the inbox Download page. Not yet checked on a device |
 | Public CMS JSON for the apps (`/content/site.json`, `rules.json`, `games.json`) | 9 | ✅ | `docs/api/cms-v1.md`; last-good fallback, 503 when none |

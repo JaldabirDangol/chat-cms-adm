@@ -57,7 +57,8 @@ function UpdateRequired({
 				</Text>
 				<Text style={styles.text}>
 					This version of the app ({APP_VERSION}) is no longer supported.
-					Install version {minVersion} or newer to keep using it.
+					Install version {minVersion} or newer to keep using it: download it
+					from the Download page in the web inbox.
 				</Text>
 			</View>
 			<Button

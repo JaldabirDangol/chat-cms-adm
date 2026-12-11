@@ -69,6 +69,10 @@ services:
       FCM_CREDENTIALS_FILE: ${FCM_CREDENTIALS_FILE:-}
       MOBILE_MIN_VERSION_CUSTOMER: ${MOBILE_MIN_VERSION_CUSTOMER:-}
       MOBILE_MIN_VERSION_TEAM: ${MOBILE_MIN_VERSION_TEAM:-}
+      # Forced update is set in Mino (App downloads); the two above are only a floor.
+      MINO_URL: http://mino:1337
+      MINO_SITE: ${MINO_SITE:-lqz}
+      MINO_TOKEN: ${MINO_TOKEN:-}
       SMTP_HOST: ${SMTP_HOST:-}
       SMTP_PORT: ${SMTP_PORT:-587}
       SMTP_USERNAME: ${SMTP_USERNAME:-}

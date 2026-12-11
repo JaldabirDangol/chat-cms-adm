@@ -71,4 +71,13 @@ describe("mobile sign-in calls", () => {
 		capture({ minVersion: { customer: "1.2.0", team: "0.0.0" } });
 		expect((await getAppConfig()).minVersion.customer).toBe("1.2.0");
 	});
+	test("app config with the customer download link", async () => {
+		capture({
+			minVersion: { customer: "1.2.0", team: "0.0.0" },
+			download: { customer: "https://cdn.example/c.apk" },
+		});
+		expect((await getAppConfig()).download?.customer).toBe(
+			"https://cdn.example/c.apk",
+		);
+	});
 });

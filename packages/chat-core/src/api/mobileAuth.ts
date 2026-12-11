@@ -52,6 +52,8 @@ export function passwordLoginMobile(
 
 export const appConfigSchema = z.object({
 	minVersion: z.object({ customer: z.string(), team: z.string() }),
+	/** Customer APK link from Mino, for the update screen; absent from older APIs. */
+	download: z.object({ customer: z.string().nullable() }).optional(),
 });
 export type AppConfig = z.infer<typeof appConfigSchema>;
 

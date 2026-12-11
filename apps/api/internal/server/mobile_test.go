@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -204,8 +205,28 @@ func TestAppConfig(t *testing.T) {
 	e := newEnv(t, func(c *config.Config) { c.MobileMinVersionCustomer, c.MobileMinVersionTeam = "1.2.0", "0.0.0" })
 	resp, data := e.anon().request("GET", "/api/app/config", nil, nil)
 	if resp.StatusCode != 200 || resp.Header.Get("Cache-Control") != "public, max-age=300" ||
-		!strings.Contains(string(data), `"minVersion":{"customer":"1.2.0","team":"0.0.0"}`) {
+		!strings.Contains(string(data), `"minVersion":{"customer":"1.2.0","team":"0.0.0"}`) ||
+		!strings.Contains(string(data), `"download":{"customer":null}`) {
 		t.Fatalf("app config: %d %s", resp.StatusCode, data)
+	}
+}
+
+// The owner's minimum in Mino raises the env floor; the customer APK link comes along.
+func TestAppConfigFromMino(t *testing.T) {
+	mino := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = io.WriteString(w, `{"data":{"customerApk":{"url":"https://cdn.example/c.apk",`+
+			`"mime":"application/vnd.android.package-archive"},"customerVersion":"1.4.0",`+
+			`"customerMinVersion":"1.3.0","teamVersion":"1.0.0","teamMinVersion":"9.0.0"}}`)
+	}))
+	t.Cleanup(mino.Close)
+	e := newEnv(t, func(c *config.Config) {
+		c.MobileMinVersionCustomer, c.MobileMinVersionTeam = "1.0.0", "0.5.0"
+		c.MinoURL, c.MinoSite, c.MinoToken = mino.URL, "lqz", "tok"
+	})
+	_, data := e.anon().request("GET", "/api/app/config", nil, nil)
+	if !strings.Contains(string(data), `"minVersion":{"customer":"1.3.0","team":"0.5.0"}`) ||
+		!strings.Contains(string(data), `"download":{"customer":"https://cdn.example/c.apk"}`) {
+		t.Fatalf("app config: %s", data)
 	}
 }
 

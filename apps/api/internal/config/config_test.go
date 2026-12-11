@@ -21,6 +21,7 @@ func TestParseDefaults(t *testing.T) {
 func TestParseErrors(t *testing.T) {
 	cases := map[string]map[string]string{
 		"missing db":               {},
+		"bad mino url":             {"DATABASE_URL": "x", "MINO_URL": "mino:1337", "MINO_SITE": "lqz", "MINO_TOKEN": "t"},
 		"dev login on https":       {"DATABASE_URL": "x", "PUBLIC_URL": "https://lqz.example", "DEV_LOGIN": "true"},
 		"dev login on https admin": {"DATABASE_URL": "x", "ADMIN_URL": "https://admin.lqz.example", "DEV_LOGIN": "true"},
 		"bad admin url":            {"DATABASE_URL": "x", "ADMIN_URL": "admin"},
@@ -147,5 +148,16 @@ func TestParseSMTP(t *testing.T) {
 	}
 	if !c.MailEnabled() || c.SMTP.From != "support@example.com" || c.SMTP.Port != 465 {
 		t.Fatalf("unexpected smtp: %+v", c.SMTP)
+	}
+}
+
+func TestParseMino(t *testing.T) {
+	c, err := parse(env(map[string]string{"DATABASE_URL": "x", "MINO_URL": " http://mino:1337/ ", "MINO_SITE": "lqz", "MINO_TOKEN": "t"}))
+	if err != nil || c.MinoURL != "http://mino:1337" || c.MinoSite != "lqz" || c.MinoToken != "t" {
+		t.Fatalf("%+v %v", c, err)
+	}
+	c, err = parse(env(map[string]string{"DATABASE_URL": "x", "MINO_URL": "http://mino:1337", "MINO_SITE": "lqz"}))
+	if err != nil || c.MinoURL != "" {
+		t.Fatalf("no token should turn Mino off: %+v %v", c, err)
 	}
 }

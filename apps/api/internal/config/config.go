@@ -38,9 +38,13 @@ type Config struct {
 	// notifications). Agents' own names are never sent to customers.
 	SupportName string
 
-	// Oldest app versions still accepted (x.y.z), GET /api/app/config.
+	// Oldest app versions still accepted (x.y.z), GET /api/app/config: a floor; the owner
+	// sets the real minimum in Mino (internal/appversion).
 	MobileMinVersionCustomer string
 	MobileMinVersionTeam     string
+
+	// Read-only Mino access for the app minimum versions; empty URL = env floor only.
+	MinoURL, MinoSite, MinoToken string
 
 	// FCMCredentialsFile is a Firebase service-account key; empty turns push off
 	// (docs/api/push-v1.md).
@@ -144,6 +148,14 @@ func parse(get func(string) string) (*Config, error) {
 		if !versionRe.MatchString(v) {
 			return nil, fmt.Errorf("%s must be a version like 1.2.0, got %q", name, v)
 		}
+	}
+	c.MinoURL = strings.TrimRight(strings.TrimSpace(get("MINO_URL")), "/")
+	c.MinoSite = strings.TrimSpace(get("MINO_SITE"))
+	c.MinoToken = strings.TrimSpace(get("MINO_TOKEN"))
+	if c.MinoURL == "" || c.MinoSite == "" || c.MinoToken == "" {
+		c.MinoURL = "" // all three or Mino is off (like web/admin without a token)
+	} else if Origin(c.MinoURL) == "" {
+		return nil, fmt.Errorf("MINO_URL %q must be an absolute http(s) URL", c.MinoURL)
 	}
 	if Origin(c.PublicURL) == "" {
 		return nil, fmt.Errorf("PUBLIC_URL %q must be an absolute http(s) URL", c.PublicURL)

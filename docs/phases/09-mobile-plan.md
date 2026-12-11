@@ -247,7 +247,8 @@ tables (users gain an `apple_sub`; email may be a private relay address).
 - Old app versions stay installed for months, so **API changes must stay backward compatible**
   (additive fields; Zod `.passthrough`/optional on the client).
 - The app sends `X-Client: lqz-mobile/<version> (<platform>)`.
-  `GET /api/app/config` → `{ minVersion }` lets a broken old version be told to update.
+  `GET /api/app/config` → `{ minVersion, download }` lets a broken old version be told to update;
+  since 2026-12-11 the owner sets the minimum in Mino (App downloads), env is a floor.
 
 ### 5.4 Push notifications (phase 6, designed for both)
 

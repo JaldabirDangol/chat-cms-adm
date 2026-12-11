@@ -160,6 +160,7 @@ Other choices:
   fingerprint, so the team isn't signed out when this ships.
 - **`/api/app/config` minimum versions come from env** (`MOBILE_MIN_VERSION_*`), not a
   database setting: raising them is a deploy-time decision, made together with a release.
+  *Superseded 2026-12-11, see below.*
 
 ## 2026-12-06 — Customer app (mobile step 8): navigation, storage, sign-in; its dependencies
 Step 8 of [phases/09-mobile-plan.md](phases/09-mobile-plan.md). All added to `apps/mobile`
@@ -481,3 +482,17 @@ JSONB internals; merging it is an unneeded rewrite. See [MINO_AUDIT.md](MINO_AUD
 
 ## 2026-12-05 — Modular monolith
 One Go backend with modules; no microservices, Redis, queues or Kubernetes until needed.
+
+## 2026-12-11 — Forced update set in Mino (owner's request)
+- The owner releases the apps by uploading APKs in Mino, so the oldest allowed version is set
+  there too (`app-download.customerMinVersion` / `teamMinVersion`), not only in env: forcing an
+  update no longer needs a redeploy. Replaces the 2026-12-06 "env only" decision.
+- The API reads Mino itself (`internal/appversion`, standard library only, no new dependency)
+  with the same read-only token kind as web/admin. Env `MOBILE_MIN_VERSION_*` stays as a floor
+  for emergencies; the effective minimum is the higher of the two.
+- Guard: a Mino minimum above that app's uploaded version (or not `x.y.z`) is ignored and
+  logged, so nobody is forced to an update that doesn't exist. Mino down → last good values.
+- Not the agent inbox: that would need a table, migration and permissions for two fields that
+  belong beside the APK upload.
+- The update screen gets a download button for the customer app only; the team APK link stays
+  off public endpoints (owner, 2026-12-08), so the team app points to the inbox Download page.

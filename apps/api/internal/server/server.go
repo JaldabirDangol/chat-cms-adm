@@ -15,6 +15,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"lqz/api/internal/account"
+	"lqz/api/internal/appversion"
 	"lqz/api/internal/auth"
 	"lqz/api/internal/avatars"
 	"lqz/api/internal/cashout"
@@ -55,6 +56,7 @@ type App struct {
 	Outreach *outreach.Service // messaging quiet players; email off until EnableMail
 	Google   *auth.Google      // nil when Google sign-in is not configured
 	Store    storage.Store
+	Versions *appversion.Source // forced-update minimums (env floor + Mino)
 
 	ipLimiter *auth.Limiter // dev-login and OAuth start: 10 / min per IP
 
@@ -78,6 +80,8 @@ func NewApp(cfg *config.Config, pool *pgxpool.Pool, store storage.Store, log *sl
 		ipLimiter: auth.NewLimiter(10, time.Minute),
 	}
 	a.Handoffs = auth.NewHandoffs(pool)
+	a.Versions = appversion.NewSource(cfg.MobileMinVersionCustomer, cfg.MobileMinVersionTeam,
+		appversion.Mino{URL: cfg.MinoURL, Site: cfg.MinoSite, Token: cfg.MinoToken}, log)
 	a.Account = account.NewService(pool, store, hub, log)
 	a.Push = push.NewService(pool, nil, cfg.SupportName, log)
 	a.Visitors = visitors.NewService(pool, cfg.PublicURL, log)

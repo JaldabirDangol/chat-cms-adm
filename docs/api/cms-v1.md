@@ -53,7 +53,7 @@ except Update, are ordered by `position` (lower first).
 | `contact-channels` | collection | footer | label, value (shown), href, position — only real channels |
 | `rules` | collection | `/rules` Rules tab | title, details (optional), position |
 | `games` | collection | `/rules?tab=games` | name, image (media, images only, required), summary (optional, ≤ 120), position |
-| `app-download` | single | website `/download` (header + footer link, sitemap), agent inbox Download page | customerApk (media, files, optional), customerVersion (≤ 20, optional), teamApk (media, files, optional), teamVersion (≤ 20, optional) |
+| `app-download` | single | website `/download` (header + footer link, sitemap), agent inbox Download page | customerApk (media, files, optional), customerVersion (≤ 20, optional), customerMinVersion (≤ 20, optional), teamApk (media, files, optional), teamVersion (≤ 20, optional), teamMinVersion (≤ 20, optional) |
 
 App downloads (added 2026-12-08, owner's request): `GET /api/lqz/app-download?populate=*`. A file
 counts only with mime `application/vnd.android.package-archive` (Mino stores `.apk` as that since

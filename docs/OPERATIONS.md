@@ -52,7 +52,8 @@ Traefik must allow WebSocket upgrades and long-lived connections on `/api/ws`.
 All config via environment variables (see `apps/api/.env.example`, `docs/api/chat-v1.md`).
 Production must have: `PUBLIC_URL=https://…`, `ADMIN_URL=https://…`, `DEV_LOGIN=false`,
 Google client id/secret, `AGENT_EMAILS`, `LOG_FORMAT=json`, `TRUST_PROXY=true`. web/admin:
-`MINO_URL`, `MINO_SITE`, `MINO_TOKEN` (read-only Mino token; optional for admin). Google OAuth client: authorized redirect URI
+`MINO_URL`, `MINO_SITE`, `MINO_TOKEN` (read-only Mino token; optional for admin and api — the api
+reads the forced-update minimums from it). Google OAuth client: authorized redirect URI
 `https://<domain>/api/auth/google/callback`.
 
 ## Push notifications
@@ -158,8 +159,10 @@ Website server settings (`apps/web/.env`, production: the web container's enviro
     (e.g. `150`) on the Mino server, and allow the same body size in any proxy in front of Mino.
   - First time only: run `bun scripts/cms/setup.ts --no-seed` (Mino admin email + password) to
     create the *App downloads* type. Mino must be a version that stores `.apk` files as `.apk`.
-- After publishing a new APK, raise `MOBILE_MIN_VERSION_*` on the API only when old versions must
-  stop working.
+- **Forced update:** after publishing a new APK, fill *oldest version allowed* in Mino's App
+  downloads only when old versions must stop working (takes effect within ~6 minutes: 1 min API
+  cache + 5 min app cache). A value above the uploaded version is ignored (see the API log).
+  `MOBILE_MIN_VERSION_*` on the API is only an emergency floor.
 - Once live: add the site in Google Search Console and submit `https://<your domain>/sitemap.xml`.
 
 ## Android APKs
@@ -190,6 +193,8 @@ LQZ_API_URL=https://<api address> LQZ_SITE_URL=https://<website> scripts/build-a
   afterwards `bun run android:mobile` / `android:team` set it up for development again.
 
 ## Deploys
+
+Full Dokploy walkthrough (services, env, domains, ports, restore): [DEPLOY_DOKPLOY.md](DEPLOY_DOKPLOY.md).
 
 - Build images from `main`; Dokploy redeploys. Migrations run at API startup (advisory lock
   → safe with one instance).

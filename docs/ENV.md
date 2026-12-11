@@ -42,7 +42,9 @@ inbox servers, 5 Mino.
 | `AGENT_EMAILS` | no (emails) | Comma list of Google accounts that become agents (team app sign-in). |
 | `AGENT_LOGIN_EMAIL`, `AGENT_LOGIN_PASSWORD` | **yes** | Shared team login (email + password) used by the team app. Changing the password signs every team phone out. |
 | `DEV_LOGIN` | no | `true` only in development (developer sign-in). Never in production. |
-| `MOBILE_MIN_VERSION_CUSTOMER`, `MOBILE_MIN_VERSION_TEAM` | no | Oldest app version allowed; older ones are asked to update. |
+| `MOBILE_MIN_VERSION_CUSTOMER`, `MOBILE_MIN_VERSION_TEAM` | no | Emergency floor for the oldest app version allowed. Normally the owner sets it in Mino (App downloads). |
+| `MINO_URL`, `MINO_SITE` | no | Where the API reads the app minimum versions and the update download link. |
+| `MINO_TOKEN` | **yes** | Read-only Mino token for the API (optional; without it only the env floor applies). |
 | `SESSION_TTL` | no | How long a sign-in lasts. |
 | `SUPPORT_NAME` | no | Name customers see for the team (also in push titles). |
 | `DATABASE_URL` | **yes** | PostgreSQL connection string. |

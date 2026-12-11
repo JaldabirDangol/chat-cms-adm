@@ -32,6 +32,7 @@
 | [SECURITY.md](SECURITY.md) | Threats, auth, sessions, CSRF, attachments, secrets |
 | [TESTING.md](TESTING.md) | Commands, levels, reliability & security tests, per-phase requirements |
 | [OPERATIONS.md](OPERATIONS.md) | Deployment, backups, monitoring, runbooks |
+| [DEPLOY_DOKPLOY.md](DEPLOY_DOKPLOY.md) | Step by step: local DB → Dokploy on EC2, every service's env, domains, ports, mounts |
 
 | Phases | |
 |---|---|
