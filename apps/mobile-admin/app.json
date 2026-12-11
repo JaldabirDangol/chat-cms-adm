@@ -2,7 +2,7 @@
   "expo": {
     "name": "LQZ Team",
     "slug": "lqz-team",
-    "version": "1.0.0",
+    "version": "1.0.1",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
@@ -11,6 +11,7 @@
       "bundleIdentifier": "com.lqz.team"
     },
     "android": {
+      "versionCode": 2,
       "adaptiveIcon": {
         "backgroundColor": "#140e1d",
         "foregroundImage": "./assets/android-icon-foreground.png",
