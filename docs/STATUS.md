@@ -50,6 +50,16 @@ Current focus (owner's request): **the website**.
 - `mobile` was merged into **`master`** (fast-forward): master has the website, inbox, both apps
   and the full API. Work on `master`; `mobile` is kept but not needed.
 
+## Changed 2026-12-11 — unread count on the app icon (owner's request)
+
+- Both apps show the unread count on the app icon, like other messaging apps. Team app:
+  conversations with unread customer messages (the Unread tab count). Customer app: unread team
+  messages. Each push carries the number (`badge`, new query `CountPushBadge`); while the app
+  runs it sets the number itself (`alerts.setBadge`), and clears it on sign-out.
+- Checked: Go tests (race, with DB), chat-core/mobile-kit/both apps tests + typecheck. **Not run
+  on a phone.** Reading on another device doesn't lower a closed phone's number until the app is
+  opened or the next push arrives.
+
 ## Changed 2026-12-11 — forced update from Mino (owner's request)
 
 - Mino's **App downloads** has *oldest version allowed* for each app (`customerMinVersion`,

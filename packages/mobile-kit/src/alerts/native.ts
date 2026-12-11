@@ -100,6 +100,17 @@ export function createMessageAlerts(opts: {
 	let registered: string | null = null; // what the server has for this session
 	let lastToken: string | null = null;
 	let pushQueue: Promise<void> = Promise.resolve();
+	let badge: number | null = null; // what the app icon shows, as far as we know
+
+	/** The number on the app icon (launchers that support one); 0 takes it away. */
+	function setBadge(count: number) {
+		const n = Number.isFinite(count) ? Math.max(0, Math.floor(count)) : 0;
+		if (n === badge) return;
+		badge = n;
+		void Notifications.setBadgeCountAsync(n).catch(() => {
+			badge = null; // try again next time
+		});
+	}
 
 	/** Bring the server's registration in line with the switches. One at a time, in order. */
 	function syncPush() {
@@ -324,9 +335,16 @@ export function createMessageAlerts(opts: {
 				() => {},
 			);
 		},
-		/** Signed out: leave no message previews behind. */
+		/**
+		 * The app icon count, kept in step with what is unread while the app runs (a push
+		 * sets it while the app is closed: docs/api/push-v1.md).
+		 */
+		setBadge,
+		/** Signed out: leave no message previews or count behind. */
 		clearAll() {
 			void Notifications.dismissAllNotificationsAsync().catch(() => {});
+			badge = null;
+			setBadge(0);
 		},
 	};
 }

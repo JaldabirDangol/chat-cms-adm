@@ -25,3 +25,7 @@ Shared logic tests reused; device tests on iOS and Android; push delivery.
 - 2026-12-08: team app: Dashboard has a **Chats | Visitors** switch (the web inbox's Visitors
   page); a hidden **vault** of team notes behind its own PIN, opened by holding the Inbox title
   for 3 seconds ([api/vault-v1.md](../api/vault-v1.md)). Not yet checked on an emulator or phone.
+- 2026-12-11: **unread count on the app icon** (both apps, owner's request): every push carries
+  the count ([api/push-v1.md](../api/push-v1.md)); the apps keep it in step while they run and
+  clear it on sign-out. Team = conversations with unread messages; customer = unread messages.
+  Not yet checked on a phone.

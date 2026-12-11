@@ -25,7 +25,10 @@ import {
 	chatStatusQuery,
 	conversationQuery,
 } from "@lqz/chat-core/chat/queries";
-import { seenMessageId } from "@lqz/chat-core/chat/receipts";
+import {
+	seenMessageId,
+	unreadFromOtherSide,
+} from "@lqz/chat-core/chat/receipts";
 import { notifiable } from "@lqz/chat-core/chat/unread";
 import { useMarkRead } from "@lqz/chat-core/chat/useMarkRead";
 import { useOutbox } from "@lqz/chat-core/chat/useOutbox";
@@ -180,6 +183,16 @@ export function useCustomerChat(user: User, conversationId: string) {
 				c ? { ...c, customerLastReadMessageId: id, unreadCount: 0 } : c,
 			),
 	});
+
+	// The app icon count: team messages after our read marker (the server's count until the
+	// thread has loaded).
+	const marker = conversation.data?.customerLastReadMessageId ?? null;
+	const unread = thread.thread.isSuccess
+		? unreadFromOtherSide(thread.confirmed, isMine, marker)
+		: conversation.data?.unreadCount;
+	useEffect(() => {
+		if (unread !== undefined) alerts.setBadge(unread);
+	}, [unread]);
 
 	const seenId = useMemo(
 		() =>

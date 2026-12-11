@@ -7,6 +7,7 @@ import {
 	newestFromOtherSide,
 	nextReadMarker,
 	seenMessageId,
+	unreadFromOtherSide,
 } from "./receipts";
 
 const mine = (m: Message) => m.sender.id === ME;
@@ -19,6 +20,17 @@ const c2 = msg("c2", t(2), { from: ME });
 const c3 = msg("c3", t(3), { from: ME });
 const a2 = msg("a2", t(4), { from: AGENT });
 const list = [c1, a1, c2, c3, a2];
+
+describe("unreadFromOtherSide", () => {
+	test("counts the other side's messages after our marker", () => {
+		expect(unreadFromOtherSide(list, mine, null)).toBe(2);
+		expect(unreadFromOtherSide(list, mine, "older-not-loaded")).toBe(2);
+		expect(unreadFromOtherSide(list, mine, "a1")).toBe(1);
+		expect(unreadFromOtherSide(list, mine, "c3")).toBe(1);
+		expect(unreadFromOtherSide(list, mine, "a2")).toBe(0);
+		expect(unreadFromOtherSide([], mine, null)).toBe(0);
+	});
+});
 
 describe("markers", () => {
 	test("isAfterMarker: null and unknown markers count as older", () => {

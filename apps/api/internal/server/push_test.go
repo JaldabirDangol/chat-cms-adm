@@ -140,8 +140,8 @@ func TestPushDelivery(t *testing.T) {
 	conv := ana.conversation().ID
 	got := f.take()
 	want := []push.Notification{
-		{Token: "team1", Title: "Ana · 2 new messages", Body: "first\nsecond", ConversationID: conv, Sound: true},
-		{Token: "team2", Title: "Ana · 2 new messages", Body: "first\nsecond", ConversationID: conv, Sound: false},
+		{Token: "team1", Title: "Ana · 2 new messages", Body: "first\nsecond", ConversationID: conv, Sound: true, Badge: 1},
+		{Token: "team2", Title: "Ana · 2 new messages", Body: "first\nsecond", ConversationID: conv, Sound: false, Badge: 1},
 	}
 	if !slices.Equal(got, want) {
 		t.Fatalf("customer burst: %+v", got)
@@ -154,8 +154,30 @@ func TestPushDelivery(t *testing.T) {
 	agentMsgs := "/api/agent/conversations/" + conv + "/messages"
 	agent.send(agentMsgs, "hello")
 	e.deliver(push.Delay)
-	if got := f.take(); len(got) != 1 || got[0].Token != "ana" || got[0].Title != "Lucy Queen Zone" || got[0].Body != "hello" {
+	if got := f.take(); len(got) != 1 || got[0].Token != "ana" || got[0].Title != "Lucy Queen Zone" || got[0].Body != "hello" ||
+		got[0].Badge != 1 {
 		t.Fatalf("reply: %+v", got)
+	}
+
+	// The app icon count: team phones count conversations with unread messages, customers count
+	// unread messages. (Replying marked Ana's conversation read for the team.)
+	ana.send(customerMsgs, "again")
+	bob.send(customerMsgs, "yo")
+	e.deliver(push.Delay)
+	got = f.take()
+	if len(got) != 4 {
+		t.Fatalf("team badge: %+v", got)
+	}
+	for _, n := range got {
+		if n.Badge != 2 {
+			t.Fatalf("team badge: %+v", got)
+		}
+	}
+	agent.send(agentMsgs, "still here")
+	agent.send(agentMsgs, "ping")
+	e.deliver(push.Delay)
+	if got := f.take(); len(got) != 1 || got[0].Token != "ana" || got[0].Badge != 2 {
+		t.Fatalf("customer badge: %+v", got)
 	}
 
 	// Read within the delay: no push.

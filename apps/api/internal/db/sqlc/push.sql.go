@@ -58,6 +58,36 @@ func (q *Queries) ClaimPush(ctx context.Context, arg ClaimPushParams) ([]ClaimPu
 	return items, nil
 }
 
+const countPushBadge = `-- name: CountPushBadge :one
+SELECT (CASE WHEN u.role = 'agent' THEN (
+           SELECT count(*) FROM conversations c
+           LEFT JOIN messages ar ON ar.id = c.agent_last_read_message_id
+           WHERE c.last_message_at IS NOT NULL AND EXISTS (
+               SELECT 1 FROM messages m
+               WHERE m.conversation_id = c.id AND m.sender_id = c.customer_id
+                 AND (ar.id IS NULL OR (m.created_at, m.id) > (ar.created_at, ar.id))))
+        ELSE (
+           SELECT count(*) FROM conversations c
+           LEFT JOIN messages cr ON cr.id = c.customer_last_read_message_id
+           JOIN messages m ON m.conversation_id = c.id AND m.sender_id <> c.customer_id
+           WHERE c.customer_id = u.id
+             AND (cr.id IS NULL OR (m.created_at, m.id) > (cr.created_at, cr.id)))
+        END)::int AS badge
+FROM push_devices d
+JOIN sessions s ON s.id = d.session_id
+JOIN users u ON u.id = s.user_id
+WHERE d.id = $1
+`
+
+// The number on the app icon (docs/api/push-v1.md): for the team, conversations with unread
+// customer messages (CountInbox's unread); for a customer, their unread team messages.
+func (q *Queries) CountPushBadge(ctx context.Context, deviceID string) (int32, error) {
+	row := q.db.QueryRow(ctx, countPushBadge, deviceID)
+	var badge int32
+	err := row.Scan(&badge)
+	return badge, err
+}
+
 const deletePushDeviceOfSession = `-- name: DeletePushDeviceOfSession :exec
 DELETE FROM push_devices WHERE session_id = $1
 `

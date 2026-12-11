@@ -96,3 +96,20 @@ export function seenMessageId(
 	}
 	return null;
 }
+
+/**
+ * How many loaded messages from the other side are past our read marker (the app icon count).
+ * A marker that isn't loaded is older than everything loaded, so all of it counts.
+ */
+export function unreadFromOtherSide(
+	messages: readonly Message[],
+	isOurs: Side,
+	ourReadId: string | null,
+): number {
+	let count = 0;
+	for (let i = indexOf(messages, ourReadId) + 1; i < messages.length; i++) {
+		const m = messages[i];
+		if (m && !isOurs(m)) count++;
+	}
+	return count;
+}

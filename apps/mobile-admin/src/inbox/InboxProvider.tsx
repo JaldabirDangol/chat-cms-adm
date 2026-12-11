@@ -36,7 +36,7 @@ import {
 	getOpenConversation,
 	setOpenConversation,
 } from "./inboxCache";
-import { inboxKeys, onlineCustomersQuery } from "./inboxQueries";
+import { countsQuery, inboxKeys, onlineCustomersQuery } from "./inboxQueries";
 
 type Inbox = {
 	user: User;
@@ -105,6 +105,12 @@ export function InboxProvider({
 		300,
 	);
 
+	// The app icon count = conversations with unread customer messages (the Unread tab).
+	const unread = useQuery(countsQuery(uid)).data?.unread;
+	useEffect(() => {
+		if (unread !== undefined) alerts.setBadge(unread);
+	}, [unread]);
+
 	const onEvent = useCallback(
 		(ev: SocketEvent) => {
 			switch (ev.type) {
@@ -121,6 +127,7 @@ export function InboxProvider({
 						});
 					}
 					reconcile([m]);
+					if (m.sender.role === "customer") refreshCounts();
 					typing.clear(m.conversationId, m.sender.id);
 					void qc.invalidateQueries({ queryKey: ["inbox", uid, "customer"] });
 					return;

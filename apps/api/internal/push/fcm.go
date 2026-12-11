@@ -169,7 +169,8 @@ func fcmMessage(n Notification) ([]byte, error) {
 		return nil, err
 	}
 	data := map[string]string{"title": n.Title, "message": n.Body, "tag": n.ConversationID,
-		"body": string(tap), "channelId": channelSilent, "color": accent, "vibrate": vibration}
+		"body": string(tap), "channelId": channelSilent, "color": accent, "vibrate": vibration,
+		"badge": strconv.Itoa(max(n.Badge, 0))}
 	if n.Sound {
 		data["channelId"], data["sound"] = channelSound, soundFile
 	}

@@ -21,6 +21,11 @@ this file first, then api, mobile-kit and the apps.
   still looks alive, which would lose notifications. The app hides a push that arrives while it
   is in the foreground (its socket shows the message), and shows no local notification in the
   background once it is registered.
+- **App icon count** (owner's request 2026-12-11): each push carries `badge`, the number the
+  launcher shows on the app icon, like other messaging apps. Team phones: conversations with
+  unread customer messages (the inbox's Unread count). Customers: unread team messages. The app
+  also sets the number itself while it runs, and clears it when everything is read or on sign-out.
+  Launchers that show only a dot, or nothing, ignore the number.
 - **Content:** title = the support name (customers) or the customer's nickname/name (team), with
   "· 3 new messages" when more than one is unread; text = one line per message, each at most 120
   characters (a photo or file is "Sent a photo" etc.). Google's servers carry this text.
@@ -36,7 +41,8 @@ this file first, then api, mobile-kit and the apps.
 
 `title`, `message` (preview), `tag` (conversation id: replaces the previous notification and is
 the id the app dismisses), `channelId` (`messages` or `messages-silent`), `color`, `vibrate`,
-`sound`, and `body` = `{"conversationId": "…"}` (what a tap opens). Key names are those
+`sound`, `badge` (the app icon count, as a decimal string), and `body` =
+`{"conversationId": "…"}` (what a tap opens). Key names are those
 expo-notifications reads on Android.
 
 ## Delivery

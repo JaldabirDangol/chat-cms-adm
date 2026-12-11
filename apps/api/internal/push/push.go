@@ -44,6 +44,8 @@ type Notification struct {
 	Body           string
 	ConversationID string
 	Sound          bool
+	// Badge is the app icon count (docs/api/push-v1.md); 0 is sent as 0.
+	Badge int
 }
 
 // ErrUnregistered: the token will never work again (app uninstalled, token replaced).
@@ -181,10 +183,17 @@ func (s *Service) deliver(ctx context.Context, j sqlc.ClaimPushRow, now time.Tim
 		unread = []sqlc.ListPushUnreadRow{{Body: c.Body, Files: c.Files, Images: c.Images, Total: 1}}
 	}
 	title, body := summary(title, unread)
+	badge, err := q.CountPushBadge(ctx, j.DeviceID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return finish() // signed out meanwhile
+	}
+	if err != nil {
+		return err
+	}
 	sendCtx, cancel := context.WithTimeout(ctx, sendTimeout)
 	defer cancel()
 	err = s.sender.Send(sendCtx, Notification{Token: c.Token, Title: title,
-		Body: body, ConversationID: j.ConversationID, Sound: c.Sound})
+		Body: body, ConversationID: j.ConversationID, Sound: c.Sound, Badge: int(badge)})
 	var temp *TemporaryError
 	switch {
 	case err == nil:

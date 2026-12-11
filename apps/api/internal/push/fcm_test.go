@@ -116,7 +116,7 @@ func TestFCMSend(t *testing.T) {
 	f.baseURL, f.tokenURL = srv.URL, srv.URL+"/token"
 
 	ctx := context.Background()
-	n := Notification{Token: "phone", Title: "Ana", Body: "hi", ConversationID: "c1", Sound: true}
+	n := Notification{Token: "phone", Title: "Ana", Body: "hi", ConversationID: "c1", Sound: true, Badge: 3}
 	for range 2 {
 		if err := f.Send(ctx, n); err != nil {
 			t.Fatal(err)
@@ -128,7 +128,7 @@ func TestFCMSend(t *testing.T) {
 	d := got.Message.Data
 	if got.Message.Token != "phone" || got.Message.Notification != nil || got.Message.Android["priority"] != "HIGH" ||
 		d["title"] != "Ana" || d["message"] != "hi" || d["tag"] != "c1" || d["channelId"] != "messages" ||
-		d["sound"] != "message_chime.wav" || d["body"] != `{"conversationId":"c1"}` {
+		d["sound"] != "message_chime.wav" || d["body"] != `{"conversationId":"c1"}` || d["badge"] != "3" {
 		t.Errorf("message: %+v", got.Message)
 	}
 	n.Sound = false
